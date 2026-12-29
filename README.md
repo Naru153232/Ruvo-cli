@@ -26,6 +26,12 @@ ruvo dev web
 | [source/](source/) | [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.23) のRustワークスペースとTypeScript SDK |
 | [source/crates/ruvo-cli/](source/crates/ruvo-cli/) | CLI本体、各コマンドの処理、アプリの雛形 |
 
+## npmとの同期
+
+[同期の実行履歴](https://github.com/Naru153232/Ruvo-cli/actions/workflows/sync-npm.yml)で更新状況を確認できます。公開後の通知に加えて、毎時17分と47分にnpmを確認します。対象は `@ruvodev/cli` の `latest` までの新しい安定版です。プレリリースと非推奨の版は除きます。
+
+同じ版のCLIとソースについて、npmのレジストリ署名、SHA-512、ファイル構成、ライセンスを照合し、Gitleaksで秘密情報を検査します。パッケージのコードは同期中に実行しません。検査に通った版ごとにコミットとタグを作り、まとめて反映します。検査が失敗した場合は直前の公開状態が維持されます。
+
 ## CLIをビルドする
 
 ```sh
