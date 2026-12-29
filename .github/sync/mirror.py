@@ -143,6 +143,20 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
+# 全言語の版番号とリンクを先に検査し、どれか一つでも合わなければ更新を中止する。
+def readme_updates(current, release):
+    replacements = {}
+    for path in [Path("README.md"), *sorted(Path("languages/readme").glob("*.md"))]:
+        require(path.resolve() == Path.cwd() / path, "Unexpected README symlink")
+        text = path.read_text(encoding="utf-8")
+        for prefix in ("**", "@ruvodev/cli@", "@ruvodev/cli/v/", "@ruvodev/source/v/"):
+            pattern = re.escape(prefix + current) + r"(?![0-9.])"
+            text, count = re.subn(pattern, prefix + release, text)
+            require(count == 1, f"Unexpected version reference in {path}")
+        replacements[path] = text
+    return replacements
+
+
 def snapshot(current, release, cli, source, scanner):
     print(f"Checking v{release}", flush=True)
     with tempfile.TemporaryDirectory(dir=".") as directory:
@@ -162,16 +176,13 @@ def snapshot(current, release, cli, source, scanner):
                 require(actual == expected and all(p.read_bytes() == (stage / p).read_bytes()
                         for p in actual), "Mirror differs from npm")
             return
-        readme = Path("README.md")
-        text = readme.read_text()
-        updated, count = re.subn(r"(?P<prefix>\*\*|@ruvodev/cli@|/v/)" + re.escape(current)
-                                 + r"(?![0-9.])", lambda m: m["prefix"] + release, text)
-        require(count == 4, "Unexpected README version references")
-        readme.write_text(updated)
+        updates = readme_updates(current, release)
+        for path, text in updates.items():
+            path.write_text(text, encoding="utf-8")
         for name in ("cli", "source"):
             shutil.rmtree(name)
             (stage / name).rename(name)
-    git("add", "-f", "--", "cli", "source", "README.md")
+    git("add", "-f", "--", "cli", "source", *updates)
     git("commit", "-qm", f"Sync npm v{release}")
     git("tag", f"v{release}")
 

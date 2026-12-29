@@ -1,6 +1,8 @@
 """公開する版の選択、署名、展開前の入力検査を確認する。"""
 
 import io
+import json
+import re
 from pathlib import Path
 import sys
 import tarfile
@@ -12,6 +14,18 @@ import mirror
 
 
 class MirrorTests(unittest.TestCase):
+    def test_localized_readmes(self):
+        current = json.loads(Path("cli/package.json").read_bytes())["version"]
+        pages = mirror.readme_updates(current, "99.98.97")
+        self.assertGreater(len(pages), 1)
+        for path, updated in pages.items():
+            with self.subTest(path=path):
+                self.assertEqual(updated.count("99.98.97"), 4)
+                self.assertEqual(updated.replace("99.98.97", current), path.read_text())
+                nav = re.findall(r"\]\(([^)]+)\)", updated.splitlines()[2])
+                targets = {(path.parent / link).resolve() for link in nav}
+                self.assertEqual(targets, {p.resolve() for p in pages if p != path})
+
     def test_release_order(self):
         metadata = {"dist-tags": {"latest": "1.1.10"}, "versions": {
             "1.1.10": {}, "1.1.9": {}, "1.1.8": {"deprecated": "withdrawn"},
