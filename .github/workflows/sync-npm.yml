@@ -23,7 +23,7 @@ jobs:
         run: |
           git clone --quiet --depth=1 --no-tags --branch main https://github.com/Naru153232/Ruvo-cli.git .
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          pending=$(python3 -I .github/sync/mirror.py --check)
+          pending=$(python3 -IB .github/sync/mirror.py --check)
           case "$pending" in yes|no) echo "pending=$pending" >> "$GITHUB_OUTPUT" ;; *) exit 1 ;; esac
           echo "New stable release pending: $pending"
 
@@ -50,8 +50,8 @@ jobs:
       - name: Verify npm archives without executing package code
         shell: bash
         run: |
-          python3 -I .github/sync/test_mirror.py
-          python3 -I .github/sync/mirror.py --scanner "$RUNNER_TEMP/gitleaks"
+          python3 -IB .github/sync/test_mirror.py
+          python3 -IB .github/sync/mirror.py --scanner "$RUNNER_TEMP/gitleaks"
       - name: Publish commits and tags together
         shell: bash
         env:
