@@ -1,0 +1,15 @@
+# Mac と Linux で整形と Clippy の結果が変わらないように、Rust の版を固定する。
+# 版を上げるときは、整形の差分と合わせて一つの変更にする。
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+# `rustup target add` はリポジトリの外で実行すると固定版に入らないため、ここに並べる。
+targets = [
+	"wasm32-unknown-unknown",
+	"aarch64-linux-android",
+	"x86_64-linux-android",
+	"aarch64-apple-ios-sim",
+	"x86_64-apple-ios",
+	"aarch64-apple-ios",
+]

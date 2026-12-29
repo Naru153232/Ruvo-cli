@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>ru
+The first screen, which shows Hello Ruvo.	Первый экран, на котором показано Hello Ruvo.
+The web page the button opens. Replace it with the URL of your own site.	Веб-страница, которую открывает кнопка. Замените на URL своего сайта.
+The names of the supported platforms, listed at the bottom of the screen.	Названия поддерживаемых платформ, перечисленные внизу экрана.
+Opens the web page in the system browser. Where it cannot, only a log is left.	Открывает веб-страницу в системном браузере. Если это невозможно, остаётся только запись в журнале.
+Builds the screen.	Создаёт экран.
+Could not open the web page	Не удалось открыть веб-страницу
+Beautiful apps for every device, from one TSX and CSS.	Красивые приложения для любого устройства из одного TSX и CSS.
+Open the website	Открыть сайт
+Edit src/App.tsx to build your own screen.	Отредактируйте src/App.tsx, чтобы создать свой экран.
+Styles of the first screen, for both light and dark color schemes.	Стили первого экрана для светлой и тёмной цветовых схем.
+On a short landscape screen, reduce the vertical sizes.	На низком горизонтальном экране уменьшаются вертикальные размеры.
+On a short screen, make the mascot and the spacing smaller.	На невысоком экране уменьшаются талисман и отступы.
+App settings. Every item is optional.	Настройки приложения. Все пункты необязательны.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	Идентификатор приложения для iOS, Android, Windows и macOS. Перед публикацией замените его на идентификатор на основе своего домена.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Подпись для распространения. Без неё подписываются только локальные тестовые сборки. Пароли передаются через переменные окружения.
+The first file to run. It shows the screen written in App.tsx.	Файл, который запускается первым. Он показывает экран из App.tsx.
+The first file to run. Without it, src/App.tsx is used.	Файл, который запускается первым. Если не указан, используется src/App.tsx.

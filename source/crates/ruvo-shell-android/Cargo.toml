@@ -1,0 +1,62 @@
+[package]
+name = "ruvo-shell-android"
+description = "Ruvo を Android の Activity 上で動かすホスト"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[features]
+default = ["development"]
+development = ["svg", "storage", "files", "haptics", "notifications", "camera", "location", "audio", "video", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "dep:ruvo-dev-client"]
+packaged = []
+# SVG の素材を含むアプリだけに入れる。
+svg = ["dep:ruvo-svg"]
+storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
+files = ["dep:ruvo-storage", "ruvo-storage/files"]
+haptics = []
+notifications = []
+camera = []
+location = []
+network = ["services"]
+websocket = ["services", "dep:ruvo-websocket"]
+secrets = ["services"]
+biometrics = ["services"]
+share = ["services"]
+picker = ["services"]
+clipboard = ["services"]
+# アプリのソースに書かれた Java と Kotlin のコード。中身は CLI が APK に加える。
+native = ["services"]
+# 上の4つに共通する依頼の受け渡し。直接は選ばない。
+services = ["dep:base64"]
+widgets = []
+audio = ["media"]
+video = ["media"]
+# 音声と動画で共用する再生処理。直接は指定しない。
+media = []
+
+[lib]
+# cdylib は APK に入れる共有ライブラリ、rlib は tests/ から使うためのもの。
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = { version = "0.22", optional = true }
+jni = "0.22"
+serde = { workspace = true }
+serde_json = { workspace = true }
+ruvo-dev-client = { workspace = true, optional = true }
+ruvo-engine.workspace = true
+ruvo-js-quickjs.workspace = true
+ruvo-platform.workspace = true
+ruvo-protocol.workspace = true
+ruvo-render-cpu.workspace = true
+ruvo-svg = { workspace = true, optional = true }
+ruvo-text-parley.workspace = true
+ruvo-websocket = { workspace = true, optional = true }
+ruvo-storage = { workspace = true, optional = true }
+
+[dev-dependencies]
+ruvo-compiler = { path = "../ruvo-compiler" }
+tempfile = "3"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

@@ -1,0 +1,17 @@
+[package]
+name = "ruvo-text-parley"
+description = "OSのフォントを使い、文字を字形にして配置する"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[dependencies]
+ruvo-platform.workspace = true
+parley = "0.14"
+unicode-linebreak = "0.1"
+
+# ウィンドウのイベントループを持たないヘッドレスでも一時オブジェクトを解放する。
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2 = "0.6"

@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>hi
+The first screen, which shows Hello Ruvo.	पहली स्क्रीन, जो Hello Ruvo दिखाती है।
+The web page the button opens. Replace it with the URL of your own site.	बटन से खुलने वाला वेब पेज। इसे अपनी साइट के URL से बदलें।
+The names of the supported platforms, listed at the bottom of the screen.	स्क्रीन के नीचे दिखाए जाने वाले समर्थित प्लैटफ़ॉर्म के नाम।
+Opens the web page in the system browser. Where it cannot, only a log is left.	वेब पेज को सिस्टम ब्राउज़र में खोलता है। न खुलने पर सिर्फ़ एक लॉग दर्ज होता है।
+Builds the screen.	स्क्रीन बनाता है।
+Could not open the web page	वेब पेज नहीं खुल सका
+Beautiful apps for every device, from one TSX and CSS.	एक ही TSX और CSS से, हर डिवाइस के लिए सुंदर ऐप।
+Open the website	वेबसाइट खोलें
+Edit src/App.tsx to build your own screen.	अपनी स्क्रीन बनाने के लिए src/App.tsx को बदलें।
+Styles of the first screen, for both light and dark color schemes.	पहली स्क्रीन की स्टाइल, हल्के और गहरे दोनों रंग विन्यास के लिए।
+On a short landscape screen, reduce the vertical sizes.	कम ऊँचाई वाली लैंडस्केप स्क्रीन पर ऊर्ध्वाधर आकार छोटे करें।
+On a short screen, make the mascot and the spacing smaller.	कम ऊँचाई वाली स्क्रीन पर शुभंकर और अंतराल छोटे करें।
+App settings. Every item is optional.	ऐप की सेटिंग। हर आइटम वैकल्पिक है।
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS, Android, Windows और macOS के लिए ऐप ID। प्रकाशित करने से पहले इसे अपने डोमेन के अनुसार बदलें।
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	वितरण के लिए साइनिंग। इसके बिना सिर्फ़ लोकल टेस्ट बिल्ड साइन होते हैं। पासवर्ड एनवायरनमेंट वेरिएबल में दें।
+The first file to run. It shows the screen written in App.tsx.	सबसे पहले चलने वाली फ़ाइल। यह App.tsx में लिखी स्क्रीन दिखाती है।
+The first file to run. Without it, src/App.tsx is used.	सबसे पहले चलने वाली फ़ाइल। न लिखने पर src/App.tsx का उपयोग होता है।

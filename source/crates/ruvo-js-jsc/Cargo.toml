@@ -1,0 +1,18 @@
+[package]
+name = "ruvo-js-jsc"
+description = "JavaScriptCore で Ruvo の JS を動かす。macOS と iOS のホストが共用する"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Linux で WebKitGTK 版の JavaScriptCore を使ってテストする。配布には使わない。
+gtk = ["dep:ruvo-platform"]
+
+# 中身のない Linux のビルドでは、未使用の依存にしない。
+[target.'cfg(target_vendor = "apple")'.dependencies]
+ruvo-platform.workspace = true
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+ruvo-platform = { workspace = true, optional = true }

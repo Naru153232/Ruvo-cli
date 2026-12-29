@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 開発用アプリの設定。UIScene の構成は app.rs がコードで渡す。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ja</string>
+	<key>CFBundleDisplayName</key>
+	<string>Ruvo</string>
+	<key>CFBundleExecutable</key>
+	<string>ruvo-shell-ios</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.ruvo.shell</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Ruvo</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneSimulator</string>
+	</array>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>MinimumOSVersion</key>
+	<string>15.0</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<!-- これがないと、古い画面サイズの互換表示になる。 -->
+	<key>UILaunchScreen</key>
+	<dict/>
+	<!-- 位置の許可を求めるとき、おおよその位置だけを頼む。正確な位置は使わない。 -->
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
+	<!-- 開発中に位置を使うための説明。使わない配布版からは CLI が除く。 -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>操作したときに、おおよその位置を一度だけ確認します。</string>
+	<!-- 顔で本人かを確かめる画面に出す。使わない配布版からは CLI が除く。 -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>操作したときに、本人かどうかを一度だけ確認します。</string>
+	<!-- マウスを指と区別し、右ボタンを受け取る。 -->
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

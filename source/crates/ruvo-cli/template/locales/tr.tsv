@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>tr
+The first screen, which shows Hello Ruvo.	Hello Ruvo'yu gösteren ilk ekran.
+The web page the button opens. Replace it with the URL of your own site.	Düğmenin açtığı web sayfası. Kendi sitenizin URL'siyle değiştirin.
+The names of the supported platforms, listed at the bottom of the screen.	Ekranın altında listelenen, desteklenen platformların adları.
+Opens the web page in the system browser. Where it cannot, only a log is left.	Web sayfasını sistem tarayıcısında açar. Açamazsa yalnızca günlüğe yazar.
+Builds the screen.	Ekranı oluşturur.
+Could not open the web page	Web sayfası açılamadı
+Beautiful apps for every device, from one TSX and CSS.	Tek bir TSX ve CSS ile her cihaz için güzel uygulamalar.
+Open the website	Web sitesini aç
+Edit src/App.tsx to build your own screen.	Kendi ekranınızı oluşturmak için src/App.tsx dosyasını düzenleyin.
+Styles of the first screen, for both light and dark color schemes.	İlk ekranın stilleri; açık ve koyu renk düzenlerinin ikisi için.
+On a short landscape screen, reduce the vertical sizes.	Alçak yatay ekranda dikey boyutları küçültür.
+On a short screen, make the mascot and the spacing smaller.	Kısa ekranda maskotu ve boşlukları küçültür.
+App settings. Every item is optional.	Uygulama ayarları. Her öğe isteğe bağlıdır.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS, Android, Windows ve macOS için uygulama kimliği. Yayımlamadan önce kendi alan adınıza göre değiştirin.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Dağıtım için imzalama. Belirtilmezse yalnızca yerel test derlemeleri imzalanır. Parolalar ortam değişkenleriyle verilir.
+The first file to run. It shows the screen written in App.tsx.	İlk çalıştırılan dosya. App.tsx içinde yazılan ekranı gösterir.
+The first file to run. Without it, src/App.tsx is used.	İlk çalıştırılan dosya. Belirtilmezse src/App.tsx kullanılır.

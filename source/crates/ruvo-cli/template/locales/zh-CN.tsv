@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>zh-CN
+The first screen, which shows Hello Ruvo.	显示 Hello Ruvo 的首个界面。
+The web page the button opens. Replace it with the URL of your own site.	按钮打开的网页。请替换为您自己网站的 URL。
+The names of the supported platforms, listed at the bottom of the screen.	在屏幕底部列出的受支持平台名称。
+Opens the web page in the system browser. Where it cannot, only a log is left.	用系统浏览器打开网页。无法打开时只记录日志。
+Builds the screen.	构建界面。
+Could not open the web page	无法打开网页
+Beautiful apps for every device, from one TSX and CSS.	一套 TSX 和 CSS，打造适配所有设备的精美应用。
+Open the website	打开网站
+Edit src/App.tsx to build your own screen.	编辑 src/App.tsx，构建您自己的界面。
+Styles of the first screen, for both light and dark color schemes.	首个界面的样式，同时支持浅色和深色配色。
+On a short landscape screen, reduce the vertical sizes.	在高度较小的横屏上，缩小纵向尺寸。
+On a short screen, make the mascot and the spacing smaller.	在高度较小的屏幕上，缩小吉祥物和间距。
+App settings. Every item is optional.	应用设置。所有项目均可省略。
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS、Android、Windows 和 macOS 通用的应用 ID。发布前请改为基于您自己域名的 ID。
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	发布用签名。不设置时，仅对本地测试构建进行签名。密码通过环境变量传递。
+The first file to run. It shows the screen written in App.tsx.	首先运行的文件。显示 App.tsx 中编写的界面。
+The first file to run. Without it, src/App.tsx is used.	首先运行的文件。省略时使用 src/App.tsx。

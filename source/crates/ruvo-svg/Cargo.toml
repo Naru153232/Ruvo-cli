@@ -1,0 +1,12 @@
+[package]
+name = "ruvo-svg"
+description = "SVG を共通の描画命令に直す"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ruvo-platform.workspace = true
+# 文字は描かないので、フォントを扱う機能を入れない。
+usvg = { version = "0.51", default-features = false }

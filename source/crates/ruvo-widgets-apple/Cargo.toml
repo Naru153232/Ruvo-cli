@@ -1,0 +1,18 @@
+# ウィジェットの表示データを、iOS と macOS の拡張機能に渡す。
+[package]
+name = "ruvo-widgets-apple"
+description = "Ruvo のウィジェットの表示データを保存し、WidgetKit に描き直しを頼む"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ruvo-platform.workspace = true
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+	"std", "NSArray", "NSBundle", "NSEnumerator", "NSFileManager", "NSObject", "NSPathUtilities",
+	"NSString", "NSURL",
+] }

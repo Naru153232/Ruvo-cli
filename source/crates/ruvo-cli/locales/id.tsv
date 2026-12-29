@@ -1,0 +1,619 @@
+# CLI messages: English source<TAB>id. Keep `{}` in the same order as the source.
+Ruvo development tools	Alat pengembangan Ruvo
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon harus berupa PNG persegi dengan sisi minimal {} piksel ({} x {})
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor harus ditulis sebagai #RRGGBB
+Image {} does not exist	Gambar {} tidak ada
+Images must be files inside the project: {}	Gambar harus berupa file di dalam proyek: {}
+Image {} must be 10 MiB or smaller	Gambar {} harus berukuran 10 MiB atau kurang
+Image {} is not a PNG	Gambar {} bukan PNG
+A regular folder is required {}	Diperlukan folder biasa {}
+The cache lock file is invalid	File kunci cache tidak valid
+There is no place to store the cache	Tidak ada tempat untuk menyimpan cache
+The cache is in use. Quit the running Ruvo before cleaning up	Cache sedang digunakan. Tutup Ruvo yang sedang berjalan sebelum membersihkan
+The cache is being cleaned up. Retry when it finishes	Cache sedang dibersihkan. Coba lagi setelah selesai
+The size changed while reading	Ukuran berubah saat dibaca
+Links and special files cannot be cached	Tautan dan file khusus tidak dapat disimpan ke cache
+File name is not valid UTF-8	Nama file bukan UTF-8 yang valid
+Cannot run rustc. Install Rust	Tidak dapat menjalankan rustc. Pasang Rust
+rustc -Vv failed: {}	rustc -Vv gagal: {}
+rustc -Vv reported no host	rustc -Vv tidak melaporkan host
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{} tidak memiliki crates/{}. Arahkan --source atau RUVO_SOURCE ke kode sumber Ruvo
+Cannot read {}	Tidak dapat membaca {}
+Links in the build source cannot be cached: {}	Tautan di sumber build tidak dapat disimpan ke cache: {}
+The manifest is invalid	Manifes tidak valid
+The manifest has an invalid name	Manifes memiliki nama yang tidak valid
+The artifact name is invalid	Nama artefak tidak valid
+The artifact is invalid	Artefak tidak valid
+The artifact contents changed	Isi artefak berubah
+Invalid cache location {} {}	Lokasi cache tidak valid {} {}
+Total size exceeds the limit	Ukuran total melebihi batas
+{} • {} entries, {} bytes total, {} broken	{} • {} entri, total {} byte, {} rusak
+The cache is corrupted. Run setup or build again for that target	Cache rusak. Jalankan setup atau build lagi untuk target tersebut
+Cannot verify the storage location	Tidak dapat memverifikasi lokasi penyimpanan
+Unmanaged artifact	Artefak tidak terkelola
+There are unmanaged files	Ada file yang tidak terkelola
+Cannot clean up {} {}	Tidak dapat membersihkan {} {}
+The host changed during inspection	Host berubah selama pemeriksaan
+Failed to delete {} {}	Gagal menghapus {} {}
+No cleanup candidates	Tidak ada kandidat pembersihan
+Deleted	Dihapus
+Candidate	Kandidat
+Old version	Versi lama
+Hosts total {} → {} • target {} • keeping the latest {}	Total host {} → {} • target {} • menyimpan {} yang terbaru
+{} {} entries, {} ({} B)	{} {} entri, {} ({} B)
+Exceeds by {} bytes because the latest hosts are kept	Melebihi {} byte karena host terbaru dipertahankan
+Nothing was deleted. Add --apply to the same options to delete.	Tidak ada yang dihapus. Tambahkan --apply pada opsi yang sama untuk menghapus.
+Size exceeds the limit	Ukuran melebihi batas
+Cannot measure the size of {}	Tidak dapat mengukur ukuran {}
+{} {}  ({} B) • {} files, {} excluded	{} {}  ({} B) • {} file, {} dikecualikan
+{} • total file length {} ({} B)	{} • total panjang file {} ({} B)
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	Hanya host lama di bawah engines yang dapat dibersihkan. Gunakan ruvo cache --prune untuk melihat kandidat.
+Cannot check {}	Tidak dapat memeriksa {}
+{} must be a regular file	{} harus berupa file biasa
+Cannot read {} as UTF-8	Tidak dapat membaca {} sebagai UTF-8
+Check the settings in {}	Periksa pengaturan di {}
+name must be 1 to 60 characters, without surrounding spaces or control characters	name harus 1 sampai 60 karakter, tanpa spasi di awal atau akhir dan tanpa karakter kontrol
+version must be three integers such as 1.0.0	version harus berupa tiga bilangan bulat seperti 1.0.0
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId harus alfanumerik yang dipisahkan titik dan diawali huruf, seperti com.example.myapp, dan bukan ID pengembangan
+permissions.location requires an appId specific to the app	permissions.location memerlukan appId khusus untuk aplikasi
+buildNumber must be an integer from 1 to 2100000000	buildNumber harus berupa bilangan bulat dari 1 sampai 2100000000
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	Teks permissions.messages harus 1 sampai 200 karakter, tanpa spasi di awal atau akhir dan tanpa karakter kontrol
+links requires an appId specific to the app	links memerlukan appId khusus untuk aplikasi
+platforms must list at least one target without duplicates	platforms harus mencantumkan minimal satu target tanpa duplikat
+platforms in {} does not include {}	platforms di {} tidak menyertakan {}
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	Tulis name, title, dan size pada <WidgetElement> sebagai string tetap. Nilainya didaftarkan ke OS saat build
+<WidgetElement> needs both name and title	<WidgetElement> memerlukan name dan title
+size of <WidgetElement> must be small, medium or large	size pada <WidgetElement> harus small, medium, atau large
+Write <WidgetElement> at the top level, outside View and other elements	Tulis <WidgetElement> di tingkat teratas, di luar View dan elemen lain
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name pada widgets harus maksimal 40 huruf kecil, angka, atau tanda hubung, dan diawali huruf kecil
+Duplicate widgets name: {}	name widgets duplikat: {}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title pada widgets harus 1 sampai 60 karakter, tanpa spasi di awal atau akhir dan tanpa karakter kontrol
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	{} tidak dapat diatur di infoPlist. Gunakan entri seperti NSCameraUsageDescription
+infoPlist {} must be a string, a boolean or an array of strings	{} di infoPlist harus berupa string, boolean, atau array string
+{}\nStarting without native code	{}\nMemulai tanpa kode native
+Waiting for the Engine to connect (Ctrl+C to quit)	Menunggu Engine terhubung (Ctrl+C untuk keluar)
+Restart ruvo dev to reload ruvo.config.ts	Mulai ulang ruvo dev untuk memuat ulang ruvo.config.ts
+The app crashed ({})	Aplikasi mengalami crash ({})
+{}\nContinuing with the previous native code	{}\nMelanjutkan dengan kode native sebelumnya
+Native code changed, restarting the app	Kode native berubah, memulai ulang aplikasi
+Cannot restart {}: {}\nIt will start again the next time native code is saved	Tidak dapat memulai ulang {}: {}\nAkan dimulai lagi saat kode native disimpan berikutnya
+Connected: {}	Terhubung: {}
+Disconnected: {}	Terputus: {}
+The app exited	Aplikasi telah keluar
+Transform error {}:\n{}	Kesalahan transformasi {}:\n{}
+Warning: {}	Peringatan: {}
+Error ({}) {} {}{}	Kesalahan ({}) {} {}{}
+Unexpected device list format	Format daftar perangkat tidak terduga
+Listing iOS devices requires macOS and Xcode	Menampilkan daftar perangkat iOS memerlukan macOS dan Xcode
+simctl failed. Check with ruvo doctor ios	simctl gagal. Periksa dengan ruvo doctor ios
+Set ANDROID_HOME	Atur ANDROID_HOME
+Android Emulator not found	Android Emulator tidak ditemukan
+Cannot list Android virtual devices	Tidak dapat menampilkan daftar perangkat virtual Android
+devices takes ios or android	devices menerima ios atau android
+No virtual devices. Add one in Xcode or Android Studio.	Tidak ada perangkat virtual. Tambahkan di Xcode atau Android Studio.
+ (booting)	 (sedang boot)
+\nSee the terminal for {} more.	\nLihat terminal untuk {} lainnya.
+Check the type of the value you pass and the one that receives it.	Periksa tipe nilai yang dikirim dan tipe penerimanya.
+Check the import path and the letter case of file names.	Periksa jalur import dan huruf besar/kecil nama file.
+Check for unmatched brackets or missing separators.	Periksa tanda kurung yang tidak berpasangan atau pemisah yang hilang.
+Includes the types and runtime code the app uses	Berisi tipe dan kode runtime yang dipakai aplikasi
+Unset RUVO_SOURCE and --source to download it automatically	Hapus RUVO_SOURCE dan --source agar diunduh otomatis
+Used to compile the development host	Digunakan untuk mengompilasi host pengembangan
+Install the stable Rust toolchain	Pasang toolchain Rust stabil
+Used to build the development host	Digunakan untuk membangun host pengembangan
+Check that Cargo is on PATH	Periksa apakah Cargo ada di PATH
+Used for type checking in check and build	Digunakan untuk pemeriksaan tipe pada check dan build
+Run npm install in the app	Jalankan npm install di aplikasi
+Used to compile for Apple operating systems	Digunakan untuk mengompilasi bagi sistem operasi Apple
+Install Xcode and the target SDK on a Mac	Pasang Xcode dan SDK target di Mac
+Compiles for the simulator CPU	Mengompilasi untuk CPU simulator
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	Jalankan rustup target add di sumber Ruvo untuk menambahkan target simulator iOS bagi CPU komputer Anda
+The device where ruvo dev ios launches the app	Perangkat tempat ruvo dev ios menjalankan aplikasi
+Add an iOS simulator in Xcode	Tambahkan simulator iOS di Xcode
+Compiles for the virtual device CPU	Mengompilasi untuk CPU perangkat virtual
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	Jalankan rustup target add di sumber Ruvo untuk menambahkan target Android bagi CPU perangkat virtual Anda
+The device where ruvo dev android launches the app	Perangkat tempat ruvo dev android menjalankan aplikasi
+Create a virtual device with API 26 or later in Android Studio's Device Manager	Buat perangkat virtual dengan API 26 atau lebih baru di Device Manager Android Studio
+Used to create and sign the APK	Digunakan untuk membuat dan menandatangani APK
+Check the location and version of the JDK, SDK platform, build-tools and NDK	Periksa lokasi dan versi JDK, SDK platform, build-tools, dan NDK
+Compiles the Java code of the Android host	Mengompilasi kode Java host Android
+Install a JDK and set JAVA_HOME	Pasang JDK dan atur JAVA_HOME
+Used to install and launch on devices	Digunakan untuk memasang dan menjalankan di perangkat
+Set ANDROID_HOME to the Android SDK location	Atur ANDROID_HOME ke lokasi Android SDK
+Links Rust code for Android	Melakukan link kode Rust untuk Android
+Add NDK (Side by side) in SDK Manager	Tambahkan NDK (Side by side) di SDK Manager
+Displays the ruvo dev web page	Menampilkan halaman web ruvo dev
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	Pasang browser seperti Chrome. Jika sudah ada, buka URL dari ruvo dev web --no-open
+The web host is compiled to WebAssembly	Host web dikompilasi ke WebAssembly
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	Jalankan rustup target add wasm32-unknown-unknown di sumber Ruvo
+The Linux host can only be built and run on Linux	Host Linux hanya dapat dibangun dan dijalankan di Linux
+Not available on this OS. Diagnose on Linux	Tidak tersedia di OS ini. Lakukan diagnosis di Linux
+ruvo dev linux shows a window	ruvo dev linux menampilkan jendela
+Run from a terminal logged in to a desktop session	Jalankan dari terminal dalam sesi desktop yang sudah login
+C compiler	Kompiler C
+Compiles the QuickJS JavaScript engine	Mengompilasi mesin JavaScript QuickJS
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	Pasang gcc atau clang. Di Debian dan Ubuntu keduanya ada di build-essential
+The Windows host can only be built and run on Windows	Host Windows hanya dapat dibangun dan dijalankan di Windows
+Not available on this OS. Diagnose on Windows	Tidak tersedia di OS ini. Lakukan diagnosis di Windows
+MSVC and Windows SDK	MSVC dan Windows SDK
+Builds the host and QuickJS with the MSVC linker	Membangun host dan QuickJS dengan linker MSVC
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	Pasang "Desktop development with C++" dari Visual Studio Build Tools dan jalankan dari terminal pengembang
+Xcode and Apple SDKs are only available on macOS	Xcode dan Apple SDK hanya tersedia di macOS
+Not available on this OS. Diagnose on a Mac	Tidak tersedia di OS ini. Lakukan diagnosis di Mac
+ (optional)	 (opsional)
+  Reason: {}	  Alasan: {}
+  Fix: {}	  Perbaikan: {}
+Missing development tools • {}	Alat pengembangan yang belum ada • {}
+Check the missing development tools	Periksa alat pengembangan yang belum ada
+Using the previous target: {} (give one after ruvo dev to change it)	Menggunakan target sebelumnya: {} (tulis target setelah ruvo dev untuk mengganti)
+Could not save the current target ({})	Tidak dapat menyimpan target saat ini ({})
+There is no place to save	Tidak ada tempat untuk menyimpan
+At most {} links are allowed	Maksimal {} tautan diizinkan
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	links {} tidak dapat digunakan. Berikan scheme khusus aplikasi yang diawali huruf kecil dan sebuah host, seperti myapp://library
+Duplicate links entry {}	Entri links duplikat {}
+Error: {}	Kesalahan: {}
+{} does not exist	{} tidak ada
+Created {} ({} bytes) {}	{} dibuat ({} byte) {}
+Ready: {}	Siap: {}
+Saved: {}	Disimpan: {}
+No cache. Run ruvo setup {}	Tidak ada cache. Jalankan ruvo setup {}
+Preparing the engine for {}	Menyiapkan mesin untuk {}
+Launching on {}	Meluncurkan di {}
+The C++ file path is not valid UTF-8	Jalur file C++ bukan UTF-8 yang valid
+The library has no name	Pustaka tidak memiliki nama
+Cannot create {}	Tidak dapat membuat {}
+Install "Desktop development with C++" from Visual Studio Build Tools	Pasang "Desktop development with C++" dari Visual Studio Build Tools
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	Pasang g++ atau clang++ (di Ubuntu: sudo apt install g++)
+cl.exe not found. {}	cl.exe tidak ditemukan. {}
+There are two native code files named {}. Use a different file name	Ada dua file kode native bernama {}. Gunakan nama file yang berbeda
+Compiling native code for {}	Mengompilasi kode native untuk {}
+Cannot run {}. {}	Tidak dapat menjalankan {}. {}
+Cannot compile native code ({})\n{}{}	Tidak dapat mengompilasi kode native ({})\n{}{}
+The output must be a relative path inside the project	Output harus berupa jalur relatif di dalam proyek
+Invalid output name	Nama output tidak valid
+The output is empty	Output kosong
+Links cannot be used in the parents of the output	Tautan tidak boleh digunakan di folder induk output
+Invalid lock file	File kunci tidak valid
+Another build is writing to the same place	Build lain sedang menulis ke tempat yang sama
+Cannot verify the output record. Choose another output	Tidak dapat memverifikasi catatan output. Pilih output lain
+{} has unmanaged or modified files. Choose another --out-dir	{} memiliki file yang tidak terkelola atau diubah. Pilih --out-dir lain
+There is no output	Tidak ada output
+To delete: {}	Akan dihapus: {}
+Cannot restore the output. Check the backup at {}	Tidak dapat memulihkan output. Periksa cadangan di {}
+Deleted {}	{} dihapus
+The output directory is missing	Direktori output hilang
+Cannot restore the output. Check the backup at {}. {}	Tidak dapat memulihkan output. Periksa cadangan di {}. {}
+Release builds for {} are not supported yet	Build rilis untuk {} belum didukung
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	Widget dan Live Activities memerlukan profil untuk {}.widgets di RUVO_IOS_WIDGET_PROVISIONING_PROFILE atau signing.ios.widgetProvisioningProfile
+No build to delete	Tidak ada build untuk dihapus
+{} does not exist. Check ruvo doctor android	{} tidak ada. Periksa dengan ruvo doctor android
+Android CPU {} is not supported. Use arm64-v8a or x86_64	CPU Android {} tidak didukung. Gunakan arm64-v8a atau x86_64
+Cannot start adb	Tidak dapat memulai adb
+adb devices failed	adb devices gagal
+adb {} failed. {}	adb {} gagal. {}
+Android did not finish booting in time	Android tidak selesai boot tepat waktu
+Android 8.0 (API 26) or later is required	Diperlukan Android 8.0 (API 26) atau lebih baru
+Android virtual device {} • API {} • {}	Perangkat virtual Android {} • API {} • {}
+No usable virtual device. Check with ruvo devices android	Tidak ada perangkat virtual yang bisa dipakai. Periksa dengan ruvo devices android
+Starting Android virtual device {}	Memulai perangkat virtual Android {}
+The emulator exited while booting ({})	Emulator keluar saat boot ({})
+The virtual device did not connect in time	Perangkat virtual tidak terhubung tepat waktu
+The APK for {} is signed with a local test key	APK untuk {} ditandatangani dengan kunci uji lokal
+Specify an Android virtual device	Tentukan perangkat virtual Android
+Invalid development URL	URL pengembangan tidak valid
+The destination is not local	Tujuan bukan lokal
+Cannot install the APK. {} {}	Tidak dapat memasang APK. {} {}
+Failed to launch on Android. {}	Gagal menjalankan di Android. {}
+adb has no standard input	adb tidak memiliki input standar
+Could not send the connection settings to the virtual device	Tidak dapat mengirim pengaturan koneksi ke perangkat virtual
+Cannot write the connection settings to the development APK	Tidak dapat menulis pengaturan koneksi ke APK pengembangan
+The Android app exited or the device disconnected	Aplikasi Android keluar atau perangkat terputus
+There is no built executable	Tidak ada file executable hasil build
+Cannot run codesign	Tidak dapat menjalankan codesign
+codesign failed. {}	codesign gagal. {}
+Cannot run plutil	Tidak dapat menjalankan plutil
+Cannot set CFBundleURLTypes in Info.plist	Tidak dapat mengatur CFBundleURLTypes di Info.plist
+Cannot set {} in Info.plist	Tidak dapat mengatur {} di Info.plist
+Cannot remove {} from Info.plist	Tidak dapat menghapus {} dari Info.plist
+Cannot create the launch screen assets	Tidak dapat membuat aset layar pembuka
+icon is missing	icon tidak ada
+The iOS --release icon must be a PNG without transparency	Ikon iOS --release harus berupa PNG tanpa transparansi
+Cannot create the icon assets	Tidak dapat membuat aset ikon
+Cannot run {}	Tidak dapat menjalankan {}
+{} failed. {}{}	{} gagal. {}{}
+Install Xcode	Pasang Xcode
+Cannot run {}. Install Xcode	Tidak dapat menjalankan {}. Pasang Xcode
+Could not build the library for OS features ({}): {}	Tidak dapat membangun pustaka untuk fitur OS ({}): {}
+Failed to create the widget ({}): {}	Gagal membuat widget ({}): {}
+Distribution is not supported for this environment	Distribusi tidak didukung untuk lingkungan ini
+Cannot start {}	Tidak dapat memulai {}
+The host executable has no name	Executable host tidak memiliki nama
+Cannot open port {}	Tidak dapat membuka port {}
+The cache path is not valid UTF-8	Jalur cache bukan UTF-8 yang valid
+Cannot launch the app	Tidak dapat menjalankan aplikasi
+Open the simulator screen with Device Hub or Simulator in Xcode	Buka layar simulator dengan Device Hub atau Simulator di Xcode
+Cannot run xcrun. Install Xcode	Tidak dapat menjalankan xcrun. Pasang Xcode
+xcrun {} failed: {}	xcrun {} gagal: {}
+"{}" not found. Check with ruvo devices ios	"{}" tidak ditemukan. Periksa dengan ruvo devices ios
+No iPhone simulator. Add one in Xcode	Tidak ada simulator iPhone. Tambahkan di Xcode
+The extension profile is missing	Profil ekstensi tidak ada
+Widgets need the same App Group in both the app and extension profiles	Widget memerlukan App Group yang sama di profil aplikasi dan ekstensi
+The provisioning profile is not for appId ({})	Profil provisioning bukan untuk appId ({})
+Warning: this is a development profile. The App Store needs a distribution profile	Peringatan: ini profil pengembangan. App Store memerlukan profil distribusi
+Cannot read the Xcode version	Tidak dapat membaca versi Xcode
+Cannot read the Xcode build number	Tidak dapat membaca nomor build Xcode
+{} failed. {}	{} gagal. {}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	Menjalankan dan membangun aplikasi macOS memerlukan Mac dengan Xcode. Jalankan perintah ini di Mac
+linux can only run on Linux	linux hanya dapat dijalankan di Linux
+windows can only run on Windows	windows hanya dapat dijalankan di Windows
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	Menjalankan dan membangun aplikasi iOS memerlukan Mac dengan Xcode. Jalankan perintah ini di Mac
+There is no built wasm	Tidak ada wasm hasil build
+The web host file {} is missing	File host web {} tidak ada
+The web host media.js is missing	media.js host web tidak ada
+Open in your browser: {}	Buka di browser Anda: {}
+Cannot open the browser ({}). Open it manually: {}	Tidak dapat membuka browser ({}). Buka secara manual: {}
+Opened the browser: http://{}/	Browser dibuka: http://{}/
+Put only regular files and directories in the web root	Letakkan hanya file dan direktori biasa di root web
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	Nama proyek memakai huruf, angka, - dan _, diawali huruf atau angka (maksimal 100), dan tidak boleh nama yang dicadangkan
+Cannot create {}. Avoid existing files and check the parent directory	Tidak dapat membuat {}. Hindari file yang sudah ada dan periksa direktori induk
+Specify an existing directory	Tentukan direktori yang sudah ada
+Specify a directory	Tentukan direktori
+{} already exists. Existing files are not overwritten	{} sudah ada. File yang sudah ada tidak ditimpa
+Created {}.	{} dibuat.
+Next steps:	Langkah berikutnya:
+Documentation: https://ruvodev.com	Dokumentasi: https://ruvodev.com
+Specify the app directory	Tentukan direktori aplikasi
+{} does not exist. Point --root to the app	{} tidak ada. Arahkan --root ke aplikasi
+Cannot start TypeScript. Check Node.js and npm install	Tidak dapat memulai TypeScript. Periksa Node.js dan npm install
+Check passed • {} modules, {} CSS files	Pemeriksaan lolos • {} modul, {} file CSS
+This project has no SDK record. Use a project made with ruvo init	Proyek ini tidak memiliki catatan SDK. Gunakan proyek yang dibuat dengan ruvo init
+Updated types/ruvo to SDK {}	types/ruvo diperbarui ke SDK {}
+Install TypeScript with npm install	Pasang TypeScript dengan npm install
+Cannot start Node.js	Tidak dapat memulai Node.js
+Check the formatting result	Periksa hasil pemformatan
+TypeScript type check failed. Fix the places shown above	Pemeriksaan tipe TypeScript gagal. Perbaiki bagian yang ditampilkan di atas
+Cannot start the development server	Tidak dapat memulai server pengembangan
+Cannot generate random numbers: {}	Tidak dapat membuat bilangan acak: {}
+Connection refused (protocol {} or the token differs)	Koneksi ditolak (protokol {} atau token berbeda)
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	Penandatanganan belum dikonfigurasi. Atur variabel lingkungan {} atau {} di ruvo.config.ts
+Cannot open {}	Tidak dapat membuka {}
+--release requires an appId specific to the app	--release memerlukan appId khusus untuk aplikasi
+--release does not allow optimize debug	--release tidak mengizinkan optimize debug
+Set the keystore password in the environment variable {}	Atur kata sandi keystore di variabel lingkungan {}
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release memerlukan icon (PNG 1024 piksel tanpa transparansi)
+--release supports only ios and android	--release hanya mendukung ios dan android
+Fix the spelling or replace it with a supported property.	Perbaiki ejaannya atau ganti dengan properti yang didukung.
+Unsupported value	Nilai tidak didukung
+Replace it with a supported value or unit.	Ganti dengan nilai atau satuan yang didukung.
+Unsupported selector	Selektor tidak didukung
+Use a class or a supported pseudo-class.	Gunakan class atau pseudo-class yang didukung.
+Unsupported rule	Aturan tidak didukung
+Unsupported condition	Kondisi tidak didukung
+Replace it with a supported at-rule and condition.	Ganti dengan at-rule dan kondisi yang didukung.
+Check for missing parentheses, colons or semicolons.	Periksa tanda kurung, titik dua, atau titik koma yang hilang.
+Warning {}:{} {} {}	Peringatan {}:{} {} {}
+\n  Did you mean this property: {}	\n  Apakah maksud Anda properti ini: {}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cara memperbaiki: {} ("CSS warnings" di docs/cli.md)
+Type check failed. {}	Pemeriksaan tipe gagal. {}
+Cannot initialize TypeScript	Tidak dapat menginisialisasi TypeScript
+Cannot open the type check input	Tidak dapat membuka input pemeriksaan tipe
+Cannot open the type check output	Tidak dapat membuka output pemeriksaan tipe
+No response from TypeScript	Tidak ada respons dari TypeScript
+Cannot read TypeScript diagnostics	Tidak dapat membaca diagnostik TypeScript
+The output must be a .png file	Output harus berupa file .png
+{} already exists	{} sudah ada
+Cannot run the headless host	Tidak dapat menjalankan host headless
+The screen test failed	Tes layar gagal
+The screen was not drawn	Layar tidak digambar
+The screen is blank	Layar kosong
+Image saved {}	Gambar disimpan {}
+Test passed • {} actions, {} expectations	Tes lolos • {} tindakan, {} ekspektasi
+Entry {} • release JS {} bytes	Entri {} • JS rilis {} byte
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	Fitur native • pengaturan {} • file {} • haptik {} • notifikasi {} • kamera {} • perkiraan lokasi {} • jaringan {} • rahasia {} • biometrik {} • berbagi {} • widget {} • audio {} • video {}
+{} lazily evaluated • {}	{} dievaluasi secara tertunda • {}
+Cannot determine lazy evaluation targets	Tidak dapat menentukan target evaluasi tunda
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {} • statis {} (daun {}) • dinamis {}
+Each transformed file before compression	Setiap file hasil transformasi sebelum kompresi
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{}  {} kali  rata-rata {} ms  median {} ms  p95 {} ms
+Cannot start file watching	Tidak dapat memulai pemantauan file
+Cannot watch {}	Tidak dapat memantau {}
+File watching stopped	Pemantauan file berhenti
+require in CommonJS cannot load plain CSS. Use an import statement	require di CommonJS tidak dapat memuat CSS biasa. Gunakan pernyataan import
+The config file must be 64 KiB or smaller	File konfigurasi harus 64 KiB atau lebih kecil
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	Gunakan defineConfig dari ruvo/config dan tulis export default defineConfig({ ... })
+The configuration must be an object	Konfigurasi harus berupa objek
+The configuration is nested too deeply	Konfigurasi bersarang terlalu dalam
+Invalid string	String tidak valid
+Specify each array value directly	Tentukan setiap nilai array secara langsung
+Specify setting names and values directly	Tentukan nama dan nilai pengaturan secara langsung
+A setting name is not allowed or duplicated	Nama pengaturan tidak diizinkan atau duplikat
+Setting values must be strings, booleans, arrays or objects	Nilai pengaturan harus berupa string, boolean, array, atau objek
+{}") cannot be loaded. Use a path relative to the CSS file	{}") tidak dapat dimuat. Gunakan jalur relatif terhadap file CSS
+Escapes in url("{}") are not supported. Write the file name as is	Escape di url("{}") tidak didukung. Tulis nama file apa adanya
+url("{}") can only load images, fonts, audio and video ("{}")	url("{}") hanya dapat memuat gambar, font, audio, dan video ("{}")
+No default export of a function returning the screen. Write `export default function App() { … }`	Tidak ada ekspor default berupa fungsi yang mengembalikan layar. Tulis `export default function App() { … }`
+The default export is a class. Default export a function returning the screen	Ekspor default adalah class. Jadikan fungsi yang mengembalikan layar sebagai ekspor default
+A leading #! line is not supported. Remove it	Baris #! di awal tidak didukung. Hapus baris itu
+for await at the module top level is not supported. Put it inside an async function	for await di level teratas modul tidak didukung. Letakkan di dalam fungsi async
+Decorators are not supported	Decorator tidak didukung
+The entry must be a .ts / .tsx / .js / .jsx file	Entri harus berupa file .ts / .tsx / .js / .jsx
+cannot read the @import conditions: {}	Tidak dapat membaca kondisi @import: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	Nama file kode native harus alfanumerik yang dapat dipakai sebagai nama class, maksimal {} karakter
+There are two {}. Give functions called from TS different names	Ada dua fungsi {}. Beri nama berbeda pada fungsi yang dipanggil dari TS
+Make the number of arguments of {} match the implementations in other languages	Samakan jumlah argumen {} dengan implementasi di bahasa lain
+Cannot write type declarations: {}	Tidak dapat menulis deklarasi tipe: {}
+public func hello() -> String {{ ... }} inside or outside class {}	public func hello() -> String {{ ... }} di dalam atau di luar class {}
+fun hello(): String {{ ... }} inside or outside class {}	fun hello(): String {{ ... }} di dalam atau di luar class {}
+public String hello() {{ ... }} inside public class {}	public String hello() {{ ... }} di dalam public class {}
+No function callable from TS. Write it like {}	Tidak ada fungsi yang dapat dipanggil dari TS. Tulis seperti {}
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	{} tidak dapat dipanggil dari TS. Gunakan nama alfanumerik yang diawali huruf
+{} collides with a name used in TS. Use a different name	{} bentrok dengan nama yang dipakai di TS. Gunakan nama lain
+suspend functions cannot be called. A normal function runs on a thread other than the screen	Fungsi suspend tidak dapat dipanggil. Fungsi biasa berjalan di thread selain layar
+Functions with type parameters cannot be called from TS	Fungsi dengan parameter tipe tidak dapat dipanggil dari TS
+Cannot read the function arguments	Tidak dapat membaca argumen fungsi
+Extension functions and functions with type parameters cannot be called from TS	Fungsi ekstensi dan fungsi dengan parameter tipe tidak dapat dipanggil dari TS
+Cannot read the type of argument {}	Tidak dapat membaca tipe argumen {}
+Variadic argument {} cannot be used. Use an array	Argumen variadik {} tidak dapat digunakan. Gunakan array
+Methods with type parameters cannot be called from TS	Method dengan parameter tipe tidak dapat dipanggil dari TS
+Cannot read argument {}	Tidak dapat membaca argumen {}
+Put RUVO_EXPORT on functions outside classes and namespaces	Letakkan RUVO_EXPORT pada fungsi di luar class dan namespace
+Cannot read the return type and name of the function	Tidak dapat membaca tipe kembalian dan nama fungsi
+Give argument {} a type and a name	Beri argumen {} sebuah tipe dan nama
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} tidak dapat dipertukarkan dengan TS. Gunakan angka, string, boolean, array, atau dictionary
+Import native code "{}" without an extension	Impor kode native "{}" tanpa ekstensi
+Specify a relative path inside the project	Tentukan jalur relatif di dalam proyek
+Files whose names start with a dot cannot be imported	File yang namanya diawali titik tidak dapat diimpor
+Cannot check the file ({})	Tidak dapat memeriksa file ({})
+Files and directories outside the project cannot be loaded	File dan direktori di luar proyek tidak dapat dimuat
+Cannot resolve a CommonJS dependency: {}	Tidak dapat menyelesaikan dependensi CommonJS: {}
+Root directory of the app	Direktori root aplikasi
+The first file to run	File pertama yang dijalankan
+Press buttons whose label or aria-label matches, in order (repeatable)	Menekan tombol yang label atau aria-label-nya cocok, secara berurutan (bisa diulang)
+Check that the screen after the actions contains this exact text or label (repeatable)	Memeriksa bahwa layar setelah tindakan memuat teks atau label ini secara persis (bisa diulang)
+Logical screen size	Ukuran layar logis
+Tap x,y coordinates in order (after --press)	Ketuk koordinat x,y secara berurutan (setelah --press)
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	Seret mouse dari x1,y1 ke x2,y2, tahan 1 detik lalu lepas (setelah --press)
+Check that the last selected text matches	Periksa bahwa teks yang terakhir dipilih cocok
+Save the screen after the actions to a new PNG	Simpan layar setelah tindakan ke PNG baru
+Use only a headless host already set up	Hanya gunakan host headless yang sudah disiapkan
+Output results and diagnostics as JSON	Keluarkan hasil dan diagnostik sebagai JSON
+Location of the Ruvo source (default: where this ruvo was built)	Lokasi sumber Ruvo (default: tempat ruvo ini dibangun)
+Create a Hello Ruvo project; without a name, use the current folder	Membuat proyek Hello Ruvo; tanpa nama, memakai folder saat ini
+Folder to create; if it exists, initialize inside it	Folder yang akan dibuat; jika sudah ada, inisialisasi di dalamnya
+After type checking, render the screen without a window and test buttons and text	Setelah pemeriksaan tipe, gambar layar tanpa jendela dan uji tombol serta teks
+Show the size of transformed files and release JavaScript	Tampilkan ukuran file hasil transformasi dan JavaScript rilis
+Measure app transform time, excluding type check and rendering	Ukur waktu transformasi aplikasi, tanpa pemeriksaan tipe dan rendering
+Delete files in the default dist that are unchanged since generation	Hapus file di dist default yang tidak berubah sejak dibuat
+Show targets without deleting	Tampilkan target tanpa menghapus
+List cached hosts, usage, or old generations to clean up	Tampilkan host di cache, pemakaian, atau generasi lama untuk dibersihkan
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	Format TS / JS di src dan ruvo.config.ts dengan layanan bahasa TypeScript
+Check whether formatting is needed without changing files	Periksa apakah perlu diformat tanpa mengubah file
+Update types/ruvo of a generated project to this CLI's SDK	Perbarui types/ruvo proyek hasil pembuatan ke SDK CLI ini
+Type check TypeScript including unused declarations and missing returns	Periksa tipe TypeScript termasuk deklarasi tak terpakai dan return yang hilang
+Show names and identifiers of available virtual devices	Tampilkan nama dan pengenal perangkat virtual yang tersedia
+Diagnose development tools and SDKs	Diagnosis alat pengembangan dan SDK
+Check TypeScript types, TSX and CSS, and dependencies	Periksa tipe TypeScript, TSX, CSS, dan dependensi
+Build an app that does not connect to the development server	Bangun aplikasi yang tidak terhubung ke server pengembangan
+Output directory inside the project (default: dist/<platform>)	Direktori output di dalam proyek (default: dist/<platform>)
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	Format output (apk untuk Android, app untuk macOS dan iOS Simulator, html untuk Web)
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	Buat format pengiriman ke toko (AAB untuk Android, IPA untuk iOS), ditandatangani dengan kunci yang diberikan
+Show the CLI version	Tampilkan versi CLI
+Precompile the engine and save it to the cache	Prakompilasi mesin dan simpan ke cache
+Launch the cached engine and update the screen on every save	Jalankan mesin dari cache dan perbarui layar setiap kali menyimpan
+Give several to apply each save to all of them	Jika diberi beberapa, setiap penyimpanan diterapkan ke semuanya
+The app project	Proyek aplikasi
+The first file to run (relative to the project)	File pertama yang dijalankan (relatif terhadap proyek)
+Forbid a first build and use only artifacts already set up	Larang build pertama dan gunakan hanya artefak yang sudah disiapkan
+No screen (for checking behavior).	Tanpa layar (untuk memeriksa perilaku).
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	Nama atau UDID simulator iOS, atau nama AVD atau ID emulator Android (tanpa nilai: pilih dari daftar)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Untuk memilih dari daftar, berikan salah satu dari ios atau android di terminal interaktif. Periksa nama dengan ruvo devices
+Choose a device	Pilih perangkat
+No device was chosen	Tidak ada perangkat yang dipilih
+The device chosen with `--device` last time, kept per target.	Perangkat yang terakhir dipilih dengan `--device`, disimpan per target.
+web: port to serve on (default: any free port)	web: port untuk server (default: port kosong mana saja)
+Start without opening the web browser or the iOS simulator screen	Mulai tanpa membuka browser web atau layar simulator iOS
+Disable only the automatic browser launch in the settings.	Nonaktifkan hanya pembukaan browser otomatis pada pengaturan.
+Storage scope name the CLI derives from the real project location.	Nama cakupan penyimpanan yang diturunkan CLI dari lokasi proyek sebenarnya.
+web: browser to open (chrome, safari, firefox, edge)	web: browser yang dibuka (chrome, safari, firefox, edge)
+Limit listing and cleanup of hosts to one target	Batasi daftar dan pembersihan host ke satu target
+Verify artifacts against the hashes recorded when saved	Verifikasi artefak dengan hash yang dicatat saat disimpan
+Total the file lengths of all hosts and Cargo intermediates	Jumlahkan panjang file semua host dan file antara Cargo
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	Simpan yang terbaru dari tiap jenis build dan cantumkan yang lama sebagai kandidat (default 1024 MiB)
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	Target ukuran total host setelah pembersihan. Nilai 0 tetap menyimpan yang terbaru dari tiap jenis
+Recompute candidates and actually delete old hosts that pass verification	Hitung ulang kandidat dan benar-benar hapus host lama yang lolos verifikasi
+Output check results in a machine-readable form	Keluarkan hasil pemeriksaan dalam bentuk yang dapat dibaca mesin
+Approve installing missing tools without asking	Setujui pemasangan alat yang belum ada tanpa bertanya
+Used for type checking and npm packages	Digunakan untuk pemeriksaan tipe dan paket npm
+Install Node.js 22 or later	Pasang Node.js 22 atau lebih baru
+  Install: {}	  Pasang: {}
+  Download: {}	  Unduh: {}
+These commands will run:	Perintah berikut akan dijalankan:
+Run them? [y/N]	Jalankan? [y/N]
+Skipped. To install it yourself see {}	Dilewati. Untuk memasang sendiri, lihat {}
+Installation failed: {}	Pemasangan gagal: {}
+Installed. If it is not picked up, reopen the terminal	Terpasang. Jika tidak terdeteksi, buka ulang terminal
+\nRun ruvo doctor to install what is missing, with your permission	\nJalankan ruvo doctor untuk memasang yang belum ada, dengan izin Anda
+\nChecked again after installing	\nDiperiksa lagi setelah pemasangan
+Add ruvo and other tools to the terminal PATH, with your permission	Tambahkan ruvo dan alat lain ke PATH terminal, dengan izin Anda
+Adding to PATH: {}	Menambahkan ke PATH: {}
+  The following line will be appended to {}	  Baris berikut akan ditambahkan ke {}
+Add it? [y/N]	Tambahkan? [y/N]
+Added. Reopen the terminal to use it	Ditambahkan. Buka ulang terminal untuk memakainya
+Could not add to PATH: {}	Tidak dapat menambahkan ke PATH: {}
+a single classes.dex	satu classes.dex
+Check the host Java sources.	Periksa sumber Java host.
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool (atur RUVO_BUNDLETOOL ke lokasi jar)
+the Kotlin compiler	kompiler Kotlin
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	Pasang Android Studio, tambahkan kotlinc ke PATH, atau atur KOTLIN_HOME ke lokasinya.
+Not an Android shared library	Bukan pustaka bersama Android
+Not a library for {}	Bukan pustaka untuk {}
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	Halaman 16 KB tidak didukung (perataan {} byte). Berikan -Wl,-z,max-page-size=16384 ke linker
+Could not find {}. {}	Tidak dapat menemukan {}. {}
+{} failed:\n{}	{} gagal:\n{}
+the home directory	direktori home
+Set HOME.	Atur HOME.
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	Penggunaan: ruvo-android-package <arm64-v8a|x86_64> <output.apk>
+The CPU must be arm64-v8a or x86_64	CPU harus arm64-v8a atau x86_64
+Could not build the host	Tidak dapat membangun host
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	Pasang SDK dengan Android Studio, atau atur ANDROID_HOME ke lokasinya.
+Android SDK build-tools (35 or later)	Android SDK build-tools (35 atau lebih baru)
+Android SDK platform (35 or later)	Android SDK platform (35 atau lebih baru)
+Android NDK clang	clang Android NDK
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	Pasang dengan SDK Manager Android Studio atau `sdkmanager \"{}\"`.
+Cannot run: {}	Tidak dapat menjalankan: {}
+dependencies.android entries must look like com.example:library:1.0.0	Entri dependencies.android harus berbentuk com.example:library:1.0.0
+dependencies.windows entries need a package name and a version	Entri dependencies.windows memerlukan nama paket dan versi
+Error ({}) {}	Kesalahan ({}) {}
+\nThe following commands will install them:	\nPerintah berikut akan memasangnya:
+\n# Added by Ruvo\n{}\n	\n# Ditambahkan oleh Ruvo\n{}\n
+\nAdding to PATH: {}	\nMenambahkan ke PATH: {}
+There is no place to put the library	Tidak ada tempat untuk meletakkan pustaka
+Cannot check the compiler version. {}	Tidak dapat memeriksa versi kompiler. {}
+{} failed.\n{}{}	{} gagal.\n{}{}
+The aar has no name	aar tidak memiliki nama
+Install a JDK	Pasang JDK
+{} has resources or native libraries ({}), so it cannot be used yet	{} memiliki resource atau pustaka native ({}), sehingga belum dapat digunakan
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	dependencies.android di ruvo.json memerlukan Gradle. Tambahkan ke PATH
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{} berisi dll, sehingga belum dapat digunakan. Gunakan pustaka statis atau paket yang hanya berisi header
+dependencies.windows does not support {}	dependencies.windows tidak mendukung {}
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	dependencies.windows di ruvo.json memerlukan nuget.exe. Tambahkan ke PATH
+Cannot locate the CLI	Tidak dapat menemukan lokasi CLI
+Reusing the previously built native code ({})	Memakai ulang kode native yang sudah dibangun ({})
+{} has no distribution host	{} tidak memiliki host distribusi
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	Gunakan --format {} untuk build {} lokal. Output AAB/IPA untuk toko dan penandatanganan sertifikat distribusi tidak didukung di sini
+--release produces aab for Android and ipa for iOS	--release menghasilkan aab untuk Android dan ipa untuk iOS
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	tsconfig.json tidak ada. Arahkan ke proyek yang dibuat dengan ruvo init. Untuk memperbarui CLI itu sendiri, jalankan ruvo upgrade
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json tidak bergantung pada ruvo. Arahkan ke proyek yang dibuat dengan ruvo init
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	Fitur native • pengaturan {} • file {} • haptik {} • notifikasi {} • kamera {} • lokasi kasar {} • jaringan {} • penyimpanan aman {} • biometrik {} • berbagi {} • widget {} • audio {} • video {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	Nilai konfigurasi harus berupa string, angka, boolean, array, atau objek
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{}\") tidak dapat dimuat. Tulis jalur relatif terhadap file CSS
+accessor fields are not supported. Write get and set	Field accessor tidak didukung. Tulis get dan set
+using declarations are not supported. Clean up with try and finally	Deklarasi using tidak didukung. Bersihkan dengan try dan finally
+{} must be a UI component in every language, or functions in every language	{} harus berupa komponen UI di semua bahasa, atau fungsi di semua bahasa
+The callback of {} can receive only one value. Group them in a struct	Callback {} hanya dapat menerima satu nilai. Gabungkan dalam sebuah struct
+Update the ruvo SDK of a generated project to the latest version	Perbarui SDK ruvo proyek hasil pembuatan ke versi terbaru
+Device language	Bahasa perangkat
+Use your device's language for Ruvo?	Gunakan bahasa perangkat Anda untuk Ruvo?
+Yes	Ya
+No, choose a language	Tidak, pilih bahasa
+Choose the display language	Pilih bahasa tampilan
+Display language: {}	Bahasa tampilan: {}
+Run ruvo language <{}> to change it	Jalankan ruvo language <{}> untuk mengubahnya
+Cannot save the language setting	Tidak dapat menyimpan pengaturan bahasa
+Choose the display language of this CLI	Pilih bahasa tampilan CLI ini
+The language (omit to choose with the arrow keys)	Bahasa (kosongkan untuk memilih dengan tombol panah)
+Cannot load the font: {}: {}	Tidak dapat memuat font: {}: {}
+This format is not supported	Format ini tidak didukung
+The file has not arrived	File belum tiba
+Cannot load the image: {}: {}	Tidak dapat memuat gambar: {}: {}
+Showing without unsupported SVG features: {}: {}	Ditampilkan tanpa fitur SVG yang tidak didukung: {}: {}
+Cannot load the temporary image	Tidak dapat memuat gambar sementara
+Cannot read the Canvas commands: {}	Tidak dapat membaca perintah Canvas: {}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas menerima maksimal {} perintah. Sisanya tidak digambar
+Cannot draw Canvas command {}: {}	Tidak dapat menggambar perintah Canvas {}: {}
+opacity is not a number	opacity bukan angka
+points needs at least 2 points	points memerlukan minimal 2 titik
+Coordinates must be between -{} and {}	Koordinat harus antara -{} dan {}
+{} must be between 0 and {}	{} harus antara 0 dan {}
+dash accepts up to {} lengths	dash menerima maksimal {} panjang
+The dash total must be {} or more	Total dash harus {} atau lebih
+Cannot read the gradient: {}	Tidak dapat membaca gradien: {}
+A gradient needs 2 to {} colors	Gradien memerlukan 2 sampai {} warna
+Gradient offsets must ascend from 0 to 1	Offset gradien harus naik dari 0 ke 1
+Cannot read the color: {}	Tidak dapat membaca warna: {}
+Unsupported condition: @media {}	Kondisi tidak didukung: @media {}
+Cannot read a name: @layer {}	Tidak dapat membaca nama: @layer {}
+Unsupported condition, cannot read: @supports {}	Kondisi tidak didukung, tidak dapat dibaca: @supports {}
+Unsupported condition: @container {}	Kondisi tidak didukung: @container {}
+Unsupported rule: @{}	Aturan tidak didukung: @{}
+Malformed rule: {}	Aturan salah bentuk: {}
+Unsupported selector: {}	Selektor tidak didukung: {}
+Cannot read the declaration: {}	Tidak dapat membaca deklarasi: {}
+Unsupported value: {}	Nilai tidak didukung: {}
+Unsupported property: {}	Properti tidak didukung: {}
+@keyframes {} is malformed	@keyframes {} salah bentuk
+Cannot read a position in @keyframes {}	Tidak dapat membaca posisi di @keyframes {}
+Cannot open resources.json. {}	Tidak dapat membuka resources.json. {}
+The app failed to start	Aplikasi gagal dimulai
+Too many logs; some were omitted	Log terlalu banyak; sebagian dilewati
+Cannot start the download	Tidak dapat memulai unduhan
+Cannot download	Tidak dapat mengunduh
+Cannot read the JS result: {}	Tidak dapat membaca hasil JS: {}
+style inside svg is not supported: {}: {}	style di dalam svg tidak didukung: {}: {}
+Cannot draw the svg element: {}	Tidak dapat menggambar elemen svg: {}
+svg elements cannot be drawn in this environment	Elemen svg tidak dapat digambar di lingkungan ini
+Showing without unsupported svg element features: {}	Ditampilkan tanpa fitur elemen svg yang tidak didukung: {}
+Elements are nested more than {} levels, so deeper ones are not shown	Elemen bersarang lebih dari {} tingkat, sehingga yang lebih dalam tidak ditampilkan
+The command letter is missing	Huruf perintah tidak ada
+A path can have up to {} segments	Sebuah path dapat memiliki maksimal {} segmen
+The first command must be M	Perintah pertama harus M
+Unknown command	Perintah tidak dikenal
+A number is missing	Ada angka yang kurang
+Cannot read a number	Tidak dapat membaca angka
+The coordinate is too large	Koordinat terlalu besar
+Expected 0 or 1	Diharapkan 0 atau 1
+Path character {}: {}	Karakter path ke-{}: {}
+Widget {} cannot apply these settings: {}	Widget {} tidak dapat menerapkan pengaturan ini: {}
+percentage width and height	width dan height persentase
+size limits such as min-width	batas ukuran seperti min-width
+Missing separator	Pemisah tidak ada
+Ended in the middle of {}	Berakhir di tengah {}
+There is extra data	Ada data berlebih
+Installing the dependencies of the app with {}	Memasang dependensi aplikasi dengan {}
+Cannot start {}. Install it, or choose another tool with --package-manager	Tidak dapat menjalankan {name}. Pasang, atau pilih alat lain dengan --package-manager
+{} failed. Check the messages above	{} gagal. Periksa pesan di atas
+Downloading the Ruvo SDK {}	Mengunduh Ruvo SDK {}
+Could not install the dependencies: {}	Tidak dapat memasang dependensi: {}
+Updating the ruvo SDK of the app	Memperbarui SDK ruvo aplikasi
+Could not update the SDK: {}	Tidak dapat memperbarui SDK: {}
+Could not download everything. The first build needs a network connection	Tidak semua dapat diunduh. Build pertama memerlukan koneksi jaringan
+Update the ruvo CLI itself to the latest version	Perbarui CLI ruvo itu sendiri ke versi terbaru
+Another ruvo comes first on PATH, so the version you run does not change	Ada ruvo lain yang lebih dulu di PATH, sehingga versi yang Anda jalankan tidak berubah
+Remove the ones you do not use, then open a new terminal	Hapus yang tidak Anda pakai, lalu buka terminal baru
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Perbarui dengan cara yang sama seperti saat memasang: npm install -g, bun add -g, pnpm add -g, atau yarn global add, dengan @ruvodev/cli@latest
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Sumber Ruvo yang dipakai untuk membangun ruvo ini sudah tidak ada. Jalankan cargo uninstall ruvo-cli, lalu npm install -g @ruvodev/cli
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Jalankan di {}: git pull, lalu cargo install --locked --path crates/ruvo-cli
+{} is not UTF-8	{} bukan UTF-8
+The file changed while formatting {}	File berubah saat memformat {}
+A src directory is required	Diperlukan direktori src
+Checked {} files, {} differ	{} file diperiksa, {} berbeda
+Checked {} files, {} formatted	{} file diperiksa, {} diformat
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Nama di publicEnv harus diawali RUVO_PUBLIC_ dan hanya memakai A-Z, 0-9, atau _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} tampak seperti nama rahasia. Siapa pun yang memiliki aplikasi dapat membaca nilai publicEnv
+publicEnv lists {} twice	publicEnv mencantumkan {} dua kali
+{} has no value. Set it in .env or the environment	{} tidak punya nilai. Atur di .env atau di lingkungan
+{} is not listed in publicEnv in ruvo.config.ts	{} tidak tercantum di publicEnv pada ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Hanya import.meta.env.RUVO_PUBLIC_NAME yang ditulis langsung yang didukung
+The value of {} is not UTF-8	Nilai {} bukan UTF-8
+The value of {} must be one line of at most 8 KiB	Nilai {} harus satu baris maksimal 8 KiB
+{} must be a regular file of at most 64 KiB	{} harus berupa berkas biasa maksimal 64 KiB
+{} line {} is not NAME=value	{}: baris {} tidak berbentuk NAME=value
+{} line {} has a quote that does not close	{}: baris {} memiliki tanda kutip yang tidak ditutup
+{} line {} sets a name that an earlier line already set	{}: baris {} mengatur nama yang sudah diatur sebelumnya
+Restart ruvo dev to reload .env	Jalankan ulang ruvo dev untuk membaca ulang .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Tidak dapat memasang ruvo {}, SDK yang cocok dengan CLI ini. Periksa jaringan lalu coba lagi, atau pasang CLI yang sudah terbit dengan npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	SDK di sumber Ruvo bukan versi {}
+Updated ruvo to SDK {}	ruvo diperbarui ke SDK {}
+{} is not valid JSON	{} bukan JSON yang valid
+Could not update the lock file: {}	Tidak dapat memperbarui berkas lock: {}
+Cannot read package.json	Tidak dapat membaca package.json
+Private folder inside the project for the JS source map and the file digests of this build	Folder privat di dalam proyek untuk source map JS dan hash berkas dari build ini
+Choose a --symbols folder outside the output so it is not distributed	Pilih folder di luar keluaran untuk --symbols agar tidak ikut didistribusikan
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Tekan r untuk memuat ulang, R untuk memulai ulang aplikasi, c untuk kompilasi ulang, h untuk bantuan, q untuk keluar
+r: reload the screen from the start	r: muat ulang layar dari awal
+R: restart the app	R: mulai ulang aplikasi
+c: recompile everything and reload	c: kompilasi ulang semuanya dan muat ulang
+q: quit	q: keluar
+Reloading	Memuat ulang
+Restarting the app	Memulai ulang aplikasi
+Recompiling everything	Mengompilasi ulang semuanya
+Recompiled in {:.0} ms	Kompilasi ulang selesai dalam {} ms
+No Engine is connected	Tidak ada Engine yang tersambung
+Nothing to reload yet. Fix the error first	Belum ada yang bisa dimuat ulang. Perbaiki kesalahannya dulu
+Press R to try again	Tekan R untuk mencoba lagi
+Press c to reload .env	Tekan c untuk memuat ulang .env
+No permission to write {}. Check the permissions, or close programs that use it	Tidak ada izin menulis ke {list}. Periksa izinnya, atau tutup program yang menggunakannya
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Tidak ada izin menulis ke {list}. Ini sering terjadi setelah memakai sudo. Untuk memperbaikinya, jalankan: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Pengelola paket untuk dependensi aplikasi (bawaan: dikenali dari package.json dan file lock)
+Preparing the Yarn PnP packages for Ruvo	Menyiapkan paket Yarn PnP untuk Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Tidak dapat menyiapkan paket Yarn PnP. Jalankan yarn install lalu coba lagi

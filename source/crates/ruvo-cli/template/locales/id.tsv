@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>id
+The first screen, which shows Hello Ruvo.	Layar pertama, yang menampilkan Hello Ruvo.
+The web page the button opens. Replace it with the URL of your own site.	Halaman web yang dibuka tombol. Ganti dengan URL situs Anda sendiri.
+The names of the supported platforms, listed at the bottom of the screen.	Nama platform yang didukung, ditampilkan di bagian bawah layar.
+Opens the web page in the system browser. Where it cannot, only a log is left.	Membuka halaman web di browser sistem. Jika tidak bisa, hanya dicatat di log.
+Builds the screen.	Membangun layar.
+Could not open the web page	Tidak dapat membuka halaman web
+Beautiful apps for every device, from one TSX and CSS.	Aplikasi indah untuk semua perangkat, dari satu TSX dan CSS.
+Open the website	Buka situs web
+Edit src/App.tsx to build your own screen.	Edit src/App.tsx untuk membuat layar Anda sendiri.
+Styles of the first screen, for both light and dark color schemes.	Gaya layar pertama, untuk skema warna terang dan gelap.
+On a short landscape screen, reduce the vertical sizes.	Pada layar mendatar yang pendek, perkecil ukuran vertikal.
+On a short screen, make the mascot and the spacing smaller.	Pada layar yang pendek, perkecil maskot dan jaraknya.
+App settings. Every item is optional.	Pengaturan aplikasi. Semua item bersifat opsional.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID aplikasi untuk iOS, Android, Windows, dan macOS. Ganti dengan domain Anda sendiri sebelum menerbitkan.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Penandatanganan untuk distribusi. Tanpa ini, hanya build uji lokal yang ditandatangani. Kata sandi diberikan lewat variabel lingkungan.
+The first file to run. It shows the screen written in App.tsx.	File pertama yang dijalankan. Menampilkan layar yang ditulis di App.tsx.
+The first file to run. Without it, src/App.tsx is used.	File pertama yang dijalankan. Jika tidak diisi, src/App.tsx dipakai.

@@ -1,0 +1,619 @@
+# CLI messages: English source<TAB>vi. Keep `{}` in the same order as the source.
+Ruvo development tools	Công cụ phát triển Ruvo
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon phải là PNG vuông có cạnh tối thiểu {} pixel ({} x {})
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor phải được ghi dạng #RRGGBB
+Image {} does not exist	Ảnh {} không tồn tại
+Images must be files inside the project: {}	Ảnh phải là tệp nằm trong dự án: {}
+Image {} must be 10 MiB or smaller	Ảnh {} phải từ 10 MiB trở xuống
+Image {} is not a PNG	Ảnh {} không phải PNG
+A regular folder is required {}	Cần một thư mục thường {}
+The cache lock file is invalid	Tệp khóa bộ nhớ đệm không hợp lệ
+There is no place to store the cache	Không có nơi để lưu bộ nhớ đệm
+The cache is in use. Quit the running Ruvo before cleaning up	Bộ nhớ đệm đang được dùng. Hãy thoát Ruvo đang chạy trước khi dọn
+The cache is being cleaned up. Retry when it finishes	Bộ nhớ đệm đang được dọn. Hãy thử lại khi hoàn tất
+The size changed while reading	Kích thước thay đổi trong khi đọc
+Links and special files cannot be cached	Không thể lưu đệm liên kết và tệp đặc biệt
+File name is not valid UTF-8	Tên tệp không phải UTF-8 hợp lệ
+Cannot run rustc. Install Rust	Không chạy được rustc. Hãy cài Rust
+rustc -Vv failed: {}	rustc -Vv thất bại: {}
+rustc -Vv reported no host	rustc -Vv không cho biết host
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{} không có crates/{}. Hãy trỏ --source hoặc RUVO_SOURCE tới mã nguồn Ruvo
+Cannot read {}	Không đọc được {}
+Links in the build source cannot be cached: {}	Không thể lưu đệm liên kết trong mã nguồn build: {}
+The manifest is invalid	Manifest không hợp lệ
+The manifest has an invalid name	Manifest có tên không hợp lệ
+The artifact name is invalid	Tên tạo phẩm không hợp lệ
+The artifact is invalid	Tạo phẩm không hợp lệ
+The artifact contents changed	Nội dung tạo phẩm đã thay đổi
+Invalid cache location {} {}	Vị trí bộ nhớ đệm không hợp lệ {} {}
+Total size exceeds the limit	Tổng kích thước vượt quá giới hạn
+{} • {} entries, {} bytes total, {} broken	{} • {} mục, tổng {} byte, hỏng {}
+The cache is corrupted. Run setup or build again for that target	Bộ nhớ đệm bị hỏng. Hãy chạy lại setup hoặc build cho đích đó
+Cannot verify the storage location	Không xác minh được vị trí lưu trữ
+Unmanaged artifact	Tạo phẩm không được quản lý
+There are unmanaged files	Có tệp không được quản lý
+Cannot clean up {} {}	Không dọn được {} {}
+The host changed during inspection	Host đã thay đổi trong khi kiểm tra
+Failed to delete {} {}	Xóa {} thất bại {}
+No cleanup candidates	Không có mục nào để dọn
+Deleted	Đã xóa
+Candidate	Ứng viên
+Old version	Phiên bản cũ
+Hosts total {} → {} • target {} • keeping the latest {}	Tổng host {} → {} • mục tiêu {} • giữ {} bản mới nhất
+{} {} entries, {} ({} B)	{} {} mục, {} ({} B)
+Exceeds by {} bytes because the latest hosts are kept	Vượt {} byte vì giữ lại các host mới nhất
+Nothing was deleted. Add --apply to the same options to delete.	Chưa xóa gì. Thêm --apply vào cùng các tùy chọn để xóa.
+Size exceeds the limit	Kích thước vượt quá giới hạn
+Cannot measure the size of {}	Không đo được kích thước của {}
+{} {}  ({} B) • {} files, {} excluded	{} {}  ({} B) • {} tệp, loại trừ {}
+{} • total file length {} ({} B)	{} • tổng độ dài tệp {} ({} B)
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	Chỉ có thể dọn các host cũ trong engines. Dùng ruvo cache --prune để xem ứng viên.
+Cannot check {}	Không kiểm tra được {}
+{} must be a regular file	{} phải là tệp thường
+Cannot read {} as UTF-8	Không đọc được {} dưới dạng UTF-8
+Check the settings in {}	Kiểm tra cài đặt trong {}
+name must be 1 to 60 characters, without surrounding spaces or control characters	name phải dài 1 đến 60 ký tự, không có khoảng trắng ở đầu cuối hay ký tự điều khiển
+version must be three integers such as 1.0.0	version phải gồm ba số nguyên, ví dụ 1.0.0
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId phải gồm chữ và số phân tách bằng dấu chấm, bắt đầu bằng chữ cái, ví dụ com.example.myapp, và không được là ID phát triển
+permissions.location requires an appId specific to the app	permissions.location yêu cầu appId riêng của ứng dụng
+buildNumber must be an integer from 1 to 2100000000	buildNumber phải là số nguyên từ 1 đến 2100000000
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	Văn bản trong permissions.messages phải dài 1 đến 200 ký tự, không có khoảng trắng ở đầu cuối hay ký tự điều khiển
+links requires an appId specific to the app	links yêu cầu appId riêng của ứng dụng
+platforms must list at least one target without duplicates	platforms phải liệt kê ít nhất một đích, không trùng lặp
+platforms in {} does not include {}	platforms trong {} không có {}
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	Hãy viết name, title và size của <WidgetElement> dưới dạng chuỗi cố định. Chúng được đăng ký với hệ điều hành khi build
+<WidgetElement> needs both name and title	<WidgetElement> cần có cả name và title
+size of <WidgetElement> must be small, medium or large	size của <WidgetElement> phải là small, medium hoặc large
+Write <WidgetElement> at the top level, outside View and other elements	Hãy viết <WidgetElement> ở cấp cao nhất, bên ngoài View và các phần tử khác
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name trong widgets phải gồm tối đa 40 chữ thường, chữ số hoặc dấu gạch nối, bắt đầu bằng chữ thường
+Duplicate widgets name: {}	name trong widgets bị trùng: {}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title trong widgets phải dài 1 đến 60 ký tự, không có khoảng trắng ở đầu cuối hay ký tự điều khiển
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	Không thể đặt {} trong infoPlist. Hãy dùng các mục như NSCameraUsageDescription
+infoPlist {} must be a string, a boolean or an array of strings	{} trong infoPlist phải là chuỗi, boolean hoặc mảng chuỗi
+{}\nStarting without native code	{}\nĐang khởi động không có mã native
+Waiting for the Engine to connect (Ctrl+C to quit)	Đang chờ Engine kết nối (Ctrl+C để thoát)
+Restart ruvo dev to reload ruvo.config.ts	Khởi động lại ruvo dev để nạp lại ruvo.config.ts
+The app crashed ({})	Ứng dụng bị sập ({})
+{}\nContinuing with the previous native code	{}\nTiếp tục với mã native trước đó
+Native code changed, restarting the app	Mã native đã đổi, đang khởi động lại ứng dụng
+Cannot restart {}: {}\nIt will start again the next time native code is saved	Không khởi động lại được {}: {}\nSẽ khởi động lại vào lần lưu mã native tiếp theo
+Connected: {}	Đã kết nối: {}
+Disconnected: {}	Đã ngắt kết nối: {}
+The app exited	Ứng dụng đã thoát
+Transform error {}:\n{}	Lỗi chuyển đổi {}:\n{}
+Warning: {}	Cảnh báo: {}
+Error ({}) {} {}{}	Lỗi ({}) {} {}{}
+Unexpected device list format	Định dạng danh sách thiết bị không như mong đợi
+Listing iOS devices requires macOS and Xcode	Liệt kê thiết bị iOS cần macOS và Xcode
+simctl failed. Check with ruvo doctor ios	simctl thất bại. Kiểm tra bằng ruvo doctor ios
+Set ANDROID_HOME	Hãy đặt ANDROID_HOME
+Android Emulator not found	Không tìm thấy Android Emulator
+Cannot list Android virtual devices	Không liệt kê được thiết bị ảo Android
+devices takes ios or android	devices nhận ios hoặc android
+No virtual devices. Add one in Xcode or Android Studio.	Không có thiết bị ảo. Hãy thêm trong Xcode hoặc Android Studio.
+ (booting)	 (đang khởi động)
+\nSee the terminal for {} more.	\nXem terminal để biết thêm {} mục.
+Check the type of the value you pass and the one that receives it.	Kiểm tra kiểu của giá trị truyền vào và nơi nhận nó.
+Check the import path and the letter case of file names.	Kiểm tra đường dẫn import và chữ hoa chữ thường của tên tệp.
+Check for unmatched brackets or missing separators.	Kiểm tra dấu ngoặc không khớp hoặc dấu phân tách bị thiếu.
+Includes the types and runtime code the app uses	Gồm các kiểu và mã runtime mà ứng dụng dùng
+Unset RUVO_SOURCE and --source to download it automatically	Bỏ RUVO_SOURCE và --source để tự động tải về
+Used to compile the development host	Dùng để biên dịch host phát triển
+Install the stable Rust toolchain	Hãy cài bộ công cụ Rust ổn định
+Used to build the development host	Dùng để build host phát triển
+Check that Cargo is on PATH	Kiểm tra Cargo có trong PATH
+Used for type checking in check and build	Dùng để kiểm tra kiểu trong check và build
+Run npm install in the app	Chạy npm install trong ứng dụng
+Used to compile for Apple operating systems	Dùng để biên dịch cho các hệ điều hành của Apple
+Install Xcode and the target SDK on a Mac	Cài Xcode và SDK đích trên máy Mac
+Compiles for the simulator CPU	Biên dịch cho CPU của trình giả lập
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	Chạy rustup target add trong mã nguồn Ruvo để thêm đích trình giả lập iOS cho CPU máy bạn
+The device where ruvo dev ios launches the app	Thiết bị mà ruvo dev ios mở ứng dụng
+Add an iOS simulator in Xcode	Thêm trình giả lập iOS trong Xcode
+Compiles for the virtual device CPU	Biên dịch cho CPU của thiết bị ảo
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	Chạy rustup target add trong mã nguồn Ruvo để thêm đích Android cho CPU thiết bị ảo
+The device where ruvo dev android launches the app	Thiết bị mà ruvo dev android mở ứng dụng
+Create a virtual device with API 26 or later in Android Studio's Device Manager	Tạo thiết bị ảo API 26 trở lên trong Device Manager của Android Studio
+Used to create and sign the APK	Dùng để tạo và ký APK
+Check the location and version of the JDK, SDK platform, build-tools and NDK	Kiểm tra vị trí và phiên bản của JDK, SDK platform, build-tools và NDK
+Compiles the Java code of the Android host	Biên dịch mã Java của host Android
+Install a JDK and set JAVA_HOME	Cài JDK và đặt JAVA_HOME
+Used to install and launch on devices	Dùng để cài đặt và chạy trên thiết bị
+Set ANDROID_HOME to the Android SDK location	Đặt ANDROID_HOME tới vị trí Android SDK
+Links Rust code for Android	Liên kết mã Rust cho Android
+Add NDK (Side by side) in SDK Manager	Thêm NDK (Side by side) trong SDK Manager
+Displays the ruvo dev web page	Hiển thị trang web của ruvo dev
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	Hãy cài trình duyệt như Chrome. Nếu đã có, mở URL từ ruvo dev web --no-open
+The web host is compiled to WebAssembly	Host web được biên dịch sang WebAssembly
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	Chạy rustup target add wasm32-unknown-unknown trong mã nguồn Ruvo
+The Linux host can only be built and run on Linux	Chỉ có thể build và chạy host Linux trên Linux
+Not available on this OS. Diagnose on Linux	Không dùng được trên hệ điều hành này. Hãy chẩn đoán trên Linux
+ruvo dev linux shows a window	ruvo dev linux hiển thị một cửa sổ
+Run from a terminal logged in to a desktop session	Chạy từ terminal trong phiên desktop đã đăng nhập
+C compiler	Trình biên dịch C
+Compiles the QuickJS JavaScript engine	Biên dịch bộ máy JavaScript QuickJS
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	Cài gcc hoặc clang. Trên Debian và Ubuntu chúng có trong build-essential
+The Windows host can only be built and run on Windows	Chỉ có thể build và chạy host Windows trên Windows
+Not available on this OS. Diagnose on Windows	Không dùng được trên hệ điều hành này. Hãy chẩn đoán trên Windows
+MSVC and Windows SDK	MSVC và Windows SDK
+Builds the host and QuickJS with the MSVC linker	Build host và QuickJS bằng trình liên kết MSVC
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	Cài "Desktop development with C++" từ Visual Studio Build Tools và chạy từ terminal cho nhà phát triển
+Xcode and Apple SDKs are only available on macOS	Xcode và Apple SDK chỉ có trên macOS
+Not available on this OS. Diagnose on a Mac	Không dùng được trên hệ điều hành này. Hãy chẩn đoán trên máy Mac
+ (optional)	 (tùy chọn)
+  Reason: {}	  Lý do: {}
+  Fix: {}	  Cách sửa: {}
+Missing development tools • {}	Công cụ phát triển còn thiếu • {}
+Check the missing development tools	Kiểm tra các công cụ phát triển còn thiếu
+Using the previous target: {} (give one after ruvo dev to change it)	Đang dùng đích lần trước: {} (ghi đích sau ruvo dev để đổi)
+Could not save the current target ({})	Không lưu được đích hiện tại ({})
+There is no place to save	Không có nơi để lưu
+At most {} links are allowed	Chỉ cho phép tối đa {} liên kết
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	Không dùng được links {}. Hãy chỉ định một scheme riêng của ứng dụng bắt đầu bằng chữ thường và một host, ví dụ myapp://library
+Duplicate links entry {}	Mục links bị trùng {}
+Error: {}	Lỗi: {}
+{} does not exist	{} không tồn tại
+Created {} ({} bytes) {}	Đã tạo {} ({} byte) {}
+Ready: {}	Sẵn sàng: {}
+Saved: {}	Đã lưu: {}
+No cache. Run ruvo setup {}	Không có bộ nhớ đệm. Chạy ruvo setup {}
+Preparing the engine for {}	Đang chuẩn bị engine cho {}
+Launching on {}	Đang khởi chạy trên {}
+The C++ file path is not valid UTF-8	Đường dẫn tệp C++ không phải UTF-8 hợp lệ
+The library has no name	Thư viện không có tên
+Cannot create {}	Không tạo được {}
+Install "Desktop development with C++" from Visual Studio Build Tools	Cài "Desktop development with C++" từ Visual Studio Build Tools
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	Cài g++ hoặc clang++ (trên Ubuntu: sudo apt install g++)
+cl.exe not found. {}	Không tìm thấy cl.exe. {}
+There are two native code files named {}. Use a different file name	Có hai tệp mã native cùng tên {}. Hãy dùng tên tệp khác
+Compiling native code for {}	Đang biên dịch mã native cho {}
+Cannot run {}. {}	Không chạy được {}. {}
+Cannot compile native code ({})\n{}{}	Không biên dịch được mã native ({})\n{}{}
+The output must be a relative path inside the project	Đầu ra phải là đường dẫn tương đối trong dự án
+Invalid output name	Tên đầu ra không hợp lệ
+The output is empty	Đầu ra trống
+Links cannot be used in the parents of the output	Không được dùng liên kết trong các thư mục cha của đầu ra
+Invalid lock file	Tệp khóa không hợp lệ
+Another build is writing to the same place	Một bản build khác đang ghi vào cùng chỗ
+Cannot verify the output record. Choose another output	Không xác minh được bản ghi đầu ra. Hãy chọn đầu ra khác
+{} has unmanaged or modified files. Choose another --out-dir	{} có tệp không được quản lý hoặc đã bị sửa. Hãy chọn --out-dir khác
+There is no output	Không có đầu ra
+To delete: {}	Sẽ xóa: {}
+Cannot restore the output. Check the backup at {}	Không khôi phục được đầu ra. Kiểm tra bản sao lưu tại {}
+Deleted {}	Đã xóa {}
+The output directory is missing	Thiếu thư mục đầu ra
+Cannot restore the output. Check the backup at {}. {}	Không khôi phục được đầu ra. Kiểm tra bản sao lưu tại {}. {}
+Release builds for {} are not supported yet	Chưa hỗ trợ bản build phát hành cho {}
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	Widget và Live Activities cần hồ sơ cho {}.widgets trong RUVO_IOS_WIDGET_PROVISIONING_PROFILE hoặc signing.ios.widgetProvisioningProfile
+No build to delete	Không có bản build nào để xóa
+{} does not exist. Check ruvo doctor android	{} không tồn tại. Kiểm tra bằng ruvo doctor android
+Android CPU {} is not supported. Use arm64-v8a or x86_64	Không hỗ trợ CPU Android {}. Hãy dùng arm64-v8a hoặc x86_64
+Cannot start adb	Không khởi động được adb
+adb devices failed	adb devices thất bại
+adb {} failed. {}	adb {} thất bại. {}
+Android did not finish booting in time	Android không khởi động xong kịp thời gian
+Android 8.0 (API 26) or later is required	Cần Android 8.0 (API 26) trở lên
+Android virtual device {} • API {} • {}	Thiết bị ảo Android {} • API {} • {}
+No usable virtual device. Check with ruvo devices android	Không có thiết bị ảo dùng được. Kiểm tra bằng ruvo devices android
+Starting Android virtual device {}	Đang khởi động thiết bị ảo Android {}
+The emulator exited while booting ({})	Trình giả lập thoát khi đang khởi động ({})
+The virtual device did not connect in time	Thiết bị ảo không kết nối kịp thời gian
+The APK for {} is signed with a local test key	APK cho {} được ký bằng khóa thử nghiệm cục bộ
+Specify an Android virtual device	Hãy chỉ định một thiết bị ảo Android
+Invalid development URL	URL phát triển không hợp lệ
+The destination is not local	Đích đến không phải cục bộ
+Cannot install the APK. {} {}	Không cài được APK. {} {}
+Failed to launch on Android. {}	Không mở được trên Android. {}
+adb has no standard input	adb không có đầu vào chuẩn
+Could not send the connection settings to the virtual device	Không gửi được cài đặt kết nối tới thiết bị ảo
+Cannot write the connection settings to the development APK	Không ghi được cài đặt kết nối vào APK phát triển
+The Android app exited or the device disconnected	Ứng dụng Android đã thoát hoặc thiết bị đã ngắt kết nối
+There is no built executable	Không có tệp thực thi đã build
+Cannot run codesign	Không chạy được codesign
+codesign failed. {}	codesign thất bại. {}
+Cannot run plutil	Không chạy được plutil
+Cannot set CFBundleURLTypes in Info.plist	Không đặt được CFBundleURLTypes trong Info.plist
+Cannot set {} in Info.plist	Không đặt được {} trong Info.plist
+Cannot remove {} from Info.plist	Không gỡ được {} khỏi Info.plist
+Cannot create the launch screen assets	Không tạo được tài nguyên màn hình khởi chạy
+icon is missing	Thiếu icon
+The iOS --release icon must be a PNG without transparency	Biểu tượng cho iOS --release phải là PNG không trong suốt
+Cannot create the icon assets	Không tạo được tài nguyên biểu tượng
+Cannot run {}	Không chạy được {}
+{} failed. {}{}	{} thất bại. {}{}
+Install Xcode	Hãy cài Xcode
+Cannot run {}. Install Xcode	Không chạy được {}. Hãy cài Xcode
+Could not build the library for OS features ({}): {}	Không build được thư viện tính năng hệ điều hành ({}): {}
+Failed to create the widget ({}): {}	Tạo widget thất bại ({}): {}
+Distribution is not supported for this environment	Môi trường này không hỗ trợ phân phối
+Cannot start {}	Không khởi động được {}
+The host executable has no name	Tệp thực thi của host không có tên
+Cannot open port {}	Không mở được cổng {}
+The cache path is not valid UTF-8	Đường dẫn bộ nhớ đệm không phải UTF-8 hợp lệ
+Cannot launch the app	Không mở được ứng dụng
+Open the simulator screen with Device Hub or Simulator in Xcode	Mở màn hình trình giả lập bằng Device Hub hoặc Simulator trong Xcode
+Cannot run xcrun. Install Xcode	Không chạy được xcrun. Hãy cài Xcode
+xcrun {} failed: {}	xcrun {} thất bại: {}
+"{}" not found. Check with ruvo devices ios	Không tìm thấy "{}". Kiểm tra bằng ruvo devices ios
+No iPhone simulator. Add one in Xcode	Không có trình giả lập iPhone. Hãy thêm trong Xcode
+The extension profile is missing	Thiếu hồ sơ của phần mở rộng
+Widgets need the same App Group in both the app and extension profiles	Widget cần cùng một App Group trong cả hồ sơ ứng dụng và hồ sơ phần mở rộng
+The provisioning profile is not for appId ({})	Hồ sơ cấp phép không dành cho appId ({})
+Warning: this is a development profile. The App Store needs a distribution profile	Cảnh báo: đây là hồ sơ phát triển. App Store cần hồ sơ phân phối
+Cannot read the Xcode version	Không đọc được phiên bản Xcode
+Cannot read the Xcode build number	Không đọc được số build của Xcode
+{} failed. {}	{} thất bại. {}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	Chạy và build ứng dụng macOS cần máy Mac có Xcode. Hãy chạy lệnh này trên máy Mac
+linux can only run on Linux	linux chỉ chạy được trên Linux
+windows can only run on Windows	windows chỉ chạy được trên Windows
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	Chạy và build ứng dụng iOS cần máy Mac có Xcode. Hãy chạy lệnh này trên máy Mac
+There is no built wasm	Không có wasm đã build
+The web host file {} is missing	Thiếu tệp {} của host web
+The web host media.js is missing	Thiếu media.js của host web
+Open in your browser: {}	Mở trong trình duyệt: {}
+Cannot open the browser ({}). Open it manually: {}	Không mở được trình duyệt ({}). Hãy mở thủ công: {}
+Opened the browser: http://{}/	Đã mở trình duyệt: http://{}/
+Put only regular files and directories in the web root	Chỉ đặt tệp và thư mục thường trong thư mục gốc web
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	Tên dự án dùng chữ cái, chữ số, - và _, bắt đầu bằng chữ cái hoặc chữ số (tối đa 100) và không được là tên dành riêng
+Cannot create {}. Avoid existing files and check the parent directory	Không tạo được {}. Tránh các tệp đã có và kiểm tra thư mục cha
+Specify an existing directory	Hãy chỉ định một thư mục đã tồn tại
+Specify a directory	Hãy chỉ định một thư mục
+{} already exists. Existing files are not overwritten	{} đã tồn tại. Không ghi đè tệp đã có
+Created {}.	Đã tạo {}.
+Next steps:	Các bước tiếp theo:
+Documentation: https://ruvodev.com	Tài liệu: https://ruvodev.com
+Specify the app directory	Hãy chỉ định thư mục ứng dụng
+{} does not exist. Point --root to the app	{} không tồn tại. Hãy trỏ --root tới ứng dụng
+Cannot start TypeScript. Check Node.js and npm install	Không khởi động được TypeScript. Kiểm tra Node.js và npm install
+Check passed • {} modules, {} CSS files	Kiểm tra đạt • {} module, {} tệp CSS
+This project has no SDK record. Use a project made with ruvo init	Dự án này không có bản ghi SDK. Hãy dùng dự án tạo bằng ruvo init
+Updated types/ruvo to SDK {}	Đã cập nhật types/ruvo lên SDK {}
+Install TypeScript with npm install	Cài TypeScript bằng npm install
+Cannot start Node.js	Không khởi động được Node.js
+Check the formatting result	Kiểm tra kết quả định dạng
+TypeScript type check failed. Fix the places shown above	Kiểm tra kiểu TypeScript thất bại. Hãy sửa các chỗ hiển thị ở trên
+Cannot start the development server	Không khởi động được máy chủ phát triển
+Cannot generate random numbers: {}	Không tạo được số ngẫu nhiên: {}
+Connection refused (protocol {} or the token differs)	Từ chối kết nối (giao thức {} hoặc token không khớp)
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	Chưa cấu hình ký. Đặt biến môi trường {} hoặc {} trong ruvo.config.ts
+Cannot open {}	Không mở được {}
+--release requires an appId specific to the app	--release yêu cầu appId riêng của ứng dụng
+--release does not allow optimize debug	--release không cho phép optimize debug
+Set the keystore password in the environment variable {}	Đặt mật khẩu keystore trong biến môi trường {}
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release yêu cầu icon (PNG 1024 pixel không trong suốt)
+--release supports only ios and android	--release chỉ hỗ trợ ios và android
+Fix the spelling or replace it with a supported property.	Sửa chính tả hoặc thay bằng thuộc tính được hỗ trợ.
+Unsupported value	Giá trị không được hỗ trợ
+Replace it with a supported value or unit.	Thay bằng giá trị hoặc đơn vị được hỗ trợ.
+Unsupported selector	Bộ chọn không được hỗ trợ
+Use a class or a supported pseudo-class.	Dùng class hoặc pseudo-class được hỗ trợ.
+Unsupported rule	Quy tắc không được hỗ trợ
+Unsupported condition	Điều kiện không được hỗ trợ
+Replace it with a supported at-rule and condition.	Thay bằng at-rule và điều kiện được hỗ trợ.
+Check for missing parentheses, colons or semicolons.	Kiểm tra dấu ngoặc, dấu hai chấm hoặc chấm phẩy bị thiếu.
+Warning {}:{} {} {}	Cảnh báo {}:{} {} {}
+\n  Did you mean this property: {}	\n  Ý bạn là thuộc tính này: {}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cách sửa: {} ("CSS warnings" trong docs/cli.md)
+Type check failed. {}	Kiểm tra kiểu thất bại. {}
+Cannot initialize TypeScript	Không khởi tạo được TypeScript
+Cannot open the type check input	Không mở được đầu vào kiểm tra kiểu
+Cannot open the type check output	Không mở được đầu ra kiểm tra kiểu
+No response from TypeScript	TypeScript không phản hồi
+Cannot read TypeScript diagnostics	Không đọc được chẩn đoán của TypeScript
+The output must be a .png file	Đầu ra phải là tệp .png
+{} already exists	{} đã tồn tại
+Cannot run the headless host	Không chạy được host headless
+The screen test failed	Kiểm thử màn hình thất bại
+The screen was not drawn	Màn hình chưa được vẽ
+The screen is blank	Màn hình trống
+Image saved {}	Đã lưu ảnh {}
+Test passed • {} actions, {} expectations	Kiểm thử đạt • {} thao tác, {} kỳ vọng
+Entry {} • release JS {} bytes	Điểm vào {} • JS phát hành {} byte
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	Tính năng native • cài đặt {} • tệp {} • rung phản hồi {} • thông báo {} • máy ảnh {} • vị trí gần đúng {} • mạng {} • bí mật {} • sinh trắc học {} • chia sẻ {} • widget {} • âm thanh {} • video {}
+{} lazily evaluated • {}	{} được tính khi cần • {}
+Cannot determine lazy evaluation targets	Không xác định được đối tượng tính khi cần
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {} • tĩnh {} (lá {}) • động {}
+Each transformed file before compression	Từng tệp đã chuyển đổi trước khi nén
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{}  {} lần chạy  trung bình {} ms  trung vị {} ms  p95 {} ms
+Cannot start file watching	Không bắt đầu theo dõi tệp được
+Cannot watch {}	Không theo dõi được {}
+File watching stopped	Đã dừng theo dõi tệp
+require in CommonJS cannot load plain CSS. Use an import statement	require trong CommonJS không nạp được CSS thường. Hãy dùng câu lệnh import
+The config file must be 64 KiB or smaller	Tệp cấu hình phải từ 64 KiB trở xuống
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	Dùng defineConfig từ ruvo/config và viết export default defineConfig({ ... })
+The configuration must be an object	Cấu hình phải là một đối tượng
+The configuration is nested too deeply	Cấu hình lồng quá sâu
+Invalid string	Chuỗi không hợp lệ
+Specify each array value directly	Hãy ghi trực tiếp từng giá trị của mảng
+Specify setting names and values directly	Hãy ghi trực tiếp tên và giá trị cài đặt
+A setting name is not allowed or duplicated	Có tên cài đặt không được phép hoặc bị trùng
+Setting values must be strings, booleans, arrays or objects	Giá trị cài đặt phải là chuỗi, boolean, mảng hoặc đối tượng
+{}") cannot be loaded. Use a path relative to the CSS file	{}") không nạp được. Hãy dùng đường dẫn tương đối so với tệp CSS
+Escapes in url("{}") are not supported. Write the file name as is	Không hỗ trợ ký tự thoát trong url("{}"). Hãy viết nguyên tên tệp
+url("{}") can only load images, fonts, audio and video ("{}")	url("{}") chỉ nạp được ảnh, phông chữ, âm thanh và video ("{}")
+No default export of a function returning the screen. Write `export default function App() { … }`	Không có default export là hàm trả về màn hình. Hãy viết `export default function App() { … }`
+The default export is a class. Default export a function returning the screen	Default export là một class. Hãy default export một hàm trả về màn hình
+A leading #! line is not supported. Remove it	Không hỗ trợ dòng #! ở đầu. Hãy xóa nó
+for await at the module top level is not supported. Put it inside an async function	Không hỗ trợ for await ở cấp cao nhất của module. Hãy đặt vào hàm async
+Decorators are not supported	Không hỗ trợ decorator
+The entry must be a .ts / .tsx / .js / .jsx file	Điểm vào phải là tệp .ts / .tsx / .js / .jsx
+cannot read the @import conditions: {}	Không đọc được điều kiện của @import: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	Tên tệp mã native phải gồm chữ và số dùng được làm tên class, tối đa {} ký tự
+There are two {}. Give functions called from TS different names	Có hai {}. Hãy đặt tên khác nhau cho các hàm được gọi từ TS
+Make the number of arguments of {} match the implementations in other languages	Hãy để số đối số của {} khớp với phần triển khai ở ngôn ngữ khác
+Cannot write type declarations: {}	Không ghi được khai báo kiểu: {}
+public func hello() -> String {{ ... }} inside or outside class {}	public func hello() -> String {{ ... }} bên trong hoặc ngoài class {}
+fun hello(): String {{ ... }} inside or outside class {}	fun hello(): String {{ ... }} bên trong hoặc ngoài class {}
+public String hello() {{ ... }} inside public class {}	public String hello() {{ ... }} bên trong public class {}
+No function callable from TS. Write it like {}	Không có hàm nào gọi được từ TS. Hãy viết như {}
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	Không gọi được {} từ TS. Hãy dùng tên gồm chữ và số, bắt đầu bằng chữ cái
+{} collides with a name used in TS. Use a different name	{} trùng với tên dùng trong TS. Hãy dùng tên khác
+suspend functions cannot be called. A normal function runs on a thread other than the screen	Không gọi được hàm suspend. Hàm thường chạy trên luồng khác với màn hình
+Functions with type parameters cannot be called from TS	Không gọi được từ TS các hàm có tham số kiểu
+Cannot read the function arguments	Không đọc được đối số của hàm
+Extension functions and functions with type parameters cannot be called from TS	Không gọi được từ TS hàm mở rộng và hàm có tham số kiểu
+Cannot read the type of argument {}	Không đọc được kiểu của đối số {}
+Variadic argument {} cannot be used. Use an array	Không dùng được đối số biến thiên {}. Hãy dùng mảng
+Methods with type parameters cannot be called from TS	Không gọi được từ TS phương thức có tham số kiểu
+Cannot read argument {}	Không đọc được đối số {}
+Put RUVO_EXPORT on functions outside classes and namespaces	Đặt RUVO_EXPORT trên hàm nằm ngoài class và namespace
+Cannot read the return type and name of the function	Không đọc được kiểu trả về và tên của hàm
+Give argument {} a type and a name	Hãy cho đối số {} một kiểu và một tên
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	Không trao đổi được {} với TS. Hãy dùng số, chuỗi, boolean, mảng hoặc dictionary
+Import native code "{}" without an extension	Import mã native "{}" không kèm phần mở rộng
+Specify a relative path inside the project	Hãy chỉ định đường dẫn tương đối trong dự án
+Files whose names start with a dot cannot be imported	Không thể import tệp có tên bắt đầu bằng dấu chấm
+Cannot check the file ({})	Không kiểm tra được tệp ({})
+Files and directories outside the project cannot be loaded	Không nạp được tệp và thư mục nằm ngoài dự án
+Cannot resolve a CommonJS dependency: {}	Không phân giải được phụ thuộc CommonJS: {}
+Root directory of the app	Thư mục gốc của ứng dụng
+The first file to run	Tệp chạy đầu tiên
+Press buttons whose label or aria-label matches, in order (repeatable)	Bấm lần lượt các nút có label hoặc aria-label khớp (lặp lại được)
+Check that the screen after the actions contains this exact text or label (repeatable)	Kiểm tra màn hình sau thao tác có đúng văn bản hoặc nhãn này (lặp lại được)
+Logical screen size	Kích thước màn hình logic
+Tap x,y coordinates in order (after --press)	Chạm lần lượt các tọa độ x,y (sau --press)
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	Kéo chuột từ x1,y1 đến x2,y2, giữ 1 giây rồi thả (sau --press)
+Check that the last selected text matches	Kiểm tra văn bản được chọn cuối cùng có khớp
+Save the screen after the actions to a new PNG	Lưu màn hình sau thao tác vào PNG mới
+Use only a headless host already set up	Chỉ dùng host headless đã chuẩn bị sẵn
+Output results and diagnostics as JSON	Xuất kết quả và chẩn đoán dạng JSON
+Location of the Ruvo source (default: where this ruvo was built)	Vị trí mã nguồn Ruvo (mặc định: nơi đã build ruvo này)
+Create a Hello Ruvo project; without a name, use the current folder	Tạo dự án Hello Ruvo; không ghi tên thì dùng thư mục hiện tại
+Folder to create; if it exists, initialize inside it	Thư mục cần tạo; nếu đã có thì khởi tạo bên trong
+After type checking, render the screen without a window and test buttons and text	Sau khi kiểm tra kiểu, vẽ màn hình không cửa sổ và thử nút cùng văn bản
+Show the size of transformed files and release JavaScript	Hiện kích thước tệp đã chuyển đổi và JavaScript phát hành
+Measure app transform time, excluding type check and rendering	Đo thời gian chuyển đổi ứng dụng, không tính kiểm tra kiểu và kết xuất
+Delete files in the default dist that are unchanged since generation	Xóa các tệp trong dist mặc định không đổi kể từ khi tạo
+Show targets without deleting	Hiện các đích mà không xóa
+List cached hosts, usage, or old generations to clean up	Liệt kê host đã lưu đệm, dung lượng hoặc các thế hệ cũ cần dọn
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	Định dạng TS / JS trong src và ruvo.config.ts bằng language service của TypeScript
+Check whether formatting is needed without changing files	Kiểm tra có cần định dạng không mà không sửa tệp
+Update types/ruvo of a generated project to this CLI's SDK	Cập nhật types/ruvo của dự án đã tạo lên SDK của CLI này
+Type check TypeScript including unused declarations and missing returns	Kiểm tra kiểu TypeScript, gồm cả khai báo không dùng và return bị thiếu
+Show names and identifiers of available virtual devices	Hiện tên và mã định danh của các thiết bị ảo có sẵn
+Diagnose development tools and SDKs	Chẩn đoán công cụ phát triển và SDK
+Check TypeScript types, TSX and CSS, and dependencies	Kiểm tra kiểu TypeScript, TSX, CSS và phụ thuộc
+Build an app that does not connect to the development server	Build ứng dụng không kết nối tới máy chủ phát triển
+Output directory inside the project (default: dist/<platform>)	Thư mục đầu ra trong dự án (mặc định: dist/<platform>)
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	Định dạng đầu ra (apk cho Android, app cho macOS và iOS Simulator, html cho Web)
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	Tạo định dạng gửi lên cửa hàng (AAB cho Android, IPA cho iOS), ký bằng khóa đã cho
+Show the CLI version	Hiện phiên bản CLI
+Precompile the engine and save it to the cache	Biên dịch trước engine và lưu vào bộ nhớ đệm
+Launch the cached engine and update the screen on every save	Chạy engine đã lưu đệm và cập nhật màn hình mỗi lần lưu
+Give several to apply each save to all of them	Ghi nhiều đích để áp dụng mỗi lần lưu cho tất cả
+The app project	Dự án ứng dụng
+The first file to run (relative to the project)	Tệp chạy đầu tiên (tương đối so với dự án)
+Forbid a first build and use only artifacts already set up	Cấm build lần đầu và chỉ dùng tạo phẩm đã chuẩn bị sẵn
+No screen (for checking behavior).	Không có màn hình (để kiểm tra hành vi).
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	Tên hoặc UDID trình giả lập iOS, hoặc tên AVD hay ID trình giả lập Android (không có giá trị: chọn từ danh sách)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Để chọn từ danh sách, hãy chỉ định ios hoặc android trong terminal tương tác. Kiểm tra tên bằng ruvo devices
+Choose a device	Chọn một thiết bị
+No device was chosen	Chưa chọn thiết bị nào
+The device chosen with `--device` last time, kept per target.	Thiết bị chọn lần trước bằng `--device`, được nhớ theo từng đích.
+web: port to serve on (default: any free port)	web: cổng phục vụ (mặc định: cổng trống bất kỳ)
+Start without opening the web browser or the iOS simulator screen	Khởi động mà không mở trình duyệt web hay màn hình trình giả lập iOS
+Disable only the automatic browser launch in the settings.	Chỉ tắt việc tự mở trình duyệt trong cài đặt.
+Storage scope name the CLI derives from the real project location.	Tên phạm vi lưu trữ mà CLI suy ra từ vị trí thật của dự án.
+web: browser to open (chrome, safari, firefox, edge)	web: trình duyệt cần mở (chrome, safari, firefox, edge)
+Limit listing and cleanup of hosts to one target	Giới hạn liệt kê và dọn host trong một đích
+Verify artifacts against the hashes recorded when saved	Xác minh tạo phẩm bằng mã băm ghi lại khi lưu
+Total the file lengths of all hosts and Cargo intermediates	Cộng độ dài tệp của mọi host và tệp trung gian của Cargo
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	Giữ bản mới nhất của mỗi loại build và liệt kê bản cũ làm ứng viên (mặc định 1024 MiB)
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	Tổng kích thước host mong muốn sau khi dọn. Đặt 0 vẫn giữ bản mới nhất của mỗi loại
+Recompute candidates and actually delete old hosts that pass verification	Tính lại ứng viên và thực sự xóa các host cũ đã qua xác minh
+Output check results in a machine-readable form	Xuất kết quả kiểm tra ở dạng máy đọc được
+Approve installing missing tools without asking	Đồng ý cài công cụ còn thiếu mà không cần hỏi
+Used for type checking and npm packages	Dùng để kiểm tra kiểu và gói npm
+Install Node.js 22 or later	Cài Node.js 22 trở lên
+  Install: {}	  Cài đặt: {}
+  Download: {}	  Tải về: {}
+These commands will run:	Các lệnh sau sẽ được chạy:
+Run them? [y/N]	Chạy chúng? [y/N]
+Skipped. To install it yourself see {}	Đã bỏ qua. Để tự cài, xem {}
+Installation failed: {}	Cài đặt thất bại: {}
+Installed. If it is not picked up, reopen the terminal	Đã cài. Nếu chưa được nhận, hãy mở lại terminal
+\nRun ruvo doctor to install what is missing, with your permission	\nChạy ruvo doctor để cài những gì còn thiếu, khi bạn cho phép
+\nChecked again after installing	\nĐã kiểm tra lại sau khi cài
+Add ruvo and other tools to the terminal PATH, with your permission	Thêm ruvo và công cụ khác vào PATH của terminal, khi bạn cho phép
+Adding to PATH: {}	Đang thêm vào PATH: {}
+  The following line will be appended to {}	  Dòng sau sẽ được thêm vào {}
+Add it? [y/N]	Thêm không? [y/N]
+Added. Reopen the terminal to use it	Đã thêm. Mở lại terminal để dùng
+Could not add to PATH: {}	Không thêm được vào PATH: {}
+a single classes.dex	một classes.dex duy nhất
+Check the host Java sources.	Kiểm tra mã nguồn Java của host.
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool (đặt RUVO_BUNDLETOOL tới vị trí tệp jar)
+the Kotlin compiler	trình biên dịch Kotlin
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	Cài Android Studio, thêm kotlinc vào PATH, hoặc đặt KOTLIN_HOME tới vị trí của nó.
+Not an Android shared library	Không phải thư viện chia sẻ Android
+Not a library for {}	Không phải thư viện cho {}
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	Không hỗ trợ trang 16 KB (căn chỉnh là {} byte). Truyền -Wl,-z,max-page-size=16384 cho trình liên kết
+Could not find {}. {}	Không tìm thấy {}. {}
+{} failed:\n{}	{} thất bại:\n{}
+the home directory	thư mục home
+Set HOME.	Hãy đặt HOME.
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	Cách dùng: ruvo-android-package <arm64-v8a|x86_64> <output.apk>
+The CPU must be arm64-v8a or x86_64	CPU phải là arm64-v8a hoặc x86_64
+Could not build the host	Không build được host
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	Cài SDK bằng Android Studio, hoặc đặt ANDROID_HOME tới vị trí của nó.
+Android SDK build-tools (35 or later)	Android SDK build-tools (35 trở lên)
+Android SDK platform (35 or later)	Android SDK platform (35 trở lên)
+Android NDK clang	clang của Android NDK
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	Cài bằng SDK Manager của Android Studio hoặc `sdkmanager \"{}\"`.
+Cannot run: {}	Không chạy được: {}
+dependencies.android entries must look like com.example:library:1.0.0	Mục trong dependencies.android phải có dạng com.example:library:1.0.0
+dependencies.windows entries need a package name and a version	Mục trong dependencies.windows cần tên gói và phiên bản
+Error ({}) {}	Lỗi ({}) {}
+\nThe following commands will install them:	\nCác lệnh sau sẽ cài chúng:
+\n# Added by Ruvo\n{}\n	\n# Do Ruvo thêm\n{}\n
+\nAdding to PATH: {}	\nĐang thêm vào PATH: {}
+There is no place to put the library	Không có nơi để đặt thư viện
+Cannot check the compiler version. {}	Không kiểm tra được phiên bản trình biên dịch. {}
+{} failed.\n{}{}	{} thất bại.\n{}{}
+The aar has no name	aar không có tên
+Install a JDK	Hãy cài JDK
+{} has resources or native libraries ({}), so it cannot be used yet	{} có tài nguyên hoặc thư viện native ({}) nên chưa dùng được
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	dependencies.android trong ruvo.json cần Gradle. Hãy thêm vào PATH
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{} có chứa dll nên chưa dùng được. Hãy dùng thư viện tĩnh hoặc gói chỉ có header
+dependencies.windows does not support {}	dependencies.windows không hỗ trợ {}
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	dependencies.windows trong ruvo.json cần nuget.exe. Hãy thêm vào PATH
+Cannot locate the CLI	Không định vị được CLI
+Reusing the previously built native code ({})	Dùng lại mã native đã build trước đó ({})
+{} has no distribution host	{} không có host phân phối
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	Dùng --format {} cho bản build {} cục bộ. Ở đây không hỗ trợ xuất AAB/IPA cho cửa hàng và ký bằng chứng chỉ phân phối
+--release produces aab for Android and ipa for iOS	--release tạo aab cho Android và ipa cho iOS
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	Thiếu tsconfig.json. Hãy trỏ tới dự án tạo bằng ruvo init. Để cập nhật chính CLI, chạy ruvo upgrade
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json không phụ thuộc vào ruvo. Hãy trỏ tới dự án tạo bằng ruvo init
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	Tính năng native • cài đặt {} • tệp {} • rung phản hồi {} • thông báo {} • máy ảnh {} • vị trí tương đối {} • mạng {} • lưu trữ an toàn {} • sinh trắc học {} • chia sẻ {} • widget {} • âm thanh {} • video {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	Giá trị cấu hình phải là chuỗi, số, boolean, mảng hoặc đối tượng
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{}\") không nạp được. Hãy viết đường dẫn tương đối so với tệp CSS
+accessor fields are not supported. Write get and set	Không hỗ trợ trường accessor. Hãy viết get và set
+using declarations are not supported. Clean up with try and finally	Không hỗ trợ khai báo using. Hãy dọn dẹp bằng try và finally
+{} must be a UI component in every language, or functions in every language	{} phải là thành phần UI ở mọi ngôn ngữ, hoặc là hàm ở mọi ngôn ngữ
+The callback of {} can receive only one value. Group them in a struct	Callback của {} chỉ nhận được một giá trị. Hãy gom chúng vào một struct
+Update the ruvo SDK of a generated project to the latest version	Cập nhật SDK ruvo của dự án đã tạo lên phiên bản mới nhất
+Device language	Ngôn ngữ của thiết bị
+Use your device's language for Ruvo?	Dùng ngôn ngữ của thiết bị cho Ruvo?
+Yes	Có
+No, choose a language	Không, chọn ngôn ngữ
+Choose the display language	Chọn ngôn ngữ hiển thị
+Display language: {}	Ngôn ngữ hiển thị: {}
+Run ruvo language <{}> to change it	Chạy ruvo language <{}> để đổi
+Cannot save the language setting	Không lưu được cài đặt ngôn ngữ
+Choose the display language of this CLI	Chọn ngôn ngữ hiển thị của CLI này
+The language (omit to choose with the arrow keys)	Ngôn ngữ (bỏ trống để chọn bằng phím mũi tên)
+Cannot load the font: {}: {}	Không nạp được phông chữ: {}: {}
+This format is not supported	Định dạng này không được hỗ trợ
+The file has not arrived	Tệp chưa đến
+Cannot load the image: {}: {}	Không nạp được ảnh: {}: {}
+Showing without unsupported SVG features: {}: {}	Đang hiển thị mà bỏ qua tính năng SVG không hỗ trợ: {}: {}
+Cannot load the temporary image	Không nạp được ảnh tạm
+Cannot read the Canvas commands: {}	Không đọc được lệnh Canvas: {}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas nhận tối đa {} lệnh. Phần còn lại không được vẽ
+Cannot draw Canvas command {}: {}	Không vẽ được lệnh Canvas {}: {}
+opacity is not a number	opacity không phải là số
+points needs at least 2 points	points cần ít nhất 2 điểm
+Coordinates must be between -{} and {}	Tọa độ phải nằm trong khoảng -{} đến {}
+{} must be between 0 and {}	{} phải nằm trong khoảng 0 đến {}
+dash accepts up to {} lengths	dash nhận tối đa {} độ dài
+The dash total must be {} or more	Tổng của dash phải từ {} trở lên
+Cannot read the gradient: {}	Không đọc được gradient: {}
+A gradient needs 2 to {} colors	Gradient cần từ 2 đến {} màu
+Gradient offsets must ascend from 0 to 1	Các offset của gradient phải tăng dần từ 0 đến 1
+Cannot read the color: {}	Không đọc được màu: {}
+Unsupported condition: @media {}	Điều kiện không được hỗ trợ: @media {}
+Cannot read a name: @layer {}	Không đọc được tên: @layer {}
+Unsupported condition, cannot read: @supports {}	Điều kiện không được hỗ trợ, không đọc được: @supports {}
+Unsupported condition: @container {}	Điều kiện không được hỗ trợ: @container {}
+Unsupported rule: @{}	Quy tắc không được hỗ trợ: @{}
+Malformed rule: {}	Quy tắc sai cấu trúc: {}
+Unsupported selector: {}	Bộ chọn không được hỗ trợ: {}
+Cannot read the declaration: {}	Không đọc được khai báo: {}
+Unsupported value: {}	Giá trị không được hỗ trợ: {}
+Unsupported property: {}	Thuộc tính không được hỗ trợ: {}
+@keyframes {} is malformed	@keyframes {} sai cấu trúc
+Cannot read a position in @keyframes {}	Không đọc được vị trí trong @keyframes {}
+Cannot open resources.json. {}	Không mở được resources.json. {}
+The app failed to start	Ứng dụng không khởi động được
+Too many logs; some were omitted	Quá nhiều nhật ký; một số đã bị lược bỏ
+Cannot start the download	Không bắt đầu tải xuống được
+Cannot download	Không tải xuống được
+Cannot read the JS result: {}	Không đọc được kết quả JS: {}
+style inside svg is not supported: {}: {}	Không hỗ trợ style bên trong svg: {}: {}
+Cannot draw the svg element: {}	Không vẽ được phần tử svg: {}
+svg elements cannot be drawn in this environment	Môi trường này không vẽ được phần tử svg
+Showing without unsupported svg element features: {}	Đang hiển thị mà bỏ qua tính năng phần tử svg không hỗ trợ: {}
+Elements are nested more than {} levels, so deeper ones are not shown	Các phần tử lồng nhau quá {} cấp nên phần sâu hơn không được hiển thị
+The command letter is missing	Thiếu chữ cái lệnh
+A path can have up to {} segments	Một path có tối đa {} đoạn
+The first command must be M	Lệnh đầu tiên phải là M
+Unknown command	Lệnh không xác định
+A number is missing	Thiếu một số
+Cannot read a number	Không đọc được số
+The coordinate is too large	Tọa độ quá lớn
+Expected 0 or 1	Cần 0 hoặc 1
+Path character {}: {}	Ký tự thứ {} của path: {}
+Widget {} cannot apply these settings: {}	Widget {} không áp dụng được các cài đặt này: {}
+percentage width and height	width và height theo phần trăm
+size limits such as min-width	giới hạn kích thước như min-width
+Missing separator	Thiếu dấu phân tách
+Ended in the middle of {}	Kết thúc giữa chừng {}
+There is extra data	Có dữ liệu thừa
+Installing the dependencies of the app with {}	Đang cài phụ thuộc của ứng dụng bằng {}
+Cannot start {}. Install it, or choose another tool with --package-manager	Không thể khởi chạy {name}. Hãy cài đặt, hoặc chọn công cụ khác bằng --package-manager
+{} failed. Check the messages above	{} thất bại. Xem các thông báo ở trên
+Downloading the Ruvo SDK {}	Đang tải Ruvo SDK {}
+Could not install the dependencies: {}	Không cài được phụ thuộc: {}
+Updating the ruvo SDK of the app	Đang cập nhật SDK ruvo của ứng dụng
+Could not update the SDK: {}	Không cập nhật được SDK: {}
+Could not download everything. The first build needs a network connection	Không tải được hết. Lần build đầu tiên cần kết nối mạng
+Update the ruvo CLI itself to the latest version	Cập nhật chính CLI ruvo lên phiên bản mới nhất
+Another ruvo comes first on PATH, so the version you run does not change	Có một ruvo khác đứng trước trong PATH nên phiên bản bạn chạy không đổi
+Remove the ones you do not use, then open a new terminal	Gỡ những bản không dùng, rồi mở terminal mới
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Cập nhật theo đúng cách bạn đã cài: npm install -g, bun add -g, pnpm add -g hoặc yarn global add, với @ruvodev/cli@latest
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Mã nguồn Ruvo dùng để build ruvo này không còn. Chạy cargo uninstall ruvo-cli, rồi npm install -g @ruvodev/cli
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Chạy trong {}: git pull, rồi cargo install --locked --path crates/ruvo-cli
+{} is not UTF-8	{} không phải UTF-8
+The file changed while formatting {}	Tệp đã thay đổi trong khi định dạng {}
+A src directory is required	Cần có thư mục src
+Checked {} files, {} differ	Đã kiểm tra {} tệp, {} tệp có khác biệt
+Checked {} files, {} formatted	Đã kiểm tra {} tệp, đã định dạng {}
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Tên trong publicEnv phải bắt đầu bằng RUVO_PUBLIC_ và chỉ dùng A-Z, 0-9 hoặc _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} trông giống tên của một bí mật. Bất kỳ ai có ứng dụng đều đọc được giá trị trong publicEnv
+publicEnv lists {} twice	publicEnv liệt kê {} hai lần
+{} has no value. Set it in .env or the environment	{} chưa có giá trị. Hãy đặt trong .env hoặc biến môi trường
+{} is not listed in publicEnv in ruvo.config.ts	{} không có trong publicEnv của ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Chỉ hỗ trợ viết trực tiếp import.meta.env.RUVO_PUBLIC_NAME
+The value of {} is not UTF-8	Giá trị của {} không phải UTF-8
+The value of {} must be one line of at most 8 KiB	Giá trị của {} phải là một dòng tối đa 8 KiB
+{} must be a regular file of at most 64 KiB	{} phải là tệp thường tối đa 64 KiB
+{} line {} is not NAME=value	{}: dòng {} không có dạng NAME=value
+{} line {} has a quote that does not close	{}: dòng {} có dấu nháy chưa đóng
+{} line {} sets a name that an earlier line already set	{}: dòng {} đặt lại tên đã được đặt ở dòng trước
+Restart ruvo dev to reload .env	Khởi động lại ruvo dev để đọc lại .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Không thể cài ruvo {}, SDK khớp với CLI này. Hãy kiểm tra mạng rồi thử lại, hoặc cài CLI đã phát hành bằng npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	SDK trong mã nguồn Ruvo không phải phiên bản {}
+Updated ruvo to SDK {}	Đã cập nhật ruvo lên SDK {}
+{} is not valid JSON	{} không phải JSON hợp lệ
+Could not update the lock file: {}	Không thể cập nhật tệp khóa: {}
+Cannot read package.json	Không thể đọc package.json
+Private folder inside the project for the JS source map and the file digests of this build	Thư mục riêng trong dự án để chứa source map JS và mã băm tệp của bản dựng này
+Choose a --symbols folder outside the output so it is not distributed	Hãy chọn cho --symbols một thư mục nằm ngoài đầu ra để không bị phân phối
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Nhấn r để tải lại, R để khởi động lại ứng dụng, c để biên dịch lại, h để xem trợ giúp, q để thoát
+r: reload the screen from the start	r: tải lại màn hình từ đầu
+R: restart the app	R: khởi động lại ứng dụng
+c: recompile everything and reload	c: biên dịch lại toàn bộ và tải lại
+q: quit	q: thoát
+Reloading	Đang tải lại
+Restarting the app	Đang khởi động lại ứng dụng
+Recompiling everything	Đang biên dịch lại toàn bộ
+Recompiled in {:.0} ms	Đã biên dịch lại trong {} ms
+No Engine is connected	Chưa có Engine nào kết nối
+Nothing to reload yet. Fix the error first	Chưa có gì để tải lại. Hãy sửa lỗi trước
+Press R to try again	Nhấn R để thử lại
+Press c to reload .env	Nhấn c để đọc lại .env
+No permission to write {}. Check the permissions, or close programs that use it	Không có quyền ghi vào {list}. Hãy kiểm tra quyền, hoặc đóng các chương trình đang dùng nó
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Không có quyền ghi vào {list}. Việc này thường xảy ra sau khi dùng sudo. Để khắc phục, hãy chạy: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Trình quản lý gói cho các phần phụ thuộc của ứng dụng (mặc định: xác định từ package.json và tệp khóa)
+Preparing the Yarn PnP packages for Ruvo	Đang chuẩn bị các gói Yarn PnP cho Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Không thể chuẩn bị các gói Yarn PnP. Hãy chạy yarn install rồi thử lại

@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>vi
+The first screen, which shows Hello Ruvo.	Màn hình đầu tiên, hiển thị Hello Ruvo.
+The web page the button opens. Replace it with the URL of your own site.	Trang web mà nút mở ra. Hãy thay bằng URL trang của bạn.
+The names of the supported platforms, listed at the bottom of the screen.	Tên các nền tảng được hỗ trợ, liệt kê ở cuối màn hình.
+Opens the web page in the system browser. Where it cannot, only a log is left.	Mở trang web bằng trình duyệt của hệ thống. Nếu không mở được thì chỉ ghi nhật ký.
+Builds the screen.	Dựng màn hình.
+Could not open the web page	Không mở được trang web
+Beautiful apps for every device, from one TSX and CSS.	Ứng dụng đẹp cho mọi thiết bị, chỉ từ một TSX và CSS.
+Open the website	Mở trang web
+Edit src/App.tsx to build your own screen.	Sửa src/App.tsx để tạo màn hình của riêng bạn.
+Styles of the first screen, for both light and dark color schemes.	Kiểu dáng của màn hình đầu tiên, cho cả phối màu sáng và tối.
+On a short landscape screen, reduce the vertical sizes.	Trên màn hình ngang thấp, thu gọn kích thước theo chiều dọc.
+On a short screen, make the mascot and the spacing smaller.	Trên màn hình thấp, thu nhỏ linh vật và khoảng cách.
+App settings. Every item is optional.	Cài đặt ứng dụng. Mọi mục đều không bắt buộc.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID ứng dụng cho iOS, Android, Windows và macOS. Hãy đổi sang tên miền của bạn trước khi phát hành.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Chữ ký để phân phối. Không có thì chỉ ký các bản build thử cục bộ. Mật khẩu truyền qua biến môi trường.
+The first file to run. It shows the screen written in App.tsx.	Tệp chạy đầu tiên. Tệp này hiển thị màn hình được viết trong App.tsx.
+The first file to run. Without it, src/App.tsx is used.	Tệp chạy đầu tiên. Nếu bỏ trống, src/App.tsx sẽ được dùng.

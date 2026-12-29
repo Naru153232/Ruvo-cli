@@ -1,0 +1,622 @@
+# 英語の原文<TAB>日本語の訳。`{}` などは原文と同じ順に値が入る。言語は xx.tsv を足し、i18n.rs の CATALOGS に登録する。
+Ruvo development tools	Ruvo の開発ツール
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon は一辺 {MIN_ICON} 画素以上の正方形の PNG にしてください（{width} x {height}）
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor は #RRGGBB の形で指定してください
+Image {} does not exist	画像 {file} がありません
+Images must be files inside the project: {}	画像はプロジェクト内のファイルを指定してください: {file}
+Image {} must be 10 MiB or smaller	画像 {file} は 10 MiB 以下にしてください
+Image {} is not a PNG	画像 {file} が PNG ではありません
+A regular folder is required {}	通常のフォルダが必要です {}
+The cache lock file is invalid	キャッシュのロックファイルが不正です
+There is no place to store the cache	キャッシュの保存先がありません
+The cache is in use. Quit the running Ruvo before cleaning up	キャッシュを使用中です。利用中の Ruvo を終了してから整理してください
+The cache is being cleaned up. Retry when it finishes	キャッシュを整理中です。完了後に再試行してください
+The size changed while reading	読み込み中にサイズが変わりました
+Links and special files cannot be cached	リンクや特殊ファイルはキャッシュできません
+File name is not valid UTF-8	ファイル名が UTF-8 ではありません
+Cannot run rustc. Install Rust	rustc を実行できません。Rust をインストールしてください
+rustc -Vv failed: {}	rustc -Vv が失敗しました: {}
+rustc -Vv reported no host	rustc -Vv に host がありません
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{} に crates/{ENGINE_CRATE} がありません。--source か RUVO_SOURCE で Ruvo のソースを指定してください
+Cannot read {}	{} を読めません
+Links in the build source cannot be cached: {}	ビルド元のリンクはキャッシュできません: {rel}
+The manifest is invalid	マニフェストが不正です
+The manifest has an invalid name	マニフェストに不正な名前があります
+The artifact name is invalid	成果物の名前が不正です
+The artifact is invalid	成果物が不正です
+The artifact contents changed	成果物の内容が変わっています
+Invalid cache location {} {}	キャッシュの保存先が不正です {platform} {key}
+Total size exceeds the limit	合計容量が上限を超えました
+{} • {} entries, {} bytes total, {} broken	{} • {} 件、計 {bytes} バイト、異常 {failures} 件
+The cache is corrupted. Run setup or build again for that target	破損したキャッシュがあります。対象の setup または build を再実行してください
+Cannot verify the storage location	保存先を確認できません
+Unmanaged artifact	管理外の成果物です
+There are unmanaged files	管理外のファイルがあります
+Cannot clean up {} {}	{} {} を整理できません
+The host changed during inspection	検査中にホストが変更されました
+Failed to delete {} {}	{} {} の削除に失敗しました
+No cleanup candidates	整理候補が見つかりません
+Deleted	削除済み
+Candidate	候補
+Old version	旧版
+Hosts total {} → {} • target {} • keeping the latest {}	ホスト合計 {} → {} • 目標 {} • 最新 {} 件を保護
+{} {} entries, {} ({} B)	{action} {} 件、計 {} ({} B)
+Exceeds by {} bytes because the latest hosts are kept	最新のホストを残すため {over} バイト超過します
+Nothing was deleted. Add --apply to the same options to delete.	削除は行っていません。実行時は同じ指定に --apply を加えます。
+Size exceeds the limit	容量が上限を超えました
+Cannot measure the size of {}	{name} の容量を測定できません
+{} {}  ({} B) • {} files, {} excluded	{name:<15} {:>12}  ({:>12} B) • {} ファイル、除外 {} 件
+{} • total file length {} ({} B)	{} • ファイル長の合計 {} ({bytes} B)
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	整理の対象は engines 内の古いホストだけです。候補の確認には ruvo cache --prune を使います。
+Cannot check {}	{} を確認できません
+{} must be a regular file	{CONFIG_FILE} は通常のファイルにしてください
+Cannot read {} as UTF-8	{} を UTF-8 で読めません
+Check the settings in {}	{} の設定を確認してください
+name must be 1 to 60 characters, without surrounding spaces or control characters	name は前後の空白と制御文字を除き、1 〜 60 文字で指定してください
+version must be three integers such as 1.0.0	version は 1.0.0 のように 3 個の整数で指定してください
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId は com.example.myapp のように英字で始まる英数字を . で区切り、開発用の ID を避けてください
+permissions.location requires an appId specific to the app	permissions.location を使うときはアプリ専用の appId を指定してください
+buildNumber must be an integer from 1 to 2100000000	buildNumber は 1 〜 2100000000 の整数で指定してください
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	permissions.messages の文は前後の空白と制御文字を除き、1 〜 200 文字で指定してください
+links requires an appId specific to the app	links を使うときはアプリ専用の appId を指定してください
+platforms must list at least one target without duplicates	platforms に対象を重複なく 1 件以上指定してください
+platforms in {} does not include {}	{CONFIG_FILE} の platforms に {} が含まれていません
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	<WidgetElement> の name、title、size は固定の文字列で書いてください。ビルドのときに OS へ登録します
+<WidgetElement> needs both name and title	<WidgetElement> には name と title の両方が必要です
+size of <WidgetElement> must be small, medium or large	<WidgetElement> の size は small、medium、large のどれかにしてください
+Write <WidgetElement> at the top level, outside View and other elements	<WidgetElement> は View などの要素の中ではなく、一番外側に書いてください
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets の name は英小文字で始まる 40 文字以内の英小文字、数字、ハイフンで指定してください
+Duplicate widgets name: {}	widgets の name が重複しています: {name}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets の title は前後の空白と制御文字を除き、1 〜 60 文字で指定してください
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	infoPlist に {key} は指定できません。NSCameraUsageDescription のような項目を指定してください
+infoPlist {} must be a string, a boolean or an array of strings	infoPlist の {key} は、文字列、真偽値、文字列の配列のどれかで指定してください
+{}\nStarting without native code	{error:#}\nネイティブコードを除いて起動します
+Waiting for the Engine to connect (Ctrl+C to quit)	Engine の接続を待っています（終了は Ctrl+C）
+Restart ruvo dev to reload ruvo.config.ts	ruvo.config.ts の設定を読み直すには ruvo dev を再起動してください
+The app crashed ({})	アプリが異常終了しました（{status}）
+{}\nContinuing with the previous native code	{error:#}\n前のネイティブコードで動作を続けます
+Native code changed, restarting the app	ネイティブコードが変わったため、アプリを起動し直します
+Cannot restart {}: {}\nIt will start again the next time native code is saved	{} を起動し直せません: {error:#}\n次にネイティブコードを保存すると、もう一度起動します
+Connected: {}	接続しました: {platform}
+Disconnected: {}	切断されました: {platform}
+The app exited	アプリが終了しました
+Transform error {}:\n{}	変換エラー {code}:\n{error}
+Warning: {}	注意: {}
+Error ({}) {} {}{}	エラー ({platform}) {place} {}{stack}
+Unexpected device list format	端末一覧の形式が違います
+Listing iOS devices requires macOS and Xcode	iOS の一覧取得には macOS と Xcode が必要です
+simctl failed. Check with ruvo doctor ios	simctl が失敗しました。ruvo doctor ios で確認してください
+Set ANDROID_HOME	ANDROID_HOME を指定してください
+Android Emulator not found	Android Emulator が見つかりません
+Cannot list Android virtual devices	Android の仮想端末を列挙できません
+devices takes ios or android	devices には ios または android を指定してください
+No virtual devices. Add one in Xcode or Android Studio.	仮想端末がありません。Xcode または Android Studio で追加してください。
+ (booting)	（起動中）
+\nSee the terminal for {} more.	\nほか {} 件はターミナルで確認できます。
+Check the type of the value you pass and the one that receives it.	渡している値と、受け取る側の型を確認してください。
+Check the import path and the letter case of file names.	import 先のパスやファイル名の大文字・小文字を確認してください。
+Check for unmatched brackets or missing separators.	括弧の対応や区切り文字が抜けていないか確認してください。
+Includes the types and runtime code the app uses	アプリが使う型と実行コードを含みます
+Unset RUVO_SOURCE and --source to download it automatically	RUVO_SOURCE と --source の指定を外すと、自動で取得します
+Used to compile the development host	開発ホストのコンパイルに使います
+Install the stable Rust toolchain	Rust の stable ツールチェーンを導入してください
+Used to build the development host	開発ホストのビルドに使います
+Check that Cargo is on PATH	Cargo の PATH を確認してください
+Used for type checking in check and build	check と build の型検査に使います
+Run npm install in the app	アプリで npm install を実行してください
+Used to compile for Apple operating systems	Apple の OS 向けのコンパイルに使います
+Install Xcode and the target SDK on a Mac	Mac で Xcode と対象 SDK を導入してください
+Compiles for the simulator CPU	シミュレーターの CPU 向けにコンパイルします
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	Ruvo のソースの場所で rustup target add でホスト CPU 用の iOS シミュレーターターゲットを追加してください
+The device where ruvo dev ios launches the app	ruvo dev ios がアプリを起動する端末です
+Add an iOS simulator in Xcode	Xcode で iOS のシミュレーターを追加してください
+Compiles for the virtual device CPU	仮想端末の CPU 向けにコンパイルします
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	Ruvo のソースの場所で rustup target add で仮想端末の CPU 用の Android ターゲットを追加してください
+The device where ruvo dev android launches the app	ruvo dev android がアプリを起動する端末です
+Create a virtual device with API 26 or later in Android Studio's Device Manager	Android Studio の Device Manager で API 26 以上の仮想端末を作成してください
+Used to create and sign the APK	APK の作成と署名に使います
+Check the location and version of the JDK, SDK platform, build-tools and NDK	JDK、SDK platform、build-tools、NDK の場所とバージョンを確認してください
+Compiles the Java code of the Android host	Android のホストの Java コードをコンパイルします
+Install a JDK and set JAVA_HOME	JDK を導入し JAVA_HOME を設定してください
+Used to install and launch on devices	端末へのインストールと起動に使います
+Set ANDROID_HOME to the Android SDK location	Android SDK の場所を ANDROID_HOME に指定してください
+Links Rust code for Android	Rust のコードを Android 向けにリンクします
+Add NDK (Side by side) in SDK Manager	SDK Manager で NDK (Side by side) を追加してください
+Displays the ruvo dev web page	ruvo dev web の画面を表示します
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	Chrome などのブラウザを導入してください。導入済みなら ruvo dev web --no-open の URL を開いてください
+The web host is compiled to WebAssembly	Web 向けのホストは WebAssembly にコンパイルします
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	Ruvo のソースの場所で rustup target add wasm32-unknown-unknown を実行してください
+The Linux host can only be built and run on Linux	Linux のホストは Linux 上でだけビルドして動かせます
+Not available on this OS. Diagnose on Linux	この OS では使えません。Linux で診断してください
+ruvo dev linux shows a window	ruvo dev linux がウィンドウを表示します
+Run from a terminal logged in to a desktop session	デスクトップにログインした端末で実行してください
+C compiler	C コンパイラー
+Compiles the QuickJS JavaScript engine	JavaScript のエンジン QuickJS をコンパイルします
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	gcc か clang を導入してください。Debian と Ubuntu では build-essential に含まれます
+The Windows host can only be built and run on Windows	Windows のホストは Windows 上でだけビルドして動かせます
+Not available on this OS. Diagnose on Windows	この OS では使えません。Windows で診断してください
+MSVC and Windows SDK	MSVC と Windows SDK
+Builds the host and QuickJS with the MSVC linker	ホストと QuickJS を MSVC のリンカーでビルドします
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	Visual Studio Build Tools の「C++ によるデスクトップ開発」を導入し、開発者用の端末で実行してください
+Xcode and Apple SDKs are only available on macOS	Xcode と Apple の SDK は macOS だけで使えます
+Not available on this OS. Diagnose on a Mac	この OS では使えません。Mac で診断してください
+ (optional)	（任意）
+  Reason: {}	  理由: {}
+  Fix: {}	  対処: {}
+Missing development tools • {}	開発環境の不足 • {heading}
+Check the missing development tools	不足している開発ツールを確認してください
+Using the previous target: {} (give one after ruvo dev to change it)	前回の起動先を使います: {}（変えるには ruvo dev の後に指定します）
+Could not save the current target ({})	今回の起動先を保存できませんでした（{error:#}）
+There is no place to save	保存先がありません
+At most {} links are allowed	links は {MAX_LINKS} 件までです
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	links の {link:?} は使えません。myapp://library のように、小文字で始まるアプリ独自のスキームとホストを指定してください
+Duplicate links entry {}	links の {link:?} が重複しています
+Error: {}	エラー: {error:#}
+{} does not exist	{} がありません
+Created {} ({} bytes) {}	{} を作成しました（{bytes} バイト） {}
+Ready: {}	準備済みです: {}
+Saved: {}	保存しました: {}
+No cache. Run ruvo setup {}	キャッシュがありません。ruvo setup {} を実行してください
+Preparing the engine for {}	{} のエンジンを準備します
+Launching on {}	{} で起動します
+The C++ file path is not valid UTF-8	C++ のファイルのパスが UTF-8 ではありません
+The library has no name	ライブラリの名前がありません
+Cannot create {}	{} を作れません
+Install "Desktop development with C++" from Visual Studio Build Tools	Visual Studio Build Tools の「C++ によるデスクトップ開発」をインストールしてください
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	g++ か clang++ をインストールしてください（Ubuntu では sudo apt install g++）
+cl.exe not found. {}	cl.exe が見つかりません。{HELP}
+There are two native code files named {}. Use a different file name	ネイティブコード {} が二つあります。別のファイル名にしてください
+Compiling native code for {}	{platform} のネイティブコードをコンパイルしています
+Cannot run {}. {}	{program} を実行できません。{help}
+Cannot compile native code ({})\n{}{}	ネイティブコードをコンパイルできません（{program}）\n{}{}
+The output must be a relative path inside the project	出力先にはプロジェクト内の相対パスを指定してください
+Invalid output name	出力先の名前が不正です
+The output is empty	出力先が空です
+Links cannot be used in the parents of the output	出力先の親にリンクを使えません
+Invalid lock file	ロックファイルが不正です
+Another build is writing to the same place	同じ場所に別のビルドが出力しています
+Cannot verify the output record. Choose another output	出力記録を確認できません。別の出力先を指定してください
+{} has unmanaged or modified files. Choose another --out-dir	{} に未管理または変更済みのファイルがあります。別の --out-dir を指定してください
+There is no output	出力がありません
+To delete: {}	削除対象 {}
+Cannot restore the output. Check the backup at {}	出力先を復元できません。退避先 {} を確認してください
+Deleted {}	削除しました {}
+The output directory is missing	出力用ディレクトリがありません
+Cannot restore the output. Check the backup at {}. {}	出力先を復元できません。退避場所 {} を確認してください。{error:#}
+Release builds for {} are not supported yet	{} の配布ビルドにはまだ対応していません
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	ウィジェットかライブアクティビティを使うには、{}.widgets 向けのプロファイルを RUVO_IOS_WIDGET_PROVISIONING_PROFILE か signing.ios.widgetProvisioningProfile に指定してください
+No build to delete	削除対象のビルドはありません
+{} does not exist. Check ruvo doctor android	{} がありません。ruvo doctor android を確認してください
+Android CPU {} is not supported. Use arm64-v8a or x86_64	Android の CPU {name} は未対応です。arm64-v8a または x86_64 を指定してください
+Cannot start adb	adb を起動できません
+adb devices failed	adb devices に失敗しました
+adb {} failed. {}	adb {} に失敗しました。{}
+Android did not finish booting in time	Android の起動が時間内に完了しませんでした
+Android 8.0 (API 26) or later is required	Android 8.0 (API 26) 以上が必要です
+Android virtual device {} • API {} • {}	Android 仮想端末 {} • API {api} • {}
+No usable virtual device. Check with ruvo devices android	指定できる仮想端末がありません。ruvo devices android で確認してください
+Starting Android virtual device {}	Android 仮想端末 {name} を起動します
+The emulator exited while booting ({})	エミュレーターが起動中に終了しました（{status}）
+The virtual device did not connect in time	仮想端末の接続が時間内に完了しませんでした
+The APK for {} is signed with a local test key	{} 用 APK はローカル確認用の鍵で署名しています
+Specify an Android virtual device	Android 仮想端末の指定が必要です
+Invalid development URL	開発用 URL の形式が不正です
+The destination is not local	接続先がローカルではありません
+Cannot install the APK. {} {}	APK をインストールできません。{} {}
+Failed to launch on Android. {}	Android の起動に失敗しました。{status}
+adb has no standard input	adb の標準入力がありません
+Could not send the connection settings to the virtual device	仮想端末へ接続設定を転送できませんでした
+Cannot write the connection settings to the development APK	開発用 APK のアプリ領域に接続設定を書けません
+The Android app exited or the device disconnected	Android アプリが終了したか、端末が切断されました
+There is no built executable	ビルドした実行ファイルがありません
+Cannot run codesign	codesign を実行できません
+codesign failed. {}	codesign が失敗しました。{}
+Cannot run plutil	plutil を実行できません
+Cannot set CFBundleURLTypes in Info.plist	Info.plist の CFBundleURLTypes を設定できません
+Cannot set {} in Info.plist	Info.plist の {key} を設定できません
+Cannot remove {} from Info.plist	Info.plist の {key} を除けません
+Cannot create the launch screen assets	起動画面の素材を作成できません
+icon is missing	icon がありません
+The iOS --release icon must be a PNG without transparency	iOS の --release の icon は透過のない PNG にしてください
+Cannot create the icon assets	アイコンの素材を作成できません
+Cannot run {}	{name} を実行できません
+{} failed. {}{}	{name} が失敗しました。{}{}
+Install Xcode	Xcode をインストールしてください
+Cannot run {}. Install Xcode	{program} を実行できません。Xcode をインストールしてください
+Could not build the library for OS features ({}): {}	OS 固有の機能のライブラリを作れませんでした（{program}）: {}
+Failed to create the widget ({}): {}	ウィジェットの作成に失敗しました（{program}）: {}
+Distribution is not supported for this environment	この環境の配布には対応していません
+Cannot start {}	{} を起動できません
+The host executable has no name	ホストの実行ファイルの名前がありません
+Cannot open port {}	ポート {port} を開けません
+The cache path is not valid UTF-8	キャッシュのパスが UTF-8 ではありません
+Cannot launch the app	アプリを起動できません
+Open the simulator screen with Device Hub or Simulator in Xcode	シミュレーターの画面は Xcode の Device Hub または Simulator で開いてください
+Cannot run xcrun. Install Xcode	xcrun を実行できません。Xcode をインストールしてください
+xcrun {} failed: {}	xcrun {} が失敗しました: {}
+"{}" not found. Check with ruvo devices ios	「{name}」がありません。ruvo devices ios で確認してください
+No iPhone simulator. Add one in Xcode	iPhone のシミュレーターがありません。Xcode で追加してください
+The extension profile is missing	拡張機能のプロファイルがありません
+Widgets need the same App Group in both the app and extension profiles	ウィジェットには、アプリと拡張機能の両方のプロファイルに同じ App Group が必要です
+The provisioning profile is not for appId ({})	プロビジョニングプロファイルは appId ({identifier}) 向けではありません
+Warning: this is a development profile. The App Store needs a distribution profile	注意: 開発用のプロファイルです。App Store には配布用のプロファイルが必要です
+Cannot read the Xcode version	Xcode の版を読めません
+Cannot read the Xcode build number	Xcode のビルド番号を読めません
+{} failed. {}	{name} が失敗しました。{}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	macOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください
+linux can only run on Linux	linux は Linux 上でのみ実行できます
+windows can only run on Windows	windows は Windows 上でのみ実行できます
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	iOS アプリの起動とビルドには、Xcode を入れた Mac が必要です。Mac で実行してください
+There is no built wasm	ビルドした wasm がありません
+The web host file {} is missing	Web ホストの {name} がありません
+The web host media.js is missing	Web ホストの media.js がありません
+Open in your browser: {}	ブラウザで開いてください: {page}
+Cannot open the browser ({}). Open it manually: {}	ブラウザを開けません（{error:#}）。手で開いてください: {page}
+Opened the browser: http://{}/	ブラウザを開きました: http://{address}/
+Put only regular files and directories in the web root	Web 配信元には通常ファイルとディレクトリだけを置いてください
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	プロジェクト名には英数字で始まる英数字・-・_（100 字まで）を使い、予約名を避けてください
+Cannot create {}. Avoid existing files and check the parent directory	{} を作成できません。存在するファイルを避け、親ディレクトリを確認してください
+Specify an existing directory	既存のディレクトリを指定してください
+Specify a directory	ディレクトリを指定してください
+{} already exists. Existing files are not overwritten	{name} は既にあります。既存のファイルは上書きしません
+Created {}.	{} を作成しました。
+Next steps:	次の手順:
+Documentation: https://ruvodev.com	ドキュメント: https://ruvodev.com
+Specify the app directory	アプリのディレクトリを指定してください
+{} does not exist. Point --root to the app	{} がありません。--root でアプリを指定してください
+Cannot start TypeScript. Check Node.js and npm install	TypeScript を起動できません。Node.js と npm install を確認してください
+Check passed • {} modules, {} CSS files	検査成功 • モジュール {} 件、CSS {} 件
+This project has no SDK record. Use a project made with ruvo init	このプロジェクトには SDK の生成記録がありません。ruvo init で作成したプロジェクトを指定してください
+Updated types/ruvo to SDK {}	types/ruvo を SDK {} に更新しました
+Install TypeScript with npm install	npm install で TypeScript を導入してください
+Cannot start Node.js	Node.js を起動できません
+Check the formatting result	整形結果を確認してください
+TypeScript type check failed. Fix the places shown above	TypeScript の型検査に失敗しました。上記の箇所を修正してください
+Cannot start the development server	開発サーバーを開けません
+Cannot generate random numbers: {}	乱数を作れません: {e}
+Connection refused (protocol {} or the token differs)	接続を拒否しました（protocol {protocol} またはトークンが違います）
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	署名の指定がありません。環境変数 {variable} か ruvo.config.ts の {key} を指定してください
+Cannot open {}	{} を開けません
+--release requires an appId specific to the app	--release にはアプリ専用の appId を指定してください
+--release does not allow optimize debug	--release では optimize に debug を指定できません
+Set the keystore password in the environment variable {}	キーストアの合言葉を環境変数 {STORE_PASSWORD} に指定してください
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS の --release には icon (1024 画素の透過のない PNG) を指定してください
+--release supports only ios and android	--release は ios と android だけに対応しています
+Fix the spelling or replace it with a supported property.	綴りを直すか、対応しているプロパティに置き換えてください。
+Unsupported value	未対応の値です
+Replace it with a supported value or unit.	対応している値や単位に置き換えてください。
+Unsupported selector	未対応のセレクターです
+Use a class or a supported pseudo-class.	クラスや対応している擬似クラスで指定してください。
+Unsupported rule	未対応のルール
+Unsupported condition	未対応の条件
+Replace it with a supported at-rule and condition.	対応している @ ルールと条件に置き換えてください。
+Check for missing parentheses, colons or semicolons.	括弧、コロン、セミコロンの抜けを確認してください。
+Warning {}:{} {} {}	警告 {}:{} {} {}
+\n  Did you mean this property: {}	\n  次のプロパティではありませんか: {candidate}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  解決方法: {}（docs/cli.md の「CSS の警告」）
+Type check failed. {}	型検査に失敗しました。{err:#}
+Cannot initialize TypeScript	TypeScript を初期化できません
+Cannot open the type check input	型検査の入力を開けません
+Cannot open the type check output	型検査の出力を開けません
+No response from TypeScript	TypeScript から応答がありません
+Cannot read TypeScript diagnostics	TypeScript の診断を読み取れません
+The output must be a .png file	保存先には .png を指定してください
+{} already exists	{} は既に存在します
+Cannot run the headless host	headless ホストを実行できません
+The screen test failed	画面テストに失敗しました
+The screen was not drawn	画面が描画されませんでした
+The screen is blank	画面が空です
+Image saved {}	画像を保存しました {}
+Test passed • {} actions, {} expectations	テスト成功 • 操作 {} 件、表示確認 {} 件
+Entry {} • release JS {} bytes	エントリ {} • 配布用 JS {bytes} バイト
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {} • 動画 {}
+{} lazily evaluated • {}	遅延評価 {} 件 • {}
+Cannot determine lazy evaluation targets	遅延評価の対象を判定できません
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {id} • 固定 {}（末端 {}）• 動的 {}
+Each transformed file before compression	変換後、圧縮前の各ファイル
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{name}  {iterations} 回  平均 {mean:.3} ms  中央値 {median:.3} ms  p95 {p95:.3} ms
+Cannot start file watching	ファイル監視を開始できません
+Cannot watch {}	{} を監視できません
+File watching stopped	ファイル監視が止まりました
+require in CommonJS cannot load plain CSS. Use an import statement	CommonJS の require では通常の CSS を読み込めません。import 文で読み込んでください
+The config file must be 64 KiB or smaller	設定ファイルは 64 KiB 以内にしてください
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	ruvo/config の defineConfig を使い、export default defineConfig({ ... }) と書いてください
+The configuration must be an object	設定はオブジェクトで指定してください
+The configuration is nested too deeply	設定の入れ子が深すぎます
+Invalid string	文字列が不正です
+Specify each array value directly	配列の各値を直接指定してください
+Specify setting names and values directly	設定名と値を直接指定してください
+A setting name is not allowed or duplicated	使用できない設定名か、設定名が重複しています
+Setting values must be strings, booleans, arrays or objects	設定値には文字列、真偽値、配列、オブジェクトを使用してください
+{}") cannot be loaded. Use a path relative to the CSS file	{specifier}\") は読み込めません。CSS ファイルからの相対パスで書いてください
+Escapes in url("{}") are not supported. Write the file name as is	url(\"{specifier}\") のエスケープには対応していません。そのままのファイル名で書いてください
+url("{}") can only load images, fonts, audio and video ("{}")	url(\"{specifier}\") で読み込めるのは画像、フォント、音声、動画だけです (\"{id}\")
+No default export of a function returning the screen. Write `export default function App() { … }`	画面を返す関数の default export がありません。`export default function App() { … }` を書いてください
+The default export is a class. Default export a function returning the screen	default export がクラスです。画面を返す関数を default export してください
+A leading #! line is not supported. Remove it	先頭の #! の行には対応していません。削除してください
+for await at the module top level is not supported. Put it inside an async function	モジュール直下の for await には対応していません。async 関数の中に書いてください
+Decorators are not supported	デコレーターには対応していません
+The entry must be a .ts / .tsx / .js / .jsx file	エントリには .ts / .tsx / .js / .jsx を指定してください
+cannot read the @import conditions: {}	@import の条件を読めません: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	ネイティブコードのファイル名は、クラス名に使える {MAX_NAME} 文字以内の英数字にしてください
+There are two {}. Give functions called from TS different names	{} が二つあります。TS から呼ぶ関数には別の名前を付けてください
+Make the number of arguments of {} match the implementations in other languages	{} の引数の数を、ほかの言語の実装とそろえてください
+Cannot write type declarations: {}	型の宣言を書けません: {error}
+public func hello() -> String {{ ... }} inside or outside class {}	class {name} の中か外に public func hello() -> String {{ ... }}
+fun hello(): String {{ ... }} inside or outside class {}	class {name} の中か外に fun hello(): String {{ ... }}
+public String hello() {{ ... }} inside public class {}	public class {name} の中に public String hello() {{ ... }}
+No function callable from TS. Write it like {}	TS から呼べる関数がありません。{example} のように書いてください
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	{name} を TS から呼べません。英字で始まる英数字の名前にしてください
+{} collides with a name used in TS. Use a different name	{name} は TS で使う名前と重なります。別の名前にしてください
+suspend functions cannot be called. A normal function runs on a thread other than the screen	suspend の関数は呼べません。普通の関数にすると、画面とは別のスレッドで動きます
+Functions with type parameters cannot be called from TS	型引数のある関数は TS から呼べません
+Cannot read the function arguments	関数の引数を読めません
+Extension functions and functions with type parameters cannot be called from TS	拡張関数と型引数のある関数は TS から呼べません
+Cannot read the type of argument {}	引数 {text} の型を読めません
+Variadic argument {} cannot be used. Use an array	数の決まらない引数 {name} は使えません。配列にしてください
+Methods with type parameters cannot be called from TS	型引数のあるメソッドは TS から呼べません
+Cannot read argument {}	引数 {item} を読めません
+Put RUVO_EXPORT on functions outside classes and namespaces	RUVO_EXPORT は、クラスと名前空間の外の関数に付けてください
+Cannot read the return type and name of the function	関数の戻り値と名前を読めません
+Give argument {} a type and a name	引数 {item} に型と名前を付けてください
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{text} は TS との受け渡しに使えません。数、文字列、真偽値、配列、辞書を使ってください
+Import native code "{}" without an extension	ネイティブコード \"{id}\" は、拡張子を付けずに import してください
+Specify a relative path inside the project	プロジェクト内の相対パスを指定してください
+Files whose names start with a dot cannot be imported	名前がドットで始まるファイルは import できません
+Cannot check the file ({})	ファイルを確認できません ({e})
+Files and directories outside the project cannot be loaded	プロジェクト外のファイルやディレクトリは読み込めません
+Cannot resolve a CommonJS dependency: {}	CommonJS のファイルの依存を解決できません: {message}
+Root directory of the app	アプリのルートディレクトリ
+The first file to run	最初に実行するファイル
+Press buttons whose label or aria-label matches, in order (repeatable)	表示名または aria-label が一致するボタンを順に押す（複数回指定可）
+Check that the screen after the actions contains this exact text or label (repeatable)	操作後の画面にあるテキストやラベルを完全一致で検査する（複数回指定可）
+Logical screen size	論理画面サイズ
+Tap x,y coordinates in order (after --press)	座標 x,y を順に指で押す(--press の後)
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	マウスで x1,y1 から x2,y2 まで動かし、1 秒止めて離す(--press の後)
+Check that the last selected text matches	最後に選ばれている文字と一致することを検査する
+Save the screen after the actions to a new PNG	操作後の画面を新規 PNG に保存する
+Use only a headless host already set up	setup 済みの headless ホストだけを使う
+Output results and diagnostics as JSON	結果と診断を JSON で出力する
+Location of the Ruvo source (default: where this ruvo was built)	Ruvo のソースの場所（省略時は、この ruvo をビルドした場所）
+Create a Hello Ruvo project; without a name, use the current folder	Hello Ruvo のプロジェクトを作成する。名前を省くと今いるフォルダーに作る
+Folder to create; if it exists, initialize inside it	作成するフォルダー。既にある場合はその中に作る
+After type checking, render the screen without a window and test buttons and text	型検査後、ウィンドウを開かずに画面を描いてボタンや表示をテストする
+Show the size of transformed files and release JavaScript	変換したファイルと配布用 JavaScript の容量を表示する
+Measure app transform time, excluding type check and rendering	型検査と描画を除いたアプリの変換時間を計測する
+Delete files in the default dist that are unchanged since generation	標準の配布先 dist のうち、生成後に変更されていないものを削除する
+Show targets without deleting	削除せず、対象を表示する
+List cached hosts, usage, or old generations to clean up	キャッシュ済みホストの一覧、使用量または古い世代の整理候補を表示する
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	TypeScript の言語サービスで src の TS / JS と ruvo.config.ts を整形する
+Check whether formatting is needed without changing files	変更せずに整形の要否を調べる
+Update types/ruvo of a generated project to this CLI's SDK	生成したプロジェクトの types/ruvo をこの CLI の SDK に合わせる
+Type check TypeScript including unused declarations and missing returns	未使用の宣言や戻り値の漏れも含めて TypeScript を検査する
+Show names and identifiers of available virtual devices	利用可能な仮想端末の名前と識別子を表示する
+Diagnose development tools and SDKs	開発ツールと SDK を診断する
+Check TypeScript types, TSX and CSS, and dependencies	TypeScript の型、TSX と CSS、依存ファイルを検査する
+Build an app that does not connect to the development server	開発サーバーに接続しないアプリを作成する
+Output directory inside the project (default: dist/<platform>)	プロジェクト内の出力ディレクトリ（省略時は dist/<platform>）
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	出力形式（Android は apk、macOS と iOS Simulator は app、Web は html）
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	ストアに提出する形式（Android は AAB、iOS は IPA）を、指定の鍵で署名して作る
+Show the CLI version	CLI のバージョンを表示する
+Precompile the engine and save it to the cache	エンジンを事前コンパイルしてキャッシュに保存する
+Launch the cached engine and update the screen on every save	キャッシュのエンジンを起動し、保存のたびに画面を更新する
+Give several to apply each save to all of them	複数指定すると、1回の保存を全部に反映する
+The app project	アプリのプロジェクト
+The first file to run (relative to the project)	最初に実行するファイル（プロジェクトからの相対パス）
+Forbid a first build and use only artifacts already set up	初回ビルドを禁止し、setup 済みの成果物だけを使う
+No screen (for checking behavior).	画面なし（動作確認用）。
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	iOS のシミュレーター名・UDID または Android の AVD 名・エミュレーターの ID（値なしなら一覧から選ぶ）
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	一覧から選ぶには、対話できる端末で ios か android のどちらか 1 つを指定してください。名前は ruvo devices で確認できます
+Choose a device	端末を選んでください
+No device was chosen	端末が選ばれませんでした
+The device chosen with `--device` last time, kept per target.	前回 `--device` で選んだ端末。対象の名前ごとに持つ。
+web: port to serve on (default: any free port)	web: 配信するポート（省略時は空いているポート）
+Start without opening the web browser or the iOS simulator screen	Web のブラウザや iOS のシミュレーター画面を開かずに起動する
+Disable only the automatic browser launch in the settings.	設定でブラウザだけの自動起動を止める。
+Storage scope name the CLI derives from the real project location.	CLI がプロジェクトの実体の場所から決めるストレージ用の領域名。
+web: browser to open (chrome, safari, firefox, edge)	web: 開くブラウザ（chrome、safari、firefox、edge）
+Limit listing and cleanup of hosts to one target	ホストの一覧や整理を一つの対象に絞る
+Verify artifacts against the hashes recorded when saved	成果物を保存時のハッシュと照合する
+Total the file lengths of all hosts and Cargo intermediates	全ホストと Cargo の中間生成物のファイル長を集計する
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	ビルドの種類ごとに最新を残し、古い順に整理候補を示す（既定 1024 MiB）
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	整理後のホスト合計の目標値。0 でも種類ごとの最新は残す
+Recompute candidates and actually delete old hosts that pass verification	候補を再計算し、検査に合格した古いホストを実際に削除する
+Output check results in a machine-readable form	検査結果を機械で処理できる形にする
+Approve installing missing tools without asking	足りないツールの導入を、確認せずに許可する
+Used for type checking and npm packages	型検査と npm のパッケージに使います
+Install Node.js 22 or later	Node.js 22 以上を導入してください
+  Install: {}	  インストール: {}
+  Download: {}	  入手先: {}
+These commands will run:	次のコマンドで導入します:
+Run them? [y/N]	実行しますか? [y/N]
+Skipped. To install it yourself see {}	導入しませんでした。手動で導入する場合は {}
+Installation failed: {}	導入に失敗しました: {}
+Installed. If it is not picked up, reopen the terminal	導入しました。反映されない場合は端末を開き直してください
+\nRun ruvo doctor to install what is missing, with your permission	\nruvo doctor を実行すると、許可を確認しながら不足分を導入できます
+\nChecked again after installing	\n導入後の状態を調べ直しました
+Add ruvo and other tools to the terminal PATH, with your permission	ruvo などの道具を、許可を得て端末の PATH に追加する
+Adding to PATH: {}	PATH に追加します: {}
+  The following line will be appended to {}	  {} に次の行を追記します
+Add it? [y/N]	追加しますか? [y/N]
+Added. Reopen the terminal to use it	追加しました。端末を開き直すと使えます
+Could not add to PATH: {}	PATH に追加できませんでした: {}
+a single classes.dex	単一の classes.dex
+Check the host Java sources.	ホストの Java ソースを確認してください。
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool（RUVO_BUNDLETOOL に jar の場所を指定できます）
+the Kotlin compiler	Kotlin のコンパイラ
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	Android Studio を入れるか、kotlinc を PATH に加えるか、KOTLIN_HOME に場所を設定してください。
+Not an Android shared library	Android の共有ライブラリではありません
+Not a library for {}	{} 向けのライブラリではありません
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	16 KB ページに対応していません（整列が {align} バイト）。リンカーに -Wl,-z,max-page-size=16384 を渡してください
+Could not find {}. {}	{what}が見つかりません。{help}
+{} failed:\n{}	{name} が失敗しました:\n{output}
+the home directory	ホームディレクトリ
+Set HOME.	HOME を設定してください。
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	使い方: ruvo-android-package <arm64-v8a|x86_64> <出力先.apk>
+The CPU must be arm64-v8a or x86_64	CPU は arm64-v8a か x86_64 を指定してください
+Could not build the host	ホストをビルドできませんでした
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	Android Studio で SDK を入れるか、ANDROID_HOME に場所を設定してください。
+Android SDK build-tools (35 or later)	Android SDK の build-tools（35 以上）
+Android SDK platform (35 or later)	Android SDK の platform（35 以上）
+Android NDK clang	Android NDK の clang
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	Android Studio の SDK Manager か `sdkmanager \"{package}\"` で入れてください。
+Cannot run: {}	実行できません: {error}
+dependencies.android entries must look like com.example:library:1.0.0	dependencies.android は com.example:library:1.0.0 の形で指定してください
+dependencies.windows entries need a package name and a version	dependencies.windows は パッケージ名と版を指定してください
+#{} sent: {} modules, {} styles, {} assets, {} removed (compiled in {} ms)	#{} 送信: モジュール {}、スタイル {}、アセット {}、削除 {}（変換 {:.0} ms）
+#{} applied by the engine: {} ({} ms)	#{rev} エンジンに反映しました: {platform}（{ms:.2} ms）
+#{} frame drawn: {}	#{rev} 描画確認: {platform}
+Error ({}) {}	エラー ({platform}) {}
+\nThe following commands will install them:	\n次のコマンドで導入します:
+\n# Added by Ruvo\n{}\n	\n# Ruvo が追加\n{line}\n
+\nAdding to PATH: {}	\nPATH に追加します: {}
+There is no place to put the library	ライブラリの置き場所がありません
+Cannot check the compiler version. {}	コンパイラの版を確認できません。{HELP}
+{} failed.\n{}{}	{name} が失敗しました。\n{}{}
+The aar has no name	aar の名前がありません
+Install a JDK	JDK をインストールしてください
+{} has resources or native libraries ({}), so it cannot be used yet	{name} はリソースかネイティブライブラリ ({part}) を持つため、まだ使えません
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	ruvo.json の dependencies.android には Gradle が必要です。PATH に加えてください
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{} は dll を持つため、まだ使えません。静的ライブラリかヘッダーだけのパッケージにしてください
+dependencies.windows does not support {}	dependencies.windows は {other} に対応していません
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	ruvo.json の dependencies.windows には nuget.exe が必要です。PATH に加えてください
+Cannot locate the CLI	CLI の場所が分かりません
+Reusing the previously built native code ({})	前回のネイティブコードを再利用します（{kind}）
+{} has no distribution host	{} には配布ホストがありません
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	--format {valid} を使用してください（{platform} のローカルビルド）。ストア向けの AAB・IPA と配布証明書による署名は未対応です
+--release produces aab for Android and ipa for iOS	--release の形式は Android が aab、iOS が ipa です
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	tsconfig.json がありません。ruvo init で作ったプロジェクトを指定してください。CLI 本体を更新するには ruvo upgrade を実行します
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json の依存に ruvo がありません。ruvo init で作成したプロジェクトを指定してください
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	ネイティブ機能 • 設定 {} • ファイル {} • 触覚 {} • 通知 {} • カメラ {} • 概算の位置 {} • 通信 {} • 機密情報 {} • 生体認証 {} • 共有 {} • ウィジェット {} • 音声 {} • 動画 {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	設定値には文字列、数値、真偽値、配列、オブジェクトを使用してください
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{specifier}\") は読み込めません。CSS ファイルからの相対パスで書いてください
+accessor fields are not supported. Write get and set	accessor フィールドには対応していません。get と set を書いてください
+using declarations are not supported. Clean up with try and finally	using 宣言には対応していません。try と finally で片付けてください
+{} must be a UI component in every language, or functions in every language	{} は、すべての言語で UI 部品にするか、すべて関数にしてください
+The callback of {} can receive only one value. Group them in a struct	{text} のコールバックが受け取る値は一つまでです。構造体にまとめてください
+Update the ruvo SDK of a generated project to the latest version	生成したプロジェクトの ruvo SDK を最新の版にする
+Device language	端末の言語
+Use your device's language for Ruvo?	Ruvo の表示を端末の言語に合わせますか?
+Yes	はい
+No, choose a language	いいえ、言語を選ぶ
+Choose the display language	表示言語を選んでください
+Display language: {}	表示言語: {}
+Run ruvo language <{}> to change it	ruvo language <{}> で変更できます
+Cannot save the language setting	言語の設定を保存できません
+Choose the display language of this CLI	この CLI の表示言語を選ぶ
+The language (omit to choose with the arrow keys)	言語（省略すると矢印キーで選ぶ）
+Cannot load the font: {}: {}	フォントを読み込めません: {id}: {error}
+This format is not supported	この形式には対応していません
+The file has not arrived	ファイルが届いていません
+Cannot load the image: {}: {}	画像を読み込めません: {asset}: {problem}
+Showing without unsupported SVG features: {}: {}	SVG の未対応の機能を省いて表示します: {asset}: {names}
+Cannot load the temporary image	一時画像を読み込めません
+Cannot read the Canvas commands: {}	Canvas の命令を読めません: {error}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas の命令は {MAX_COMMANDS} 件までです。残りは描きません
+Cannot draw Canvas command {}: {}	Canvas の {} 番目の命令を描けません: {error}
+opacity is not a number	opacity が数ではありません
+points needs at least 2 points	points には 2 つ以上の点を指定してください
+Coordinates must be between -{} and {}	座標は -{MAX_LENGTH} から {MAX_LENGTH} の範囲で指定してください
+{} must be between 0 and {}	{name} は 0 から {MAX_LENGTH} の範囲で指定してください
+dash accepts up to {} lengths	dash に指定できる長さは {MAX_DASHES} 個までです
+The dash total must be {} or more	dash の合計は {MIN_DASH} 以上にしてください
+Cannot read the gradient: {}	グラデーションを読めません: {error}
+A gradient needs 2 to {} colors	グラデーションの色は 2 から {MAX_STOPS} 個で指定してください
+Gradient offsets must ascend from 0 to 1	グラデーションの offset は 0 から 1 の昇順で指定してください
+Cannot read the color: {}	色を読めません: {text}
+Unsupported condition: @media {}	未対応の条件です: @media {prelude}
+Cannot read a name: @layer {}	名前を読めません: @layer {prelude}
+Unsupported condition, cannot read: @supports {}	条件を読めません: @supports {prelude}
+Unsupported condition: @container {}	未対応の条件です: @container {prelude}
+Unsupported rule: @{}	未対応のルールです: @{name}
+Malformed rule: {}	ルールの形が正しくありません: {text}
+Unsupported selector: {}	未対応のセレクターです: {text}
+Cannot read the declaration: {}	宣言を読めません: {text}
+Unsupported value: {}	未対応の値です: {text}
+Unsupported property: {}	未対応のプロパティです: {}
+@keyframes {} is malformed	@keyframes {name} の形が正しくありません
+Cannot read a position in @keyframes {}	@keyframes {name} の位置を読めません
+Cannot open resources.json. {}	resources.json を開けません。{error}
+The app failed to start	アプリの開始に失敗しました
+Too many logs; some were omitted	ログが多すぎるため、一部を省略しました
+Cannot start the download	取得を始められません
+Cannot download	取得できません
+Cannot read the JS result: {}	JSの結果を読めません: {error}
+style inside svg is not supported: {}: {}	svg の中の style: {name}: {value} には対応していません
+Cannot draw the svg element: {}	svg 要素を描けません: {error}
+svg elements cannot be drawn in this environment	この環境では svg 要素を描けません
+Showing without unsupported svg element features: {}	svg 要素の未対応の機能を省いて表示します: {names}
+Elements are nested more than {} levels, so deeper ones are not shown	要素の重なりが {limit} 段を超えたため、それより内側を表示しません
+The command letter is missing	命令の文字がありません
+A path can have up to {} segments	パスの線は {MAX_SEGMENTS} 本までです
+The first command must be M	最初の命令は M にしてください
+Unknown command	知らない命令です
+A number is missing	数がありません
+Cannot read a number	数を読めません
+The coordinate is too large	座標が大きすぎます
+Expected 0 or 1	0 か 1 がありません
+Path character {}: {}	パスの {} 文字目: {message}
+Widget {} cannot apply these settings: {}	ウィジェット {name} では反映できない指定です: {names}
+percentage width and height	割合の width と height
+size limits such as min-width	min-width などの大きさの範囲
+Missing separator	区切りがありません
+Ended in the middle of {}	{id} の途中で終わっています
+There is extra data	余分なデータがあります
+Installing the dependencies of the app with {}	{name} でアプリの依存をインストールしています
+Cannot start {}. Install it, or choose another tool with --package-manager	{name} を起動できません。導入するか、--package-manager で別の道具を指定してください
+{} failed. Check the messages above	{name} が失敗しました。上の表示を確認してください
+Downloading the Ruvo SDK {}	Ruvo SDK {version} を取得しています
+Could not install the dependencies: {}	依存をインストールできませんでした: {error}
+Updating the ruvo SDK of the app	アプリの ruvo SDK を更新しています
+Could not update the SDK: {}	SDK を更新できませんでした: {error}
+Could not download everything. The first build needs a network connection	すべては取得できませんでした。最初のビルドにはインターネット接続が必要です
+Update the ruvo CLI itself to the latest version	ruvo の CLI 本体を最新の版にする
+Another ruvo comes first on PATH, so the version you run does not change	PATH で別の ruvo が先に見つかるため、実行される版は変わりません
+Remove the ones you do not use, then open a new terminal	使わないものを削除して、端末を開き直してください
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	入れたときの方法で更新してください: @ruvodev/cli@latest を npm install -g、bun add -g、pnpm add -g、yarn global add のいずれかで入れます
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	この ruvo をビルドしたソースがありません。cargo uninstall ruvo-cli の後に npm install -g @ruvodev/cli を実行してください
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} で git pull の後に cargo install --locked --path crates/ruvo-cli を実行してください
+{} is not UTF-8	{} は UTF-8 ではありません
+The file changed while formatting {}	整形中にファイルが変わりました {}
+A src directory is required	src ディレクトリが必要です
+Checked {} files, {} differ	検査 {} 件、差分 {} 件
+Checked {} files, {} formatted	検査 {} 件、整形 {} 件
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv の名前は RUVO_PUBLIC_ で始め、A〜Z、0〜9、_ だけを使ってください
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} は秘密の値の名前に見えます。publicEnv の値はアプリを持つ人なら読めます
+publicEnv lists {} twice	publicEnv に {} が 2 回書かれています
+{} has no value. Set it in .env or the environment	{} の値がありません。.env か環境変数で指定してください
+{} is not listed in publicEnv in ruvo.config.ts	{} は ruvo.config.ts の publicEnv に登録されていません
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	使えるのは import.meta.env.RUVO_PUBLIC_NAME と直接書く形だけです
+The value of {} is not UTF-8	{} の値が UTF-8 ではありません
+The value of {} must be one line of at most 8 KiB	{} の値は 8 KiB 以下の 1 行にしてください
+{} must be a regular file of at most 64 KiB	{} は 64 KiB 以下の通常のファイルにしてください
+{} line {} is not NAME=value	{} の {} 行目が NAME=value の形ではありません
+{} line {} has a quote that does not close	{} の {} 行目の引用符が閉じていません
+{} line {} sets a name that an earlier line already set	{} の {} 行目は、前の行で指定した名前をもう一度指定しています
+Restart ruvo dev to reload .env	.env を読み直すには ruvo dev を再起動してください
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	この CLI と組になる SDK の ruvo {} をインストールできません。通信を確認してもう一度試すか、npm install -g @ruvodev/cli@latest で公開済みの CLI を入れてください
+The SDK in the Ruvo source is not version {}	Ruvo のソースにある SDK の版が {} ではありません
+Updated ruvo to SDK {}	ruvo を SDK {} に更新しました
+{} is not valid JSON	{} が正しい JSON ではありません
+Could not update the lock file: {}	ロックファイルを更新できませんでした: {}
+Cannot read package.json	package.json を読めません
+Private folder inside the project for the JS source map and the file digests of this build	このビルドの JS のソースマップとファイルの照合値を置く、配布しないフォルダー (プロジェクト内)
+Choose a --symbols folder outside the output so it is not distributed	配布されないように、--symbols には出力先の外のフォルダーを選んでください
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r で再読み込み、R でアプリを再起動、c で再コンパイル、h でヘルプ、q で終了
+r: reload the screen from the start	r: 画面を最初の状態から読み込み直す
+R: restart the app	R: アプリを再起動する
+c: recompile everything and reload	c: 全部を再コンパイルして読み込み直す
+q: quit	q: 終了する
+Reloading	再読み込みしています
+Restarting the app	アプリを再起動しています
+Recompiling everything	全部を再コンパイルしています
+Recompiled in {:.0} ms	{} ms で再コンパイルしました
+No Engine is connected	接続している Engine がありません
+Nothing to reload yet. Fix the error first	読み込み直せる内容がまだありません。先にエラーを直してください
+Press R to try again	R を押すともう一度試せます
+Press c to reload .env	.env を読み直すには c を押してください
+No permission to write {}. Check the permissions, or close programs that use it	{list} に書き込む権限がありません。権限を確認するか、使用中のプログラムを終了してください
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	{list} に書き込む権限がありません。sudo を使った後によく起こります。次を実行すると直ります: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	アプリの依存に使うパッケージ管理の道具（省略時は package.json とロックファイルから判断）
+Preparing the Yarn PnP packages for Ruvo	yarn の PnP のパッケージを Ruvo 用に準備しています
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	yarn の PnP のパッケージを準備できません。yarn install を実行してから、もう一度試してください

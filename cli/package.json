@@ -1,0 +1,31 @@
+{
+	"version": "0.1.23",
+	"license": "MIT",
+	"publishConfig": {
+		"access": "public"
+	},
+	"name": "@ruvodev/cli",
+	"description": "Ruvo CLI",
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"bin": {
+		"ruvo": "bin/ruvo.mjs"
+	},
+	"preferUnplugged": true,
+	"files": [
+		"bin"
+	],
+	"dependencies": {
+		"@ruvodev/source": "0.1.23"
+	},
+	"optionalDependencies": {
+		"@ruvodev/cli-darwin-arm64": "0.1.23",
+		"@ruvodev/cli-darwin-x64": "0.1.23",
+		"@ruvodev/cli-linux-x64": "0.1.23",
+		"@ruvodev/cli-linux-arm64": "0.1.23",
+		"@ruvodev/cli-win32-x64": "0.1.23",
+		"@ruvodev/cli-win32-arm64": "0.1.23"
+	}
+}

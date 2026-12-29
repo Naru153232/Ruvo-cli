@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>th
+The first screen, which shows Hello Ruvo.	หน้าจอแรกที่แสดง Hello Ruvo
+The web page the button opens. Replace it with the URL of your own site.	หน้าเว็บที่ปุ่มเปิด ให้เปลี่ยนเป็น URL ของเว็บไซต์คุณเอง
+The names of the supported platforms, listed at the bottom of the screen.	ชื่อแพลตฟอร์มที่รองรับ แสดงเรียงที่ด้านล่างของหน้าจอ
+Opens the web page in the system browser. Where it cannot, only a log is left.	เปิดหน้าเว็บในเบราว์เซอร์ของระบบ หากเปิดไม่ได้จะบันทึกไว้ใน log เท่านั้น
+Builds the screen.	สร้างหน้าจอ
+Could not open the web page	เปิดหน้าเว็บไม่ได้
+Beautiful apps for every device, from one TSX and CSS.	แอปสวยงามสำหรับทุกอุปกรณ์ จาก TSX และ CSS ชุดเดียว
+Open the website	เปิดเว็บไซต์
+Edit src/App.tsx to build your own screen.	แก้ไข src/App.tsx เพื่อสร้างหน้าจอของคุณเอง
+Styles of the first screen, for both light and dark color schemes.	สไตล์ของหน้าจอแรก รองรับทั้งชุดสีสว่างและมืด
+On a short landscape screen, reduce the vertical sizes.	บนหน้าจอแนวนอนที่เตี้ย ให้ลดขนาดแนวตั้ง
+On a short screen, make the mascot and the spacing smaller.	บนหน้าจอที่เตี้ย ให้ย่อมาสคอตและระยะห่าง
+App settings. Every item is optional.	การตั้งค่าแอป ทุกรายการไม่จำเป็นต้องระบุ
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID ของแอปสำหรับ iOS, Android, Windows และ macOS ให้เปลี่ยนเป็นโดเมนของคุณเองก่อนเผยแพร่
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	การเซ็นสำหรับแจกจ่าย หากไม่ระบุ จะเซ็นเฉพาะบิลด์ทดสอบในเครื่อง รหัสผ่านให้ส่งผ่านตัวแปรสภาพแวดล้อม
+The first file to run. It shows the screen written in App.tsx.	ไฟล์แรกที่ทำงาน แสดงหน้าจอที่เขียนไว้ใน App.tsx
+The first file to run. Without it, src/App.tsx is used.	ไฟล์แรกที่ทำงาน หากไม่ระบุจะใช้ src/App.tsx

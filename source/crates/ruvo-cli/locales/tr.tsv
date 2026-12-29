@@ -1,0 +1,619 @@
+# CLI messages: English source<TAB>tr. Keep `{}` in the same order as the source.
+Ruvo development tools	Ruvo geliştirme araçları
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon, kenarı en az {} piksel olan kare bir PNG olmalı ({} x {})
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor #RRGGBB biçiminde verilmeli
+Image {} does not exist	{} görseli yok
+Images must be files inside the project: {}	Görseller proje içindeki dosyalar olmalı: {}
+Image {} must be 10 MiB or smaller	{} görseli 10 MiB veya daha küçük olmalı
+Image {} is not a PNG	{} görseli PNG değil
+A regular folder is required {}	Normal bir klasör gerekli {}
+The cache lock file is invalid	Önbellek kilit dosyası geçersiz
+There is no place to store the cache	Önbelleği saklayacak yer yok
+The cache is in use. Quit the running Ruvo before cleaning up	Önbellek kullanımda. Temizlemeden önce çalışan Ruvo'yu kapatın
+The cache is being cleaned up. Retry when it finishes	Önbellek temizleniyor. Bitince yeniden deneyin
+The size changed while reading	Okuma sırasında boyut değişti
+Links and special files cannot be cached	Bağlantılar ve özel dosyalar önbelleğe alınamaz
+File name is not valid UTF-8	Dosya adı geçerli UTF-8 değil
+Cannot run rustc. Install Rust	rustc çalıştırılamıyor. Rust'ı kurun
+rustc -Vv failed: {}	rustc -Vv başarısız: {}
+rustc -Vv reported no host	rustc -Vv bir host bildirmedi
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{} içinde crates/{} yok. --source veya RUVO_SOURCE ile Ruvo kaynak kodunu gösterin
+Cannot read {}	{} okunamıyor
+Links in the build source cannot be cached: {}	Derleme kaynağındaki bağlantılar önbelleğe alınamaz: {}
+The manifest is invalid	Manifest geçersiz
+The manifest has an invalid name	Manifestte geçersiz bir ad var
+The artifact name is invalid	Çıktı (artifact) adı geçersiz
+The artifact is invalid	Çıktı (artifact) geçersiz
+The artifact contents changed	Çıktının içeriği değişmiş
+Invalid cache location {} {}	Geçersiz önbellek konumu {} {}
+Total size exceeds the limit	Toplam boyut sınırı aşıyor
+{} • {} entries, {} bytes total, {} broken	{} • {} kayıt, toplam {} bayt, {} bozuk
+The cache is corrupted. Run setup or build again for that target	Önbellek bozuk. O hedef için setup veya build komutunu yeniden çalıştırın
+Cannot verify the storage location	Depolama konumu doğrulanamıyor
+Unmanaged artifact	Yönetilmeyen çıktı
+There are unmanaged files	Yönetilmeyen dosyalar var
+Cannot clean up {} {}	{} temizlenemiyor {}
+The host changed during inspection	İnceleme sırasında host değişti
+Failed to delete {} {}	{} silinemedi {}
+No cleanup candidates	Temizlenecek aday yok
+Deleted	Silindi
+Candidate	Aday
+Old version	Eski sürüm
+Hosts total {} → {} • target {} • keeping the latest {}	Host toplamı {} → {} • hedef {} • en yeni {} tanesi korunuyor
+{} {} entries, {} ({} B)	{} {} kayıt, {} ({} B)
+Exceeds by {} bytes because the latest hosts are kept	En yeni hostlar korunduğu için {} bayt aşılıyor
+Nothing was deleted. Add --apply to the same options to delete.	Hiçbir şey silinmedi. Silmek için aynı seçeneklere --apply ekleyin.
+Size exceeds the limit	Boyut sınırı aşıyor
+Cannot measure the size of {}	{} boyutu ölçülemiyor
+{} {}  ({} B) • {} files, {} excluded	{} {}  ({} B) • {} dosya, {} hariç
+{} • total file length {} ({} B)	{} • toplam dosya uzunluğu {} ({} B)
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	Yalnızca engines altındaki eski hostlar temizlenebilir. Adayları görmek için ruvo cache --prune kullanın.
+Cannot check {}	{} denetlenemiyor
+{} must be a regular file	{} normal bir dosya olmalı
+Cannot read {} as UTF-8	{} UTF-8 olarak okunamıyor
+Check the settings in {}	{} içindeki ayarları denetleyin
+name must be 1 to 60 characters, without surrounding spaces or control characters	name, başında ve sonunda boşluk ya da denetim karakteri olmadan 1 ila 60 karakter olmalı
+version must be three integers such as 1.0.0	version, 1.0.0 gibi üç tam sayıdan oluşmalı
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId, com.example.myapp gibi harfle başlayan ve noktayla ayrılmış harf-rakamlardan oluşmalı; geliştirme kimliği olamaz
+permissions.location requires an appId specific to the app	permissions.location için uygulamaya özgü bir appId gerekir
+buildNumber must be an integer from 1 to 2100000000	buildNumber 1 ile 2100000000 arasında bir tam sayı olmalı
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	permissions.messages metni, başında ve sonunda boşluk ya da denetim karakteri olmadan 1 ila 200 karakter olmalı
+links requires an appId specific to the app	links için uygulamaya özgü bir appId gerekir
+platforms must list at least one target without duplicates	platforms yinelemesiz en az bir hedef içermeli
+platforms in {} does not include {}	{} içindeki platforms, {} hedefini içermiyor
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	<WidgetElement> için name, title ve size değerlerini sabit metin olarak yazın. Derleme sırasında işletim sistemine kaydedilirler
+<WidgetElement> needs both name and title	<WidgetElement> için hem name hem title gerekir
+size of <WidgetElement> must be small, medium or large	<WidgetElement> size değeri small, medium veya large olmalıdır
+Write <WidgetElement> at the top level, outside View and other elements	<WidgetElement> öğesini View ve diğer öğelerin dışında, en üst düzeyde yazın
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets name değeri küçük harfle başlamalı; en fazla 40 küçük harf, rakam veya tire olabilir
+Duplicate widgets name: {}	Yinelenen widgets name: {}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets title, başında ve sonunda boşluk ya da denetim karakteri olmadan 1 ila 60 karakter olmalı
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	{} infoPlist içinde ayarlanamaz. NSCameraUsageDescription gibi girdiler kullanın
+infoPlist {} must be a string, a boolean or an array of strings	infoPlist içindeki {} bir dize, boole veya dize dizisi olmalı
+{}\nStarting without native code	{}\nYerel kod olmadan başlatılıyor
+Waiting for the Engine to connect (Ctrl+C to quit)	Engine'in bağlanması bekleniyor (çıkmak için Ctrl+C)
+Restart ruvo dev to reload ruvo.config.ts	ruvo.config.ts'yi yeniden yüklemek için ruvo dev'i yeniden başlatın
+The app crashed ({})	Uygulama çöktü ({})
+{}\nContinuing with the previous native code	{}\nÖnceki yerel kodla devam ediliyor
+Native code changed, restarting the app	Yerel kod değişti, uygulama yeniden başlatılıyor
+Cannot restart {}: {}\nIt will start again the next time native code is saved	{} yeniden başlatılamıyor: {}\nYerel kod bir sonraki kaydedildiğinde yeniden başlatılacak
+Connected: {}	Bağlandı: {}
+Disconnected: {}	Bağlantı kesildi: {}
+The app exited	Uygulama kapandı
+Transform error {}:\n{}	Dönüştürme hatası {}:\n{}
+Warning: {}	Uyarı: {}
+Error ({}) {} {}{}	Hata ({}) {} {}{}
+Unexpected device list format	Beklenmeyen cihaz listesi biçimi
+Listing iOS devices requires macOS and Xcode	iOS cihazlarını listelemek için macOS ve Xcode gerekir
+simctl failed. Check with ruvo doctor ios	simctl başarısız. ruvo doctor ios ile denetleyin
+Set ANDROID_HOME	ANDROID_HOME değişkenini ayarlayın
+Android Emulator not found	Android Emulator bulunamadı
+Cannot list Android virtual devices	Android sanal cihazları listelenemiyor
+devices takes ios or android	devices, ios veya android alır
+No virtual devices. Add one in Xcode or Android Studio.	Sanal cihaz yok. Xcode veya Android Studio'da bir tane ekleyin.
+ (booting)	 (açılıyor)
+\nSee the terminal for {} more.	\nDiğer {} tanesi için terminale bakın.
+Check the type of the value you pass and the one that receives it.	Gönderilen değerin ve alıcının türünü denetleyin.
+Check the import path and the letter case of file names.	İçe aktarma yolunu ve dosya adlarındaki büyük-küçük harfleri denetleyin.
+Check for unmatched brackets or missing separators.	Eşleşmeyen ayraçları veya eksik ayırıcıları denetleyin.
+Includes the types and runtime code the app uses	Uygulamanın kullandığı türleri ve çalışma zamanı kodunu içerir
+Unset RUVO_SOURCE and --source to download it automatically	Otomatik indirmek için RUVO_SOURCE ve --source'u kaldırın
+Used to compile the development host	Geliştirme hostunu derlemek için kullanılır
+Install the stable Rust toolchain	Kararlı Rust araç zincirini kurun
+Used to build the development host	Geliştirme hostunu oluşturmak için kullanılır
+Check that Cargo is on PATH	Cargo'nun PATH'te olduğunu denetleyin
+Used for type checking in check and build	check ve build içindeki tür denetimi için kullanılır
+Run npm install in the app	Uygulamada npm install çalıştırın
+Used to compile for Apple operating systems	Apple işletim sistemleri için derlemede kullanılır
+Install Xcode and the target SDK on a Mac	Mac'e Xcode ve hedef SDK'yı kurun
+Compiles for the simulator CPU	Simülatör işlemcisi için derler
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	Bilgisayarınızın işlemcisine uygun iOS simülatör hedefini eklemek için Ruvo kaynağında rustup target add çalıştırın
+The device where ruvo dev ios launches the app	ruvo dev ios'un uygulamayı açtığı cihaz
+Add an iOS simulator in Xcode	Xcode'da bir iOS simülatörü ekleyin
+Compiles for the virtual device CPU	Sanal cihaz işlemcisi için derler
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	Sanal cihaz işlemcisine uygun Android hedefini eklemek için Ruvo kaynağında rustup target add çalıştırın
+The device where ruvo dev android launches the app	ruvo dev android'in uygulamayı açtığı cihaz
+Create a virtual device with API 26 or later in Android Studio's Device Manager	Android Studio'daki Device Manager'da API 26 veya üzeri bir sanal cihaz oluşturun
+Used to create and sign the APK	APK oluşturmak ve imzalamak için kullanılır
+Check the location and version of the JDK, SDK platform, build-tools and NDK	JDK, SDK platform, build-tools ve NDK'nın konumunu ve sürümünü denetleyin
+Compiles the Java code of the Android host	Android hostunun Java kodunu derler
+Install a JDK and set JAVA_HOME	Bir JDK kurun ve JAVA_HOME'u ayarlayın
+Used to install and launch on devices	Cihazlara kurmak ve başlatmak için kullanılır
+Set ANDROID_HOME to the Android SDK location	ANDROID_HOME'u Android SDK konumuna ayarlayın
+Links Rust code for Android	Android için Rust kodunu bağlar
+Add NDK (Side by side) in SDK Manager	SDK Manager'da NDK (Side by side) ekleyin
+Displays the ruvo dev web page	ruvo dev web sayfasını görüntüler
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	Chrome gibi bir tarayıcı kurun. Zaten varsa ruvo dev web --no-open ile verilen URL'yi açın
+The web host is compiled to WebAssembly	Web hostu WebAssembly'ye derlenir
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	Ruvo kaynağında rustup target add wasm32-unknown-unknown çalıştırın
+The Linux host can only be built and run on Linux	Linux hostu yalnızca Linux'ta derlenip çalıştırılabilir
+Not available on this OS. Diagnose on Linux	Bu işletim sisteminde kullanılamaz. Tanılamayı Linux'ta yapın
+ruvo dev linux shows a window	ruvo dev linux bir pencere gösterir
+Run from a terminal logged in to a desktop session	Masaüstü oturumuna bağlı bir terminalden çalıştırın
+C compiler	C derleyicisi
+Compiles the QuickJS JavaScript engine	QuickJS JavaScript motorunu derler
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	gcc veya clang kurun. Debian ve Ubuntu'da build-essential içinde bulunurlar
+The Windows host can only be built and run on Windows	Windows hostu yalnızca Windows'ta derlenip çalıştırılabilir
+Not available on this OS. Diagnose on Windows	Bu işletim sisteminde kullanılamaz. Tanılamayı Windows'ta yapın
+MSVC and Windows SDK	MSVC ve Windows SDK
+Builds the host and QuickJS with the MSVC linker	Hostu ve QuickJS'i MSVC bağlayıcısıyla derler
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	Visual Studio Build Tools'tan "C++ ile masaüstü geliştirme" bileşenini kurun ve geliştirici terminalinden çalıştırın
+Xcode and Apple SDKs are only available on macOS	Xcode ve Apple SDK'ları yalnızca macOS'ta bulunur
+Not available on this OS. Diagnose on a Mac	Bu işletim sisteminde kullanılamaz. Tanılamayı bir Mac'te yapın
+ (optional)	 (isteğe bağlı)
+  Reason: {}	  Neden: {}
+  Fix: {}	  Çözüm: {}
+Missing development tools • {}	Eksik geliştirme araçları • {}
+Check the missing development tools	Eksik geliştirme araçlarını denetleyin
+Using the previous target: {} (give one after ruvo dev to change it)	Önceki hedef kullanılıyor: {} (değiştirmek için ruvo dev'den sonra bir hedef yazın)
+Could not save the current target ({})	Geçerli hedef kaydedilemedi ({})
+There is no place to save	Kaydedilecek yer yok
+At most {} links are allowed	En fazla {} bağlantıya izin verilir
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	links {} kullanılamaz. myapp://library gibi küçük harfle başlayan, uygulamaya özgü bir scheme ve bir host verin
+Duplicate links entry {}	Yinelenen links girdisi {}
+Error: {}	Hata: {}
+{} does not exist	{} yok
+Created {} ({} bytes) {}	{} oluşturuldu ({} bayt) {}
+Ready: {}	Hazır: {}
+Saved: {}	Kaydedildi: {}
+No cache. Run ruvo setup {}	Önbellek yok. ruvo setup {} çalıştırın
+Preparing the engine for {}	{} için motor hazırlanıyor
+Launching on {}	{} üzerinde başlatılıyor
+The C++ file path is not valid UTF-8	C++ dosya yolu geçerli UTF-8 değil
+The library has no name	Kitaplığın adı yok
+Cannot create {}	{} oluşturulamıyor
+Install "Desktop development with C++" from Visual Studio Build Tools	Visual Studio Build Tools'tan "C++ ile masaüstü geliştirme" bileşenini kurun
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	g++ veya clang++ kurun (Ubuntu'da: sudo apt install g++)
+cl.exe not found. {}	cl.exe bulunamadı. {}
+There are two native code files named {}. Use a different file name	{} adlı iki yerel kod dosyası var. Farklı bir dosya adı kullanın
+Compiling native code for {}	{} için yerel kod derleniyor
+Cannot run {}. {}	{} çalıştırılamıyor. {}
+Cannot compile native code ({})\n{}{}	Yerel kod derlenemiyor ({})\n{}{}
+The output must be a relative path inside the project	Çıktı, proje içinde göreli bir yol olmalı
+Invalid output name	Geçersiz çıktı adı
+The output is empty	Çıktı boş
+Links cannot be used in the parents of the output	Çıktının üst klasörlerinde bağlantı kullanılamaz
+Invalid lock file	Geçersiz kilit dosyası
+Another build is writing to the same place	Başka bir derleme aynı yere yazıyor
+Cannot verify the output record. Choose another output	Çıktı kaydı doğrulanamıyor. Başka bir çıktı seçin
+{} has unmanaged or modified files. Choose another --out-dir	{} içinde yönetilmeyen veya değiştirilmiş dosyalar var. Başka bir --out-dir seçin
+There is no output	Çıktı yok
+To delete: {}	Silinecek: {}
+Cannot restore the output. Check the backup at {}	Çıktı geri yüklenemiyor. {} konumundaki yedeği denetleyin
+Deleted {}	{} silindi
+The output directory is missing	Çıktı dizini eksik
+Cannot restore the output. Check the backup at {}. {}	Çıktı geri yüklenemiyor. {} konumundaki yedeği denetleyin. {}
+Release builds for {} are not supported yet	{} için yayın derlemeleri henüz desteklenmiyor
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	Widget'lar ve Live Activities, {}.widgets için RUVO_IOS_WIDGET_PROVISIONING_PROFILE veya signing.ios.widgetProvisioningProfile içinde bir profil gerektirir
+No build to delete	Silinecek derleme yok
+{} does not exist. Check ruvo doctor android	{} yok. ruvo doctor android ile denetleyin
+Android CPU {} is not supported. Use arm64-v8a or x86_64	Android işlemcisi {} desteklenmiyor. arm64-v8a veya x86_64 kullanın
+Cannot start adb	adb başlatılamıyor
+adb devices failed	adb devices başarısız
+adb {} failed. {}	adb {} başarısız. {}
+Android did not finish booting in time	Android zamanında açılmadı
+Android 8.0 (API 26) or later is required	Android 8.0 (API 26) veya üzeri gerekli
+Android virtual device {} • API {} • {}	Android sanal cihazı {} • API {} • {}
+No usable virtual device. Check with ruvo devices android	Kullanılabilir sanal cihaz yok. ruvo devices android ile denetleyin
+Starting Android virtual device {}	Android sanal cihazı {} başlatılıyor
+The emulator exited while booting ({})	Emülatör açılırken kapandı ({})
+The virtual device did not connect in time	Sanal cihaz zamanında bağlanmadı
+The APK for {} is signed with a local test key	{} için APK yerel bir test anahtarıyla imzalanır
+Specify an Android virtual device	Bir Android sanal cihazı belirtin
+Invalid development URL	Geçersiz geliştirme URL'si
+The destination is not local	Hedef adres yerel değil
+Cannot install the APK. {} {}	APK kurulamıyor. {} {}
+Failed to launch on Android. {}	Android'de başlatılamadı. {}
+adb has no standard input	adb'nin standart girdisi yok
+Could not send the connection settings to the virtual device	Bağlantı ayarları sanal cihaza gönderilemedi
+Cannot write the connection settings to the development APK	Bağlantı ayarları geliştirme APK'sına yazılamıyor
+The Android app exited or the device disconnected	Android uygulaması kapandı veya cihaz bağlantısı kesildi
+There is no built executable	Derlenmiş bir çalıştırılabilir dosya yok
+Cannot run codesign	codesign çalıştırılamıyor
+codesign failed. {}	codesign başarısız. {}
+Cannot run plutil	plutil çalıştırılamıyor
+Cannot set CFBundleURLTypes in Info.plist	Info.plist içinde CFBundleURLTypes ayarlanamıyor
+Cannot set {} in Info.plist	Info.plist içinde {} ayarlanamıyor
+Cannot remove {} from Info.plist	{} Info.plist'ten kaldırılamıyor
+Cannot create the launch screen assets	Açılış ekranı varlıkları oluşturulamıyor
+icon is missing	icon eksik
+The iOS --release icon must be a PNG without transparency	iOS --release simgesi saydamlığı olmayan bir PNG olmalı
+Cannot create the icon assets	Simge varlıkları oluşturulamıyor
+Cannot run {}	{} çalıştırılamıyor
+{} failed. {}{}	{} başarısız. {}{}
+Install Xcode	Xcode'u kurun
+Cannot run {}. Install Xcode	{} çalıştırılamıyor. Xcode'u kurun
+Could not build the library for OS features ({}): {}	İşletim sistemi özellikleri kitaplığı derlenemedi ({}): {}
+Failed to create the widget ({}): {}	Widget oluşturulamadı ({}): {}
+Distribution is not supported for this environment	Bu ortamda dağıtım desteklenmiyor
+Cannot start {}	{} başlatılamıyor
+The host executable has no name	Host çalıştırılabilir dosyasının adı yok
+Cannot open port {}	{} bağlantı noktası açılamıyor
+The cache path is not valid UTF-8	Önbellek yolu geçerli UTF-8 değil
+Cannot launch the app	Uygulama başlatılamıyor
+Open the simulator screen with Device Hub or Simulator in Xcode	Simülatör ekranını Device Hub veya Xcode'daki Simulator ile açın
+Cannot run xcrun. Install Xcode	xcrun çalıştırılamıyor. Xcode'u kurun
+xcrun {} failed: {}	xcrun {} başarısız: {}
+"{}" not found. Check with ruvo devices ios	"{}" bulunamadı. ruvo devices ios ile denetleyin
+No iPhone simulator. Add one in Xcode	iPhone simülatörü yok. Xcode'da bir tane ekleyin
+The extension profile is missing	Uzantı profili eksik
+Widgets need the same App Group in both the app and extension profiles	Widget'lar hem uygulama hem uzantı profilinde aynı App Group'u gerektirir
+The provisioning profile is not for appId ({})	Provisioning profili appId ({}) için değil
+Warning: this is a development profile. The App Store needs a distribution profile	Uyarı: bu bir geliştirme profili. App Store bir dağıtım profili gerektirir
+Cannot read the Xcode version	Xcode sürümü okunamıyor
+Cannot read the Xcode build number	Xcode derleme numarası okunamıyor
+{} failed. {}	{} başarısız. {}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	macOS uygulamalarını çalıştırmak ve derlemek için Xcode kurulu bir Mac gerekir. Bu komutu bir Mac'te çalıştırın
+linux can only run on Linux	linux yalnızca Linux'ta çalıştırılabilir
+windows can only run on Windows	windows yalnızca Windows'ta çalıştırılabilir
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	iOS uygulamalarını çalıştırmak ve derlemek için Xcode kurulu bir Mac gerekir. Bu komutu bir Mac'te çalıştırın
+There is no built wasm	Derlenmiş wasm yok
+The web host file {} is missing	Web host dosyası {} eksik
+The web host media.js is missing	Web hostunun media.js dosyası eksik
+Open in your browser: {}	Tarayıcınızda açın: {}
+Cannot open the browser ({}). Open it manually: {}	Tarayıcı açılamıyor ({}). Elle açın: {}
+Opened the browser: http://{}/	Tarayıcı açıldı: http://{}/
+Put only regular files and directories in the web root	Web kök dizinine yalnızca normal dosya ve dizinler koyun
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	Proje adları harf, rakam, - ve _ kullanır, harf veya rakamla başlar (en fazla 100) ve ayrılmış bir ad olamaz
+Cannot create {}. Avoid existing files and check the parent directory	{} oluşturulamıyor. Var olan dosyalardan kaçının ve üst dizini denetleyin
+Specify an existing directory	Var olan bir dizin belirtin
+Specify a directory	Bir dizin belirtin
+{} already exists. Existing files are not overwritten	{} zaten var. Var olan dosyaların üzerine yazılmaz
+Created {}.	{} oluşturuldu.
+Next steps:	Sonraki adımlar:
+Documentation: https://ruvodev.com	Belgeler: https://ruvodev.com
+Specify the app directory	Uygulama dizinini belirtin
+{} does not exist. Point --root to the app	{} yok. --root ile uygulamayı gösterin
+Cannot start TypeScript. Check Node.js and npm install	TypeScript başlatılamıyor. Node.js ve npm install'ı denetleyin
+Check passed • {} modules, {} CSS files	Denetim başarılı • {} modül, {} CSS dosyası
+This project has no SDK record. Use a project made with ruvo init	Bu projede SDK kaydı yok. ruvo init ile oluşturulmuş bir proje kullanın
+Updated types/ruvo to SDK {}	types/ruvo, SDK {} sürümüne güncellendi
+Install TypeScript with npm install	TypeScript'i npm install ile kurun
+Cannot start Node.js	Node.js başlatılamıyor
+Check the formatting result	Biçimlendirme sonucunu denetleyin
+TypeScript type check failed. Fix the places shown above	TypeScript tür denetimi başarısız. Yukarıda gösterilen yerleri düzeltin
+Cannot start the development server	Geliştirme sunucusu başlatılamıyor
+Cannot generate random numbers: {}	Rastgele sayı üretilemiyor: {}
+Connection refused (protocol {} or the token differs)	Bağlantı reddedildi (protokol {} veya belirteç farklı)
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	İmzalama yapılandırılmamış. {} ortam değişkenini veya ruvo.config.ts içinde {} değerini ayarlayın
+Cannot open {}	{} açılamıyor
+--release requires an appId specific to the app	--release için uygulamaya özgü bir appId gerekir
+--release does not allow optimize debug	--release, optimize debug'a izin vermez
+Set the keystore password in the environment variable {}	Anahtar deposu parolasını {} ortam değişkeninde ayarlayın
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release için icon gerekir (saydamlığı olmayan 1024 piksel PNG)
+--release supports only ios and android	--release yalnızca ios ve android'i destekler
+Fix the spelling or replace it with a supported property.	Yazımı düzeltin veya desteklenen bir özellikle değiştirin.
+Unsupported value	Desteklenmeyen değer
+Replace it with a supported value or unit.	Desteklenen bir değer veya birimle değiştirin.
+Unsupported selector	Desteklenmeyen seçici
+Use a class or a supported pseudo-class.	Bir sınıf veya desteklenen bir sözde sınıf kullanın.
+Unsupported rule	Desteklenmeyen kural
+Unsupported condition	Desteklenmeyen koşul
+Replace it with a supported at-rule and condition.	Desteklenen bir at-rule ve koşulla değiştirin.
+Check for missing parentheses, colons or semicolons.	Eksik parantez, iki nokta veya noktalı virgülleri denetleyin.
+Warning {}:{} {} {}	Uyarı {}:{} {} {}
+\n  Did you mean this property: {}	\n  Şu özelliği mi demek istediniz: {}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Nasıl düzeltilir: {} (docs/cli.md içinde "CSS warnings")
+Type check failed. {}	Tür denetimi başarısız. {}
+Cannot initialize TypeScript	TypeScript hazırlanamıyor
+Cannot open the type check input	Tür denetimi girdisi açılamıyor
+Cannot open the type check output	Tür denetimi çıktısı açılamıyor
+No response from TypeScript	TypeScript'ten yanıt yok
+Cannot read TypeScript diagnostics	TypeScript tanılamaları okunamıyor
+The output must be a .png file	Çıktı bir .png dosyası olmalı
+{} already exists	{} zaten var
+Cannot run the headless host	Headless host çalıştırılamıyor
+The screen test failed	Ekran testi başarısız
+The screen was not drawn	Ekran çizilmedi
+The screen is blank	Ekran boş
+Image saved {}	Görsel kaydedildi {}
+Test passed • {} actions, {} expectations	Test başarılı • {} eylem, {} beklenti
+Entry {} • release JS {} bytes	Giriş {} • yayın JS'i {} bayt
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	Yerel özellikler • ayarlar {} • dosyalar {} • dokunsal geri bildirim {} • bildirimler {} • kamera {} • yaklaşık konum {} • ağ {} • gizli veriler {} • biyometri {} • paylaşma {} • widget'lar {} • ses {} • video {}
+{} lazily evaluated • {}	{} tanesi gerektiğinde hesaplanıyor • {}
+Cannot determine lazy evaluation targets	Gerektiğinde hesaplanacak hedefler belirlenemiyor
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {} • statik {} (yaprak {}) • dinamik {}
+Each transformed file before compression	Sıkıştırmadan önce dönüştürülen her dosya
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{}  {} çalıştırma  ortalama {} ms  medyan {} ms  p95 {} ms
+Cannot start file watching	Dosya izleme başlatılamıyor
+Cannot watch {}	{} izlenemiyor
+File watching stopped	Dosya izleme durdu
+require in CommonJS cannot load plain CSS. Use an import statement	CommonJS'teki require düz CSS yükleyemez. import deyimi kullanın
+The config file must be 64 KiB or smaller	Yapılandırma dosyası 64 KiB veya daha küçük olmalı
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	ruvo/config'ten defineConfig kullanın ve export default defineConfig({ ... }) yazın
+The configuration must be an object	Yapılandırma bir nesne olmalı
+The configuration is nested too deeply	Yapılandırma çok derin iç içe geçmiş
+Invalid string	Geçersiz dize
+Specify each array value directly	Dizideki her değeri doğrudan belirtin
+Specify setting names and values directly	Ayar adlarını ve değerlerini doğrudan belirtin
+A setting name is not allowed or duplicated	Bir ayar adına izin verilmiyor veya yineleniyor
+Setting values must be strings, booleans, arrays or objects	Ayar değerleri dize, boole, dizi veya nesne olmalı
+{}") cannot be loaded. Use a path relative to the CSS file	{}") yüklenemiyor. CSS dosyasına göreli bir yol kullanın
+Escapes in url("{}") are not supported. Write the file name as is	url("{}") içinde kaçış karakterleri desteklenmez. Dosya adını olduğu gibi yazın
+url("{}") can only load images, fonts, audio and video ("{}")	url("{}") yalnızca görsel, yazı tipi, ses ve video yükleyebilir ("{}")
+No default export of a function returning the screen. Write `export default function App() { … }`	Ekranı döndüren bir işlevin varsayılan dışa aktarımı yok. `export default function App() { … }` yazın
+The default export is a class. Default export a function returning the screen	Varsayılan dışa aktarım bir sınıf. Ekranı döndüren bir işlevi varsayılan olarak dışa aktarın
+A leading #! line is not supported. Remove it	Baştaki #! satırı desteklenmez. Kaldırın
+for await at the module top level is not supported. Put it inside an async function	Modülün en üst düzeyinde for await desteklenmez. Bir async işlevin içine koyun
+Decorators are not supported	Decorator'lar desteklenmez
+The entry must be a .ts / .tsx / .js / .jsx file	Giriş dosyası .ts / .tsx / .js / .jsx olmalı
+cannot read the @import conditions: {}	@import koşulları okunamıyor: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	Yerel kod dosya adları sınıf adı olarak kullanılabilecek harf-rakamlardan oluşmalı, en fazla {} karakter
+There are two {}. Give functions called from TS different names	{} adlı iki işlev var. TS'ten çağrılan işlevlere farklı adlar verin
+Make the number of arguments of {} match the implementations in other languages	{} işlevinin argüman sayısını diğer dillerdeki uygulamalarla eşleştirin
+Cannot write type declarations: {}	Tür bildirimleri yazılamıyor: {}
+public func hello() -> String {{ ... }} inside or outside class {}	{} sınıfının içinde veya dışında public func hello() -> String {{ ... }}
+fun hello(): String {{ ... }} inside or outside class {}	{} sınıfının içinde veya dışında fun hello(): String {{ ... }}
+public String hello() {{ ... }} inside public class {}	public class {} içinde public String hello() {{ ... }}
+No function callable from TS. Write it like {}	TS'ten çağrılabilecek işlev yok. {} biçiminde yazın
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	{} TS'ten çağrılamaz. Harfle başlayan, harf-rakamlardan oluşan bir ad kullanın
+{} collides with a name used in TS. Use a different name	{} TS'te kullanılan bir adla çakışıyor. Başka bir ad kullanın
+suspend functions cannot be called. A normal function runs on a thread other than the screen	suspend işlevleri çağrılamaz. Normal bir işlev ekran dışındaki bir iş parçacığında çalışır
+Functions with type parameters cannot be called from TS	Tür parametreli işlevler TS'ten çağrılamaz
+Cannot read the function arguments	İşlev argümanları okunamıyor
+Extension functions and functions with type parameters cannot be called from TS	Uzantı işlevleri ve tür parametreli işlevler TS'ten çağrılamaz
+Cannot read the type of argument {}	{} argümanının türü okunamıyor
+Variadic argument {} cannot be used. Use an array	Değişken sayılı argüman {} kullanılamaz. Dizi kullanın
+Methods with type parameters cannot be called from TS	Tür parametreli yöntemler TS'ten çağrılamaz
+Cannot read argument {}	{} argümanı okunamıyor
+Put RUVO_EXPORT on functions outside classes and namespaces	RUVO_EXPORT'u sınıf ve ad alanlarının dışındaki işlevlere koyun
+Cannot read the return type and name of the function	İşlevin dönüş türü ve adı okunamıyor
+Give argument {} a type and a name	{} argümanına bir tür ve ad verin
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} TS ile alınıp verilemez. Sayı, dize, boole, dizi veya sözlük kullanın
+Import native code "{}" without an extension	"{}" yerel kodunu uzantısız içe aktarın
+Specify a relative path inside the project	Proje içinde göreli bir yol belirtin
+Files whose names start with a dot cannot be imported	Adı nokta ile başlayan dosyalar import edilemez
+Cannot check the file ({})	Dosya denetlenemiyor ({})
+Files and directories outside the project cannot be loaded	Proje dışındaki dosya ve dizinler yüklenemez
+Cannot resolve a CommonJS dependency: {}	Bir CommonJS bağımlılığı çözümlenemiyor: {}
+Root directory of the app	Uygulamanın kök dizini
+The first file to run	İlk çalıştırılacak dosya
+Press buttons whose label or aria-label matches, in order (repeatable)	label veya aria-label değeri eşleşen düğmelere sırayla basar (yinelenebilir)
+Check that the screen after the actions contains this exact text or label (repeatable)	Eylemlerden sonra ekranda tam olarak bu metnin veya etiketin olduğunu denetler (yinelenebilir)
+Logical screen size	Mantıksal ekran boyutu
+Tap x,y coordinates in order (after --press)	x,y koordinatlarına sırayla dokunur (--press'ten sonra)
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	Fareyi x1,y1'den x2,y2'ye sürükler, 1 saniye tutup bırakır (--press'ten sonra)
+Check that the last selected text matches	Son seçilen metnin eşleştiğini denetler
+Save the screen after the actions to a new PNG	Eylemlerden sonraki ekranı yeni bir PNG'ye kaydeder
+Use only a headless host already set up	Yalnızca hazır bir headless host kullan
+Output results and diagnostics as JSON	Sonuçları ve tanılamaları JSON olarak yaz
+Location of the Ruvo source (default: where this ruvo was built)	Ruvo kaynağının konumu (varsayılan: bu ruvo'nun derlendiği yer)
+Create a Hello Ruvo project; without a name, use the current folder	Bir Hello Ruvo projesi oluşturur; ad verilmezse geçerli klasörü kullanır
+Folder to create; if it exists, initialize inside it	Oluşturulacak klasör; varsa içinde başlatılır
+After type checking, render the screen without a window and test buttons and text	Tür denetiminden sonra ekranı penceresiz çizip düğmeleri ve metni sınar
+Show the size of transformed files and release JavaScript	Dönüştürülen dosyaların ve yayın JavaScript'inin boyutunu gösterir
+Measure app transform time, excluding type check and rendering	Tür denetimi ve çizim hariç uygulama dönüştürme süresini ölçer
+Delete files in the default dist that are unchanged since generation	Varsayılan dist içinde oluşturulduğundan beri değişmeyen dosyaları siler
+Show targets without deleting	Silmeden hedefleri gösterir
+List cached hosts, usage, or old generations to clean up	Önbellekteki hostları, kullanımı veya temizlenecek eski nesilleri listeler
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	src içindeki TS / JS'i ve ruvo.config.ts'yi TypeScript dil hizmetiyle biçimlendirir
+Check whether formatting is needed without changing files	Dosyaları değiştirmeden biçimlendirme gerekip gerekmediğini denetler
+Update types/ruvo of a generated project to this CLI's SDK	Oluşturulmuş projenin types/ruvo'sunu bu CLI'nin SDK'sına günceller
+Type check TypeScript including unused declarations and missing returns	Kullanılmayan bildirimler ve eksik return'ler dahil TypeScript türlerini denetler
+Show names and identifiers of available virtual devices	Kullanılabilir sanal cihazların adlarını ve kimliklerini gösterir
+Diagnose development tools and SDKs	Geliştirme araçlarını ve SDK'ları tanılar
+Check TypeScript types, TSX and CSS, and dependencies	TypeScript türlerini, TSX'i, CSS'i ve bağımlılıkları denetler
+Build an app that does not connect to the development server	Geliştirme sunucusuna bağlanmayan bir uygulama derler
+Output directory inside the project (default: dist/<platform>)	Proje içindeki çıktı dizini (varsayılan: dist/<platform>)
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	Çıktı biçimi (Android için apk, macOS ve iOS Simulator için app, Web için html)
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	Verilen anahtarla imzalanmış mağaza gönderim biçimi oluşturur (Android için AAB, iOS için IPA)
+Show the CLI version	CLI sürümünü gösterir
+Precompile the engine and save it to the cache	Motoru önceden derleyip önbelleğe kaydeder
+Launch the cached engine and update the screen on every save	Önbellekteki motoru başlatır ve her kayıtta ekranı günceller
+Give several to apply each save to all of them	Birden çok verilirse her kayıt hepsine uygulanır
+The app project	Uygulama projesi
+The first file to run (relative to the project)	İlk çalıştırılacak dosya (projeye göreli)
+Forbid a first build and use only artifacts already set up	İlk derlemeyi yasakla ve yalnızca hazır çıktıları kullan
+No screen (for checking behavior).	Ekransız (davranışı denetlemek için).
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	iOS simülatör adı veya UDID'si ya da Android AVD adı veya emülatör kimliği (değer verilmezse listeden seçilir)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Listeden seçmek için etkileşimli bir terminalde ios veya android seçeneklerinden birini verin. Adları ruvo devices ile görün
+Choose a device	Bir cihaz seçin
+No device was chosen	Hiçbir cihaz seçilmedi
+The device chosen with `--device` last time, kept per target.	Geçen sefer `--device` ile seçilen cihaz; her hedef için ayrı tutulur.
+web: port to serve on (default: any free port)	web: sunulacak bağlantı noktası (varsayılan: boş herhangi bir bağlantı noktası)
+Start without opening the web browser or the iOS simulator screen	Web tarayıcısını veya iOS simülatör ekranını açmadan başlatır
+Disable only the automatic browser launch in the settings.	Yalnızca ayarlardaki otomatik tarayıcı açmayı kapatır.
+Storage scope name the CLI derives from the real project location.	CLI'nin projenin gerçek konumundan türettiği depolama kapsamı adı.
+web: browser to open (chrome, safari, firefox, edge)	web: açılacak tarayıcı (chrome, safari, firefox, edge)
+Limit listing and cleanup of hosts to one target	Hostların listelenmesini ve temizlenmesini tek hedefle sınırlar
+Verify artifacts against the hashes recorded when saved	Çıktıları kaydedilirken yazılan özetlerle (hash) doğrular
+Total the file lengths of all hosts and Cargo intermediates	Tüm hostların ve Cargo ara dosyalarının uzunluklarını toplar
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	Her derleme türünün en yenisini tutar, eskileri aday olarak listeler (varsayılan 1024 MiB)
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	Temizlikten sonra hedeflenen toplam host boyutu. 0 verilse de her türün en yenisi tutulur
+Recompute candidates and actually delete old hosts that pass verification	Adayları yeniden hesaplar ve doğrulamayı geçen eski hostları gerçekten siler
+Output check results in a machine-readable form	Denetim sonuçlarını makinenin okuyabileceği biçimde yazar
+Approve installing missing tools without asking	Eksik araçların sormadan kurulmasını onaylar
+Used for type checking and npm packages	Tür denetimi ve npm paketleri için kullanılır
+Install Node.js 22 or later	Node.js 22 veya üzerini kurun
+  Install: {}	  Kur: {}
+  Download: {}	  İndir: {}
+These commands will run:	Şu komutlar çalıştırılacak:
+Run them? [y/N]	Çalıştırılsın mı? [y/N]
+Skipped. To install it yourself see {}	Atlandı. Kendiniz kurmak için {} adresine bakın
+Installation failed: {}	Kurulum başarısız: {}
+Installed. If it is not picked up, reopen the terminal	Kuruldu. Algılanmazsa terminali yeniden açın
+\nRun ruvo doctor to install what is missing, with your permission	\nEksikleri izninizle kurmak için ruvo doctor çalıştırın
+\nChecked again after installing	\nKurulumdan sonra yeniden denetlendi
+Add ruvo and other tools to the terminal PATH, with your permission	İzninizle ruvo ve diğer araçları terminal PATH'ine ekler
+Adding to PATH: {}	PATH'e ekleniyor: {}
+  The following line will be appended to {}	  Aşağıdaki satır {} dosyasının sonuna eklenecek
+Add it? [y/N]	Eklensin mi? [y/N]
+Added. Reopen the terminal to use it	Eklendi. Kullanmak için terminali yeniden açın
+Could not add to PATH: {}	PATH'e eklenemedi: {}
+a single classes.dex	tek bir classes.dex
+Check the host Java sources.	Host Java kaynaklarını denetleyin.
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool (RUVO_BUNDLETOOL'u jar konumuna ayarlayın)
+the Kotlin compiler	Kotlin derleyicisi
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	Android Studio'yu kurun, kotlinc'i PATH'e ekleyin veya KOTLIN_HOME'u konumuna ayarlayın.
+Not an Android shared library	Android paylaşımlı kitaplığı değil
+Not a library for {}	{} için bir kitaplık değil
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	16 KB sayfalar desteklenmiyor (hizalama {} bayt). Bağlayıcıya -Wl,-z,max-page-size=16384 verin
+Could not find {}. {}	{} bulunamadı. {}
+{} failed:\n{}	{} başarısız:\n{}
+the home directory	ev dizini
+Set HOME.	HOME değişkenini ayarlayın.
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	Kullanım: ruvo-android-package <arm64-v8a|x86_64> <output.apk>
+The CPU must be arm64-v8a or x86_64	İşlemci arm64-v8a veya x86_64 olmalı
+Could not build the host	Host derlenemedi
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	SDK'yı Android Studio ile kurun veya ANDROID_HOME'u konumuna ayarlayın.
+Android SDK build-tools (35 or later)	Android SDK build-tools (35 veya üzeri)
+Android SDK platform (35 or later)	Android SDK platform (35 veya üzeri)
+Android NDK clang	Android NDK clang
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	Android Studio SDK Manager ile veya `sdkmanager \"{}\"` ile kurun.
+Cannot run: {}	Çalıştırılamıyor: {}
+dependencies.android entries must look like com.example:library:1.0.0	dependencies.android girdileri com.example:library:1.0.0 biçiminde olmalı
+dependencies.windows entries need a package name and a version	dependencies.windows girdileri bir paket adı ve sürüm gerektirir
+Error ({}) {}	Hata ({}) {}
+\nThe following commands will install them:	\nŞu komutlar onları kuracak:
+\n# Added by Ruvo\n{}\n	\n# Ruvo tarafından eklendi\n{}\n
+\nAdding to PATH: {}	\nPATH'e ekleniyor: {}
+There is no place to put the library	Kitaplığı koyacak yer yok
+Cannot check the compiler version. {}	Derleyici sürümü denetlenemiyor. {}
+{} failed.\n{}{}	{} başarısız.\n{}{}
+The aar has no name	aar'ın adı yok
+Install a JDK	Bir JDK kurun
+{} has resources or native libraries ({}), so it cannot be used yet	{} içinde kaynaklar veya yerel kitaplıklar ({}) olduğu için henüz kullanılamıyor
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	ruvo.json içindeki dependencies.android için Gradle gerekir. PATH'e ekleyin
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{} bir dll içerdiği için henüz kullanılamıyor. Statik bir kitaplık veya yalnızca başlık içeren bir paket kullanın
+dependencies.windows does not support {}	dependencies.windows, {} desteklemiyor
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	ruvo.json içindeki dependencies.windows için nuget.exe gerekir. PATH'e ekleyin
+Cannot locate the CLI	CLI'nin konumu bulunamıyor
+Reusing the previously built native code ({})	Önceden derlenen yerel kod yeniden kullanılıyor ({})
+{} has no distribution host	{} için dağıtım hostu yok
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	--format {} seçeneğini yerel {} derlemeleri için kullanın. Mağaza için AAB/IPA çıktısı ve dağıtım sertifikasıyla imzalama burada desteklenmez
+--release produces aab for Android and ipa for iOS	--release, Android için aab, iOS için ipa üretir
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	tsconfig.json eksik. ruvo init ile oluşturulmuş bir projeyi gösterin. CLI'nin kendisini güncellemek için ruvo upgrade çalıştırın
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json ruvo'ya bağımlı değil. ruvo init ile oluşturulmuş bir projeyi gösterin
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	Yerel özellikler • ayarlar {} • dosyalar {} • dokunsal geri bildirim {} • bildirimler {} • kamera {} • kaba konum {} • ağ {} • güvenli depolama {} • biyometri {} • paylaşma {} • widget'lar {} • ses {} • video {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	Yapılandırma değerleri dize, sayı, boole, dizi veya nesne olmalı
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{}\") yüklenemiyor. CSS dosyasına göreli bir yol yazın
+accessor fields are not supported. Write get and set	accessor alanları desteklenmez. get ve set yazın
+using declarations are not supported. Clean up with try and finally	using bildirimleri desteklenmez. try ve finally ile temizleyin
+{} must be a UI component in every language, or functions in every language	{} her dilde bir UI bileşeni ya da her dilde bir işlev olmalı
+The callback of {} can receive only one value. Group them in a struct	{} geri çağırımı yalnızca tek bir değer alabilir. Bunları bir struct içinde toplayın
+Update the ruvo SDK of a generated project to the latest version	Oluşturulmuş projenin ruvo SDK'sını en son sürüme günceller
+Device language	Cihaz dili
+Use your device's language for Ruvo?	Ruvo için cihazınızın dili kullanılsın mı?
+Yes	Evet
+No, choose a language	Hayır, bir dil seç
+Choose the display language	Görüntüleme dilini seçin
+Display language: {}	Görüntüleme dili: {}
+Run ruvo language <{}> to change it	Değiştirmek için ruvo language <{}> çalıştırın
+Cannot save the language setting	Dil ayarı kaydedilemiyor
+Choose the display language of this CLI	Bu CLI'nin görüntüleme dilini seçer
+The language (omit to choose with the arrow keys)	Dil (ok tuşlarıyla seçmek için boş bırakın)
+Cannot load the font: {}: {}	Yazı tipi yüklenemiyor: {}: {}
+This format is not supported	Bu biçim desteklenmiyor
+The file has not arrived	Dosya henüz gelmedi
+Cannot load the image: {}: {}	Görsel yüklenemiyor: {}: {}
+Showing without unsupported SVG features: {}: {}	Desteklenmeyen SVG özellikleri olmadan gösteriliyor: {}: {}
+Cannot load the temporary image	Geçici görsel yüklenemiyor
+Cannot read the Canvas commands: {}	Canvas komutları okunamıyor: {}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas en fazla {} komut kabul eder. Kalanlar çizilmez
+Cannot draw Canvas command {}: {}	Canvas komutu {} çizilemiyor: {}
+opacity is not a number	opacity bir sayı değil
+points needs at least 2 points	points en az 2 nokta gerektirir
+Coordinates must be between -{} and {}	Koordinatlar -{} ile {} arasında olmalı
+{} must be between 0 and {}	{} 0 ile {} arasında olmalı
+dash accepts up to {} lengths	dash en fazla {} uzunluk kabul eder
+The dash total must be {} or more	dash toplamı {} veya daha fazla olmalı
+Cannot read the gradient: {}	Renk geçişi okunamıyor: {}
+A gradient needs 2 to {} colors	Renk geçişi 2 ila {} renk gerektirir
+Gradient offsets must ascend from 0 to 1	Renk geçişi konumları 0'dan 1'e artan sırada olmalı
+Cannot read the color: {}	Renk okunamıyor: {}
+Unsupported condition: @media {}	Desteklenmeyen koşul: @media {}
+Cannot read a name: @layer {}	Ad okunamıyor: @layer {}
+Unsupported condition, cannot read: @supports {}	Desteklenmeyen koşul, okunamıyor: @supports {}
+Unsupported condition: @container {}	Desteklenmeyen koşul: @container {}
+Unsupported rule: @{}	Desteklenmeyen kural: @{}
+Malformed rule: {}	Hatalı biçimli kural: {}
+Unsupported selector: {}	Desteklenmeyen seçici: {}
+Cannot read the declaration: {}	Bildirim okunamıyor: {}
+Unsupported value: {}	Desteklenmeyen değer: {}
+Unsupported property: {}	Desteklenmeyen özellik: {}
+@keyframes {} is malformed	@keyframes {} hatalı biçimli
+Cannot read a position in @keyframes {}	@keyframes {} içinde bir konum okunamıyor
+Cannot open resources.json. {}	resources.json açılamıyor. {}
+The app failed to start	Uygulama başlatılamadı
+Too many logs; some were omitted	Çok fazla günlük; bazıları atlandı
+Cannot start the download	İndirme başlatılamıyor
+Cannot download	İndirilemiyor
+Cannot read the JS result: {}	JS sonucu okunamıyor: {}
+style inside svg is not supported: {}: {}	svg içinde style desteklenmez: {}: {}
+Cannot draw the svg element: {}	svg öğesi çizilemiyor: {}
+svg elements cannot be drawn in this environment	Bu ortamda svg öğeleri çizilemiyor
+Showing without unsupported svg element features: {}	Desteklenmeyen svg öğesi özellikleri olmadan gösteriliyor: {}
+Elements are nested more than {} levels, so deeper ones are not shown	Öğeler {} düzeyden fazla iç içe, bu yüzden daha derindekiler gösterilmiyor
+The command letter is missing	Komut harfi eksik
+A path can have up to {} segments	Bir path en fazla {} parça içerebilir
+The first command must be M	İlk komut M olmalı
+Unknown command	Bilinmeyen komut
+A number is missing	Bir sayı eksik
+Cannot read a number	Sayı okunamıyor
+The coordinate is too large	Koordinat çok büyük
+Expected 0 or 1	0 veya 1 bekleniyordu
+Path character {}: {}	path karakteri {}: {}
+Widget {} cannot apply these settings: {}	{} widget'ı şu ayarları uygulayamaz: {}
+percentage width and height	yüzde olarak width ve height
+size limits such as min-width	min-width gibi boyut sınırları
+Missing separator	Ayırıcı eksik
+Ended in the middle of {}	{} ortasında bitti
+There is extra data	Fazladan veri var
+Installing the dependencies of the app with {}	Uygulamanın bağımlılıkları {} ile kuruluyor
+Cannot start {}. Install it, or choose another tool with --package-manager	{name} başlatılamadı. Kurun veya --package-manager ile başka bir araç seçin
+{} failed. Check the messages above	{} başarısız. Yukarıdaki iletilere bakın
+Downloading the Ruvo SDK {}	Ruvo SDK {} indiriliyor
+Could not install the dependencies: {}	Bağımlılıklar kurulamadı: {}
+Updating the ruvo SDK of the app	Uygulamanın ruvo SDK'sı güncelleniyor
+Could not update the SDK: {}	SDK güncellenemedi: {}
+Could not download everything. The first build needs a network connection	Her şey indirilemedi. İlk derleme ağ bağlantısı gerektirir
+Update the ruvo CLI itself to the latest version	ruvo CLI'nin kendisini en son sürüme günceller
+Another ruvo comes first on PATH, so the version you run does not change	PATH'te önce başka bir ruvo geliyor, bu yüzden çalıştırdığınız sürüm değişmiyor
+Remove the ones you do not use, then open a new terminal	Kullanmadıklarınızı kaldırın, sonra yeni bir terminal açın
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Kurduğunuz yolla güncelleyin: npm install -g, bun add -g, pnpm add -g veya yarn global add ile @ruvodev/cli@latest
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Bu ruvo'nun derlendiği Ruvo kaynağı artık yok. cargo uninstall ruvo-cli, ardından npm install -g @ruvodev/cli çalıştırın
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} içinde şunları çalıştırın: git pull, sonra cargo install --locked --path crates/ruvo-cli
+{} is not UTF-8	{} UTF-8 değil
+The file changed while formatting {}	Biçimlendirme sırasında dosya değişti {}
+A src directory is required	Bir src dizini gerekli
+Checked {} files, {} differ	{} dosya denetlendi, {} tanesi farklı
+Checked {} files, {} formatted	{} dosya denetlendi, {} tanesi biçimlendirildi
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv adları RUVO_PUBLIC_ ile başlamalı ve yalnızca A-Z, 0-9 veya _ içermelidir
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} bir gizli değerin adına benziyor. Uygulamaya sahip olan herkes publicEnv değerlerini okuyabilir
+publicEnv lists {} twice	publicEnv içinde {} iki kez var
+{} has no value. Set it in .env or the environment	{} için değer yok. .env dosyasında veya ortamda belirleyin
+{} is not listed in publicEnv in ruvo.config.ts	{} ruvo.config.ts içindeki publicEnv listesinde yok
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Yalnızca doğrudan yazılan import.meta.env.RUVO_PUBLIC_NAME desteklenir
+The value of {} is not UTF-8	{} değeri UTF-8 değil
+The value of {} must be one line of at most 8 KiB	{} değeri en fazla 8 KiB olan tek bir satır olmalıdır
+{} must be a regular file of at most 64 KiB	{} en fazla 64 KiB olan normal bir dosya olmalıdır
+{} line {} is not NAME=value	{}: {}. satır NAME=value biçiminde değil
+{} line {} has a quote that does not close	{}: {}. satırda kapanmayan bir tırnak var
+{} line {} sets a name that an earlier line already set	{}: {}. satır daha önce ayarlanan bir adı yeniden ayarlıyor
+Restart ruvo dev to reload .env	.env dosyasını yeniden okumak için ruvo dev'i yeniden başlatın
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Bu CLI ile eşleşen SDK olan ruvo {} yüklenemedi. Ağı kontrol edip yeniden deneyin veya npm install -g @ruvodev/cli@latest ile yayımlanmış bir CLI yükleyin
+The SDK in the Ruvo source is not version {}	Ruvo kaynağındaki SDK {} sürümü değil
+Updated ruvo to SDK {}	ruvo SDK {} sürümüne güncellendi
+{} is not valid JSON	{} geçerli bir JSON değil
+Could not update the lock file: {}	Kilit dosyası güncellenemedi: {}
+Cannot read package.json	package.json okunamıyor
+Private folder inside the project for the JS source map and the file digests of this build	Bu derlemenin JS kaynak haritası ve dosya özetleri için proje içindeki özel klasör
+Choose a --symbols folder outside the output so it is not distributed	Dağıtılmaması için --symbols olarak çıktının dışında bir klasör seçin
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Yeniden yüklemek için r, uygulamayı yeniden başlatmak için R, yeniden derlemek için c, yardım için h, çıkmak için q
+r: reload the screen from the start	r: ekranı baştan yeniden yükle
+R: restart the app	R: uygulamayı yeniden başlat
+c: recompile everything and reload	c: her şeyi yeniden derle ve yükle
+q: quit	q: çık
+Reloading	Yeniden yükleniyor
+Restarting the app	Uygulama yeniden başlatılıyor
+Recompiling everything	Her şey yeniden derleniyor
+Recompiled in {:.0} ms	{} ms içinde yeniden derlendi
+No Engine is connected	Bağlı bir Engine yok
+Nothing to reload yet. Fix the error first	Henüz yeniden yüklenecek bir şey yok. Önce hatayı düzeltin
+Press R to try again	Yeniden denemek için R tuşuna basın
+Press c to reload .env	.env dosyasını yeniden okumak için c tuşuna basın
+No permission to write {}. Check the permissions, or close programs that use it	{list} için yazma izni yok. İzinleri kontrol edin veya onu kullanan programları kapatın
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	{list} için yazma izni yok. Bu genellikle sudo kullandıktan sonra olur. Düzeltmek için şunu çalıştırın: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Uygulama bağımlılıkları için paket yöneticisi (varsayılan: package.json ve kilit dosyalarından belirlenir)
+Preparing the Yarn PnP packages for Ruvo	Yarn PnP paketleri Ruvo için hazırlanıyor
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Yarn PnP paketleri hazırlanamadı. yarn install çalıştırıp yeniden deneyin

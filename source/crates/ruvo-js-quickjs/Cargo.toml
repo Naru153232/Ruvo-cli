@@ -1,0 +1,15 @@
+[package]
+name = "ruvo-js-quickjs"
+description = "QuickJS-NGでアプリのJavaScriptを動かす"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ruvo-platform.workspace = true
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
+
+# rquickjs に定義のない Android と Windows GNU LLVM だけで生成する。
+[target.'cfg(any(target_os = "android", all(target_os = "windows", target_abi = "llvm")))'.dependencies]
+rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }

@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>ko
+The first screen, which shows Hello Ruvo.	Hello Ruvo를 보여 주는 첫 화면.
+The web page the button opens. Replace it with the URL of your own site.	버튼으로 여는 웹 페이지. 자신의 사이트 URL로 바꾸세요.
+The names of the supported platforms, listed at the bottom of the screen.	화면 아래에 나열하는 지원 플랫폼 이름.
+Opens the web page in the system browser. Where it cannot, only a log is left.	웹 페이지를 시스템 브라우저로 엽니다. 열 수 없으면 로그만 남깁니다.
+Builds the screen.	화면을 만듭니다.
+Could not open the web page	웹 페이지를 열 수 없습니다
+Beautiful apps for every device, from one TSX and CSS.	하나의 TSX와 CSS로 모든 기기에 아름다운 앱을.
+Open the website	웹사이트 열기
+Edit src/App.tsx to build your own screen.	src/App.tsx를 편집해 나만의 화면을 만들어 보세요.
+Styles of the first screen, for both light and dark color schemes.	첫 화면의 스타일. 밝은 색상과 어두운 색상을 모두 지원합니다.
+On a short landscape screen, reduce the vertical sizes.	높이가 낮은 가로 화면에서는 세로 크기를 줄입니다.
+On a short screen, make the mascot and the spacing smaller.	세로가 짧은 화면에서는 마스코트와 간격을 작게 합니다.
+App settings. Every item is optional.	앱 설정. 모든 항목은 생략할 수 있습니다.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS, Android, Windows, macOS 공통 앱 ID. 출시하기 전에 자신의 도메인 기반으로 바꾸세요.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	배포용 서명. 없으면 로컬 테스트용으로만 서명합니다. 비밀번호는 환경 변수로 전달합니다.
+The first file to run. It shows the screen written in App.tsx.	가장 먼저 실행하는 파일. App.tsx에 작성한 화면을 표시합니다.
+The first file to run. Without it, src/App.tsx is used.	가장 먼저 실행하는 파일. 생략하면 src/App.tsx를 사용합니다.

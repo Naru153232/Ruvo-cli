@@ -1,0 +1,307 @@
+//! App Store に送る IPA の仕上げ。実機向けの設定を足し、利用者の証明書で署名して固める。
+//!
+//! 権限 (entitlements) は、利用者のプロビジョニングプロファイルに書かれたものをそのまま使う。
+//! 拡張機能は `<appId>.widgets` 向けの別のプロファイルで署名し、ウィジェットの表示データは、
+//! 両方のプロファイルにある App Group で共有する。
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use anyhow::{Context, Result, ensure};
+
+use crate::package::CompiledApp;
+use crate::signing::IosRelease;
+
+/// 審査で申告を求められる API のうち、ホストが使うもの。ファイルの日時と起動からの時間。
+const PRIVACY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key><array><string>C617.1</string></array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key><array><string>35F9.1</string></array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array>
+		</dict>
+	</array>
+</dict>
+</plist>
+"#;
+
+/// 実機向けのアプリを組み立て、署名して `Ruvo.ipa` にする。
+pub(super) fn package(
+	source: &Path,
+	artifact: &Path,
+	staging: &Path,
+	data: &CompiledApp,
+	release: &IosRelease,
+) -> Result<()> {
+	let work = tempfile::tempdir()?;
+	let entitlements = work.path().join("app.entitlements");
+
+	// 識別子や App Group の足りないプロファイルは、組み立てる前に知らせる。
+	let groups = entitlements_from(
+		&release.profile,
+		data.identifier,
+		work.path(),
+		&entitlements,
+	)?;
+
+	// プロファイルにない権限は後から足せない。実機で必ず失敗するので、組み立てる前に知らせる。
+	if data.native.apple_sign_in {
+		let granted = run(Command::new("/usr/libexec/PlistBuddy")
+			.args(["-c", "Print :com.apple.developer.applesignin:0"])
+			.arg(&entitlements));
+
+		ensure!(
+			granted.is_ok(),
+			"The provisioning profile does not allow Sign in with Apple. Enable the capability for {} and download the profile again",
+			data.identifier
+		);
+	}
+
+	let extension = !data.widgets.is_empty() || data.native.live_activities;
+	let widget_entitlements = work.path().join("widgets.entitlements");
+	let mut group = None;
+
+	if extension {
+		let profile = release
+			.widget_profile
+			.as_deref()
+			.context("The extension profile is missing")?;
+		let identifier = format!("{}.widgets", data.identifier);
+		let shared = entitlements_from(profile, &identifier, work.path(), &widget_entitlements)?;
+
+		if !data.widgets.is_empty() {
+			group = Some(
+				groups
+					.into_iter()
+					.find(|group| shared.contains(group))
+					.context(
+						"Widgets need the same App Group in both the app and extension profiles",
+					)?,
+			);
+		}
+	}
+
+	let built = work.path().join("built");
+
+	super::apple::package(source, artifact, &built, data, false, true)?;
+	let payload = work.path().join("Payload");
+	let app = payload.join("Ruvo.app");
+
+	fs::create_dir(&payload)?;
+	fs::rename(built.join("Ruvo.app"), &app)?;
+	let plist = app.join("Info.plist");
+
+	device_settings(&plist, release.build_number)?;
+	fs::write(app.join("PrivacyInfo.xcprivacy"), PRIVACY)?;
+	fs::copy(&release.profile, app.join("embedded.mobileprovision"))?;
+
+	if let Some(profile) = release.widget_profile.as_deref().filter(|_| extension) {
+		let appex = app.join("PlugIns/RuvoWidgets.appex");
+		let appex_plist = appex.join("Info.plist");
+
+		device_settings(&appex_plist, release.build_number)?;
+		fs::copy(profile, appex.join("embedded.mobileprovision"))?;
+
+		// アプリと拡張機能が、表示データを置く場所を同じ名前で探す。
+		if let Some(group) = &group {
+			for target in [&plist, &appex_plist] {
+				run(Command::new("plutil")
+					.args(["-replace", "RuvoAppGroup", "-string", group])
+					.arg(target))?;
+			}
+		}
+
+		// 中の拡張機能は、本体より先に署名する。
+		run(Command::new("codesign")
+			.args(["--force", "--sign", &release.identity, "--entitlements"])
+			.arg(&widget_entitlements)
+			.arg(&appex))?;
+	}
+
+	sign(&app, &release.identity, &entitlements)?;
+	fs::create_dir(staging)?;
+	run(Command::new("ditto")
+		.args(["-c", "-k", "--keepParent"])
+		.arg(&payload)
+		.arg(staging.join("Ruvo.ipa")))?;
+	Ok(())
+}
+
+/// プロファイルの権限を取り出し、ワイルドカードをこのアプリの識別子に置き換える。
+/// 使える App Group の一覧を返す。
+fn entitlements_from(
+	source: &Path,
+	identifier: &str,
+	work: &Path,
+	output: &Path,
+) -> Result<Vec<String>> {
+	let profile = work.join("profile.plist");
+
+	run(Command::new("security")
+		.args(["cms", "-D", "-i"])
+		.arg(source)
+		.arg("-o")
+		.arg(&profile))?;
+	let extract = |key: &str| {
+		run(Command::new("plutil")
+			.args(["-extract", key, "raw", "-o", "-"])
+			.arg(&profile))
+	};
+	let prefix = extract("ApplicationIdentifierPrefix.0")?;
+	let allowed = extract("Entitlements.application-identifier")?;
+	let wanted = format!("{prefix}.{identifier}");
+	let matches = match allowed.strip_suffix('*') {
+		Some(start) => wanted.starts_with(start),
+		None => wanted == allowed,
+	};
+
+	ensure!(
+		matches,
+		"The provisioning profile is not for appId ({identifier})"
+	);
+	run(Command::new("plutil")
+		.args(["-extract", "Entitlements", "xml1", "-o"])
+		.arg(output)
+		.arg(&profile))?;
+	run(Command::new("plutil")
+		.args(["-replace", "application-identifier", "-string", &wanted])
+		.arg(output))?;
+
+	if extract("Entitlements.keychain-access-groups").is_ok() {
+		let groups = serde_json::json!([wanted]).to_string();
+
+		run(Command::new("plutil")
+			.args(["-replace", "keychain-access-groups", "-json", &groups])
+			.arg(output))?;
+	}
+
+	// 開発用のプロファイルで署名した IPA は、ストアに送れない。
+	if extract("Entitlements.get-task-allow").is_ok_and(|value| value == "true") {
+		eprintln!(
+			"Warning: this is a development profile. The App Store needs a distribution profile"
+		);
+	}
+
+	// 名前にピリオドを含む項目は、PlistBuddy で 1 件ずつ読む。
+	let groups = (0..)
+		.map_while(|index| {
+			run(Command::new("/usr/libexec/PlistBuddy")
+				.arg("-c")
+				.arg(format!(
+					"Print :Entitlements:com.apple.security.application-groups:{index}"
+				))
+				.arg(&profile))
+			.ok()
+		})
+		.collect();
+
+	Ok(groups)
+}
+
+/// Xcode を使わないビルドで足りない、実機向けの項目を Info.plist に書く。
+fn device_settings(plist: &Path, build_number: u32) -> Result<()> {
+	let sdk = |option: &str| run(Command::new("xcrun").args(["--sdk", "iphoneos", option]));
+	let version = sdk("--show-sdk-version")?;
+	let sdk_build = sdk("--show-sdk-build-version")?;
+	let xcode = run(Command::new("xcodebuild").arg("-version"))?;
+	let (xcode_version, xcode_build) = xcode_info(&xcode)?;
+	let os_build = run(Command::new("sw_vers").arg("-buildVersion"))?;
+	let number = build_number.to_string();
+	let sdk_name = format!("iphoneos{version}");
+
+	for (key, value) in [
+		("CFBundleVersion", number.as_str()),
+		("BuildMachineOSBuild", &os_build),
+		("DTCompiler", "com.apple.compilers.llvm.clang.1_0"),
+		("DTPlatformName", "iphoneos"),
+		("DTPlatformVersion", &version),
+		("DTPlatformBuild", &sdk_build),
+		("DTSDKName", &sdk_name),
+		("DTSDKBuild", &sdk_build),
+		("DTXcode", &xcode_version),
+		("DTXcodeBuild", &xcode_build),
+	] {
+		run(Command::new("plutil")
+			.args(["-replace", key, "-string", value])
+			.arg(plist))?;
+	}
+
+	for (key, value) in [
+		("CFBundleSupportedPlatforms", r#"["iPhoneOS"]"#),
+		("UIRequiredDeviceCapabilities", r#"["arm64"]"#),
+	] {
+		run(Command::new("plutil")
+			.args(["-replace", key, "-json", value])
+			.arg(plist))?;
+	}
+
+	Ok(())
+}
+
+/// `xcodebuild -version` の出力を、`1620` の形の版とビルド番号にする。
+fn xcode_info(output: &str) -> Result<(String, String)> {
+	let mut lines = output.lines();
+	let version = lines
+		.next()
+		.and_then(|line| line.strip_prefix("Xcode "))
+		.context("Cannot read the Xcode version")?;
+	let build = lines
+		.next()
+		.and_then(|line| line.strip_prefix("Build version "))
+		.context("Cannot read the Xcode build number")?;
+	let mut parts = version
+		.split('.')
+		.map(|part| part.parse::<u32>().unwrap_or(0));
+	let mut next = || parts.next().unwrap_or(0);
+	let (major, minor, patch) = (next(), next(), next());
+
+	Ok((format!("{:02}{minor}{patch}", major), build.to_owned()))
+}
+
+/// 中のライブラリから順に署名し、全体を確かめる。
+fn sign(app: &Path, identity: &str, entitlements: &Path) -> Result<()> {
+	let frameworks = app.join("Frameworks");
+
+	if frameworks.is_dir() {
+		for entry in fs::read_dir(&frameworks)? {
+			run(Command::new("codesign")
+				.args(["--force", "--sign", identity])
+				.arg(entry?.path()))?;
+		}
+	}
+
+	run(Command::new("codesign")
+		.args(["--force", "--sign", identity, "--entitlements"])
+		.arg(entitlements)
+		.arg(app))?;
+	run(Command::new("codesign")
+		.args(["--verify", "--strict"])
+		.arg(app))?;
+	Ok(())
+}
+
+/// 道具を実行し、前後の空白を除いた出力を返す。
+fn run(command: &mut Command) -> Result<String> {
+	let name = command.get_program().to_string_lossy().into_owned();
+	let result = command
+		.output()
+		.with_context(|| format!("Cannot run {name}. Install Xcode"))?;
+
+	ensure!(
+		result.status.success(),
+		"{name} failed. {}",
+		String::from_utf8_lossy(&result.stderr).trim()
+	);
+	Ok(String::from_utf8_lossy(&result.stdout).trim().to_owned())
+}

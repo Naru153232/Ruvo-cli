@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>it
+The first screen, which shows Hello Ruvo.	La prima schermata, che mostra Hello Ruvo.
+The web page the button opens. Replace it with the URL of your own site.	La pagina web aperta dal pulsante. Sostituiscila con l’URL del tuo sito.
+The names of the supported platforms, listed at the bottom of the screen.	I nomi delle piattaforme supportate, elencati in fondo allo schermo.
+Opens the web page in the system browser. Where it cannot, only a log is left.	Apre la pagina web nel browser di sistema. Se non è possibile, resta solo un log.
+Builds the screen.	Costruisce la schermata.
+Could not open the web page	Impossibile aprire la pagina web
+Beautiful apps for every device, from one TSX and CSS.	App bellissime per ogni dispositivo, da un solo TSX e CSS.
+Open the website	Apri il sito web
+Edit src/App.tsx to build your own screen.	Modifica src/App.tsx per creare la tua schermata.
+Styles of the first screen, for both light and dark color schemes.	Stili della prima schermata, per gli schemi di colori chiaro e scuro.
+On a short landscape screen, reduce the vertical sizes.	Su uno schermo orizzontale basso, riduce le dimensioni verticali.
+On a short screen, make the mascot and the spacing smaller.	Su uno schermo basso, rimpicciolisce la mascotte e gli spazi.
+App settings. Every item is optional.	Impostazioni dell’app. Tutte le voci sono facoltative.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID dell’app per iOS, Android, Windows e macOS. Cambialo con il tuo dominio prima di pubblicare.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Firma per la distribuzione. Senza, vengono firmate solo le build di prova locali. Le password vanno nelle variabili d’ambiente.
+The first file to run. It shows the screen written in App.tsx.	Il primo file da eseguire. Mostra la schermata scritta in App.tsx.
+The first file to run. Without it, src/App.tsx is used.	Il primo file da eseguire. Se omesso, viene usato src/App.tsx.

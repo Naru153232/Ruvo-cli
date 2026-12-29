@@ -1,0 +1,20 @@
+[package]
+name = "ruvo-storage"
+description = "Ruvo のホスト専用領域で設定とテキストファイルを読み書きする"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["settings", "files"]
+settings = []
+files = ["dep:base64"]
+
+[dependencies]
+ruvo-platform.workspace = true
+serde_json.workspace = true
+base64 = { version = "0.22", optional = true }
+
+[dev-dependencies]
+tempfile = "3"

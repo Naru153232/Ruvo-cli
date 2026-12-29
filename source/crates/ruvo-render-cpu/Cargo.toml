@@ -1,0 +1,23 @@
+[package]
+name = "ruvo-render-cpu"
+description = "描画命令をCPUで画素にする"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ruvo-platform.workspace = true
+vello_cpu = "0.5"
+# vello_cpuが公開していない、合成太字と可変フォントの型に使う。
+glifo = "0.6"
+# 描き直す範囲を決めるときに、字形が収まる大きさをフォントから読む。
+skrifa = "0.50"
+
+[dev-dependencies]
+ruvo-text-parley.workspace = true
+ruvo-engine.workspace = true
+ruvo-js-quickjs.workspace = true
+ruvo-protocol.workspace = true
+ruvo-compiler = { path = "../ruvo-compiler" }
+png = "0.18"

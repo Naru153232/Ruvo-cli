@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+	Web ホストの入口。画面はすべて canvas に描き、DOM は入力、支援技術と診断に使う。
+-->
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
+		/>
+		<!-- どの深い URL から開いても、同じ場所のファイルを読む。配布版は `web.base` に置き換える。 -->
+		<base href="/" />
+		<title>Ruvo</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="host.css" />
+		<script type="module" src="main.js"></script>
+	</head>
+	<body>
+		<canvas id="ruvo-surface" tabindex="0" aria-label="Ruvo"></canvas>
+		<div id="ruvo-safe-area"></div>
+		<div id="ruvo-diagnostics" role="alert" hidden></div>
+	</body>
+</html>

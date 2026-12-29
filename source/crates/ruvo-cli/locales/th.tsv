@@ -1,0 +1,619 @@
+# CLI messages: English source<TAB>th. Keep `{}` in the same order as the source.
+Ruvo development tools	เครื่องมือพัฒนา Ruvo
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon ต้องเป็น PNG สี่เหลี่ยมจัตุรัสที่มีด้านอย่างน้อย {} พิกเซล ({} x {})
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor ต้องระบุเป็น #RRGGBB
+Image {} does not exist	ไม่มีรูปภาพ {}
+Images must be files inside the project: {}	รูปภาพต้องเป็นไฟล์ภายในโปรเจกต์: {}
+Image {} must be 10 MiB or smaller	รูปภาพ {} ต้องมีขนาดไม่เกิน 10 MiB
+Image {} is not a PNG	รูปภาพ {} ไม่ใช่ PNG
+A regular folder is required {}	ต้องใช้โฟลเดอร์ปกติ {}
+The cache lock file is invalid	ไฟล์ล็อกของแคชไม่ถูกต้อง
+There is no place to store the cache	ไม่มีที่สำหรับเก็บแคช
+The cache is in use. Quit the running Ruvo before cleaning up	แคชกำลังถูกใช้งาน ปิด Ruvo ที่กำลังทำงานก่อนล้าง
+The cache is being cleaned up. Retry when it finishes	กำลังล้างแคช ลองอีกครั้งเมื่อเสร็จแล้ว
+The size changed while reading	ขนาดเปลี่ยนไประหว่างอ่าน
+Links and special files cannot be cached	ไม่สามารถแคชลิงก์และไฟล์พิเศษได้
+File name is not valid UTF-8	ชื่อไฟล์ไม่ใช่ UTF-8 ที่ถูกต้อง
+Cannot run rustc. Install Rust	เรียกใช้ rustc ไม่ได้ กรุณาติดตั้ง Rust
+rustc -Vv failed: {}	rustc -Vv ล้มเหลว: {}
+rustc -Vv reported no host	rustc -Vv ไม่ได้รายงาน host
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{} ไม่มี crates/{} ชี้ --source หรือ RUVO_SOURCE ไปที่ซอร์สของ Ruvo
+Cannot read {}	อ่าน {} ไม่ได้
+Links in the build source cannot be cached: {}	ไม่สามารถแคชลิงก์ในซอร์สสำหรับบิลด์ได้: {}
+The manifest is invalid	แมนิเฟสต์ไม่ถูกต้อง
+The manifest has an invalid name	แมนิเฟสต์มีชื่อที่ไม่ถูกต้อง
+The artifact name is invalid	ชื่ออาร์ติแฟกต์ไม่ถูกต้อง
+The artifact is invalid	อาร์ติแฟกต์ไม่ถูกต้อง
+The artifact contents changed	เนื้อหาของอาร์ติแฟกต์เปลี่ยนไป
+Invalid cache location {} {}	ตำแหน่งแคชไม่ถูกต้อง {} {}
+Total size exceeds the limit	ขนาดรวมเกินขีดจำกัด
+{} • {} entries, {} bytes total, {} broken	{} • {} รายการ รวม {} ไบต์ เสียหาย {}
+The cache is corrupted. Run setup or build again for that target	แคชเสียหาย รัน setup หรือ build สำหรับเป้าหมายนั้นอีกครั้ง
+Cannot verify the storage location	ตรวจสอบตำแหน่งจัดเก็บไม่ได้
+Unmanaged artifact	อาร์ติแฟกต์ที่ไม่ได้จัดการ
+There are unmanaged files	มีไฟล์ที่ไม่ได้จัดการ
+Cannot clean up {} {}	ล้าง {} ไม่ได้ {}
+The host changed during inspection	โฮสต์เปลี่ยนไประหว่างตรวจสอบ
+Failed to delete {} {}	ลบ {} ไม่สำเร็จ {}
+No cleanup candidates	ไม่มีรายการที่จะล้าง
+Deleted	ลบแล้ว
+Candidate	รายการที่จะลบได้
+Old version	เวอร์ชันเก่า
+Hosts total {} → {} • target {} • keeping the latest {}	โฮสต์รวม {} → {} • เป้าหมาย {} • เก็บล่าสุดไว้ {}
+{} {} entries, {} ({} B)	{} {} รายการ, {} ({} B)
+Exceeds by {} bytes because the latest hosts are kept	เกินอยู่ {} ไบต์ เพราะเก็บโฮสต์ล่าสุดไว้
+Nothing was deleted. Add --apply to the same options to delete.	ยังไม่ได้ลบอะไร เพิ่ม --apply ในตัวเลือกเดิมเพื่อลบ
+Size exceeds the limit	ขนาดเกินขีดจำกัด
+Cannot measure the size of {}	วัดขนาดของ {} ไม่ได้
+{} {}  ({} B) • {} files, {} excluded	{} {}  ({} B) • {} ไฟล์, ไม่รวม {}
+{} • total file length {} ({} B)	{} • ความยาวไฟล์รวม {} ({} B)
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	ล้างได้เฉพาะโฮสต์เก่าใน engines ใช้ ruvo cache --prune เพื่อดูรายการ
+Cannot check {}	ตรวจสอบ {} ไม่ได้
+{} must be a regular file	{} ต้องเป็นไฟล์ปกติ
+Cannot read {} as UTF-8	อ่าน {} เป็น UTF-8 ไม่ได้
+Check the settings in {}	ตรวจสอบการตั้งค่าใน {}
+name must be 1 to 60 characters, without surrounding spaces or control characters	name ต้องยาว 1 ถึง 60 อักขระ ไม่มีช่องว่างหน้าหลังหรืออักขระควบคุม
+version must be three integers such as 1.0.0	version ต้องเป็นจำนวนเต็มสามตัว เช่น 1.0.0
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId ต้องเป็นตัวอักษรและตัวเลขคั่นด้วยจุด ขึ้นต้นด้วยตัวอักษร เช่น com.example.myapp และต้องไม่ใช่ ID สำหรับพัฒนา
+permissions.location requires an appId specific to the app	permissions.location ต้องใช้ appId เฉพาะของแอป
+buildNumber must be an integer from 1 to 2100000000	buildNumber ต้องเป็นจำนวนเต็มตั้งแต่ 1 ถึง 2100000000
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	ข้อความใน permissions.messages ต้องยาว 1 ถึง 200 อักขระ ไม่มีช่องว่างหน้าหลังหรืออักขระควบคุม
+links requires an appId specific to the app	links ต้องใช้ appId เฉพาะของแอป
+platforms must list at least one target without duplicates	platforms ต้องระบุเป้าหมายอย่างน้อยหนึ่งรายการโดยไม่ซ้ำ
+platforms in {} does not include {}	platforms ใน {} ไม่มี {}
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	เขียน name, title และ size ของ <WidgetElement> เป็นสตริงคงที่ ค่าเหล่านี้จะลงทะเบียนกับ OS ตอนบิลด์
+<WidgetElement> needs both name and title	<WidgetElement> ต้องมีทั้ง name และ title
+size of <WidgetElement> must be small, medium or large	size ของ <WidgetElement> ต้องเป็น small, medium หรือ large
+Write <WidgetElement> at the top level, outside View and other elements	เขียน <WidgetElement> ไว้ที่ระดับบนสุด นอก View และองค์ประกอบอื่น
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name ใน widgets ต้องเป็นตัวพิมพ์เล็ก ตัวเลข หรือขีดกลางไม่เกิน 40 ตัว และขึ้นต้นด้วยตัวพิมพ์เล็ก
+Duplicate widgets name: {}	name ใน widgets ซ้ำ: {}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title ใน widgets ต้องยาว 1 ถึง 60 อักขระ ไม่มีช่องว่างหน้าหลังหรืออักขระควบคุม
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	ตั้ง {} ใน infoPlist ไม่ได้ ใช้รายการอย่าง NSCameraUsageDescription
+infoPlist {} must be a string, a boolean or an array of strings	{} ใน infoPlist ต้องเป็นสตริง บูลีน หรืออาร์เรย์ของสตริง
+{}\nStarting without native code	{}\nกำลังเริ่มโดยไม่มีโค้ดเนทีฟ
+Waiting for the Engine to connect (Ctrl+C to quit)	กำลังรอให้ Engine เชื่อมต่อ (กด Ctrl+C เพื่อออก)
+Restart ruvo dev to reload ruvo.config.ts	เริ่ม ruvo dev ใหม่เพื่อโหลด ruvo.config.ts อีกครั้ง
+The app crashed ({})	แอปขัดข้อง ({})
+{}\nContinuing with the previous native code	{}\nใช้โค้ดเนทีฟเดิมต่อ
+Native code changed, restarting the app	โค้ดเนทีฟเปลี่ยนแปลง กำลังเริ่มแอปใหม่
+Cannot restart {}: {}\nIt will start again the next time native code is saved	เริ่ม {} ใหม่ไม่ได้: {}\nจะเริ่มอีกครั้งเมื่อบันทึกโค้ดเนทีฟครั้งถัดไป
+Connected: {}	เชื่อมต่อแล้ว: {}
+Disconnected: {}	ตัดการเชื่อมต่อ: {}
+The app exited	แอปปิดแล้ว
+Transform error {}:\n{}	แปลงโค้ดผิดพลาด {}:\n{}
+Warning: {}	คำเตือน: {}
+Error ({}) {} {}{}	ข้อผิดพลาด ({}) {} {}{}
+Unexpected device list format	รูปแบบรายการอุปกรณ์ไม่ตรงตามที่คาด
+Listing iOS devices requires macOS and Xcode	การแสดงรายการอุปกรณ์ iOS ต้องใช้ macOS และ Xcode
+simctl failed. Check with ruvo doctor ios	simctl ล้มเหลว ตรวจสอบด้วย ruvo doctor ios
+Set ANDROID_HOME	กรุณาตั้งค่า ANDROID_HOME
+Android Emulator not found	ไม่พบ Android Emulator
+Cannot list Android virtual devices	แสดงรายการอุปกรณ์เสมือน Android ไม่ได้
+devices takes ios or android	devices รับค่า ios หรือ android
+No virtual devices. Add one in Xcode or Android Studio.	ไม่มีอุปกรณ์เสมือน เพิ่มใน Xcode หรือ Android Studio
+ (booting)	 (กำลังบูต)
+\nSee the terminal for {} more.	\nดูที่เทอร์มินัลสำหรับอีก {} รายการ
+Check the type of the value you pass and the one that receives it.	ตรวจสอบชนิดของค่าที่ส่งและชนิดของฝั่งรับ
+Check the import path and the letter case of file names.	ตรวจสอบพาธ import และตัวพิมพ์เล็กใหญ่ของชื่อไฟล์
+Check for unmatched brackets or missing separators.	ตรวจสอบวงเล็บที่ไม่ครบคู่หรือตัวคั่นที่หายไป
+Includes the types and runtime code the app uses	รวมชนิดข้อมูลและโค้ดรันไทม์ที่แอปใช้
+Unset RUVO_SOURCE and --source to download it automatically	ยกเลิกการตั้ง RUVO_SOURCE และ --source เพื่อดาวน์โหลดอัตโนมัติ
+Used to compile the development host	ใช้คอมไพล์โฮสต์สำหรับพัฒนา
+Install the stable Rust toolchain	ติดตั้ง Rust toolchain เวอร์ชันเสถียร
+Used to build the development host	ใช้บิลด์โฮสต์สำหรับพัฒนา
+Check that Cargo is on PATH	ตรวจสอบว่า Cargo อยู่ใน PATH
+Used for type checking in check and build	ใช้ตรวจชนิดข้อมูลใน check และ build
+Run npm install in the app	รัน npm install ในแอป
+Used to compile for Apple operating systems	ใช้คอมไพล์สำหรับระบบปฏิบัติการของ Apple
+Install Xcode and the target SDK on a Mac	ติดตั้ง Xcode และ SDK เป้าหมายบน Mac
+Compiles for the simulator CPU	คอมไพล์สำหรับ CPU ของซิมูเลเตอร์
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	รัน rustup target add ในซอร์สของ Ruvo เพื่อเพิ่มเป้าหมายซิมูเลเตอร์ iOS สำหรับ CPU ของเครื่องคุณ
+The device where ruvo dev ios launches the app	อุปกรณ์ที่ ruvo dev ios เปิดแอป
+Add an iOS simulator in Xcode	เพิ่มซิมูเลเตอร์ iOS ใน Xcode
+Compiles for the virtual device CPU	คอมไพล์สำหรับ CPU ของอุปกรณ์เสมือน
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	รัน rustup target add ในซอร์สของ Ruvo เพื่อเพิ่มเป้าหมาย Android สำหรับ CPU ของอุปกรณ์เสมือน
+The device where ruvo dev android launches the app	อุปกรณ์ที่ ruvo dev android เปิดแอป
+Create a virtual device with API 26 or later in Android Studio's Device Manager	สร้างอุปกรณ์เสมือน API 26 ขึ้นไปใน Device Manager ของ Android Studio
+Used to create and sign the APK	ใช้สร้างและเซ็น APK
+Check the location and version of the JDK, SDK platform, build-tools and NDK	ตรวจสอบตำแหน่งและเวอร์ชันของ JDK, SDK platform, build-tools และ NDK
+Compiles the Java code of the Android host	คอมไพล์โค้ด Java ของโฮสต์ Android
+Install a JDK and set JAVA_HOME	ติดตั้ง JDK และตั้งค่า JAVA_HOME
+Used to install and launch on devices	ใช้ติดตั้งและเปิดบนอุปกรณ์
+Set ANDROID_HOME to the Android SDK location	ตั้ง ANDROID_HOME เป็นตำแหน่งของ Android SDK
+Links Rust code for Android	ลิงก์โค้ด Rust สำหรับ Android
+Add NDK (Side by side) in SDK Manager	เพิ่ม NDK (Side by side) ใน SDK Manager
+Displays the ruvo dev web page	แสดงหน้าเว็บของ ruvo dev
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	ติดตั้งเบราว์เซอร์เช่น Chrome หากมีอยู่แล้ว ให้เปิด URL จาก ruvo dev web --no-open
+The web host is compiled to WebAssembly	โฮสต์เว็บถูกคอมไพล์เป็น WebAssembly
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	รัน rustup target add wasm32-unknown-unknown ในซอร์สของ Ruvo
+The Linux host can only be built and run on Linux	บิลด์และรันโฮสต์ Linux ได้บน Linux เท่านั้น
+Not available on this OS. Diagnose on Linux	ใช้บนระบบปฏิบัติการนี้ไม่ได้ ให้ตรวจวินิจฉัยบน Linux
+ruvo dev linux shows a window	ruvo dev linux จะแสดงหน้าต่าง
+Run from a terminal logged in to a desktop session	รันจากเทอร์มินัลในเซสชันเดสก์ท็อปที่ล็อกอินแล้ว
+C compiler	คอมไพเลอร์ C
+Compiles the QuickJS JavaScript engine	คอมไพล์เอนจิน JavaScript QuickJS
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	ติดตั้ง gcc หรือ clang บน Debian และ Ubuntu มีอยู่ใน build-essential
+The Windows host can only be built and run on Windows	บิลด์และรันโฮสต์ Windows ได้บน Windows เท่านั้น
+Not available on this OS. Diagnose on Windows	ใช้บนระบบปฏิบัติการนี้ไม่ได้ ให้ตรวจวินิจฉัยบน Windows
+MSVC and Windows SDK	MSVC และ Windows SDK
+Builds the host and QuickJS with the MSVC linker	บิลด์โฮสต์และ QuickJS ด้วยลิงเกอร์ MSVC
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	ติดตั้ง "Desktop development with C++" จาก Visual Studio Build Tools แล้วรันจากเทอร์มินัลสำหรับนักพัฒนา
+Xcode and Apple SDKs are only available on macOS	Xcode และ Apple SDK มีเฉพาะบน macOS
+Not available on this OS. Diagnose on a Mac	ใช้บนระบบปฏิบัติการนี้ไม่ได้ ให้ตรวจวินิจฉัยบน Mac
+ (optional)	 (ไม่บังคับ)
+  Reason: {}	  สาเหตุ: {}
+  Fix: {}	  วิธีแก้: {}
+Missing development tools • {}	เครื่องมือพัฒนาที่ยังขาด • {}
+Check the missing development tools	ตรวจสอบเครื่องมือพัฒนาที่ยังขาด
+Using the previous target: {} (give one after ruvo dev to change it)	ใช้เป้าหมายเดิม: {} (ระบุเป้าหมายหลัง ruvo dev เพื่อเปลี่ยน)
+Could not save the current target ({})	บันทึกเป้าหมายปัจจุบันไม่ได้ ({})
+There is no place to save	ไม่มีที่สำหรับบันทึก
+At most {} links are allowed	อนุญาตลิงก์ได้ไม่เกิน {} รายการ
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	ใช้ links {} ไม่ได้ ระบุ scheme เฉพาะของแอปที่ขึ้นต้นด้วยตัวพิมพ์เล็กและ host เช่น myapp://library
+Duplicate links entry {}	รายการ links ซ้ำ {}
+Error: {}	ข้อผิดพลาด: {}
+{} does not exist	ไม่มี {}
+Created {} ({} bytes) {}	สร้าง {} แล้ว ({} ไบต์) {}
+Ready: {}	พร้อมแล้ว: {}
+Saved: {}	บันทึกแล้ว: {}
+No cache. Run ruvo setup {}	ไม่มีแคช รัน ruvo setup {}
+Preparing the engine for {}	กำลังเตรียมเอนจินสำหรับ {}
+Launching on {}	กำลังเปิดบน {}
+The C++ file path is not valid UTF-8	พาธไฟล์ C++ ไม่ใช่ UTF-8 ที่ถูกต้อง
+The library has no name	ไลบรารีไม่มีชื่อ
+Cannot create {}	สร้าง {} ไม่ได้
+Install "Desktop development with C++" from Visual Studio Build Tools	ติดตั้ง "Desktop development with C++" จาก Visual Studio Build Tools
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	ติดตั้ง g++ หรือ clang++ (บน Ubuntu: sudo apt install g++)
+cl.exe not found. {}	ไม่พบ cl.exe {}
+There are two native code files named {}. Use a different file name	มีไฟล์โค้ดเนทีฟชื่อ {} สองไฟล์ ใช้ชื่อไฟล์อื่น
+Compiling native code for {}	กำลังคอมไพล์โค้ดเนทีฟสำหรับ {}
+Cannot run {}. {}	เรียกใช้ {} ไม่ได้ {}
+Cannot compile native code ({})\n{}{}	คอมไพล์โค้ดเนทีฟไม่ได้ ({})\n{}{}
+The output must be a relative path inside the project	ผลลัพธ์ต้องเป็นพาธสัมพัทธ์ภายในโปรเจกต์
+Invalid output name	ชื่อผลลัพธ์ไม่ถูกต้อง
+The output is empty	ผลลัพธ์ว่างเปล่า
+Links cannot be used in the parents of the output	ใช้ลิงก์ในโฟลเดอร์ชั้นบนของผลลัพธ์ไม่ได้
+Invalid lock file	ไฟล์ล็อกไม่ถูกต้อง
+Another build is writing to the same place	มีการบิลด์อื่นกำลังเขียนลงที่เดียวกัน
+Cannot verify the output record. Choose another output	ตรวจสอบบันทึกผลลัพธ์ไม่ได้ เลือกปลายทางอื่น
+{} has unmanaged or modified files. Choose another --out-dir	{} มีไฟล์ที่ไม่ได้จัดการหรือถูกแก้ไข เลือก --out-dir อื่น
+There is no output	ไม่มีผลลัพธ์
+To delete: {}	จะลบ: {}
+Cannot restore the output. Check the backup at {}	กู้คืนผลลัพธ์ไม่ได้ ตรวจสอบข้อมูลสำรองที่ {}
+Deleted {}	ลบ {} แล้ว
+The output directory is missing	ไม่พบโฟลเดอร์ผลลัพธ์
+Cannot restore the output. Check the backup at {}. {}	กู้คืนผลลัพธ์ไม่ได้ ตรวจสอบข้อมูลสำรองที่ {} {}
+Release builds for {} are not supported yet	ยังไม่รองรับการบิลด์รีลีสสำหรับ {}
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	วิดเจ็ตและ Live Activities ต้องมีโปรไฟล์สำหรับ {}.widgets ใน RUVO_IOS_WIDGET_PROVISIONING_PROFILE หรือ signing.ios.widgetProvisioningProfile
+No build to delete	ไม่มีบิลด์ให้ลบ
+{} does not exist. Check ruvo doctor android	ไม่มี {} ตรวจสอบด้วย ruvo doctor android
+Android CPU {} is not supported. Use arm64-v8a or x86_64	ไม่รองรับ CPU ของ Android {} ใช้ arm64-v8a หรือ x86_64
+Cannot start adb	เริ่ม adb ไม่ได้
+adb devices failed	adb devices ล้มเหลว
+adb {} failed. {}	adb {} ล้มเหลว {}
+Android did not finish booting in time	Android บูตไม่เสร็จภายในเวลาที่กำหนด
+Android 8.0 (API 26) or later is required	ต้องใช้ Android 8.0 (API 26) ขึ้นไป
+Android virtual device {} • API {} • {}	อุปกรณ์เสมือน Android {} • API {} • {}
+No usable virtual device. Check with ruvo devices android	ไม่มีอุปกรณ์เสมือนที่ใช้ได้ ตรวจสอบด้วย ruvo devices android
+Starting Android virtual device {}	กำลังเริ่มอุปกรณ์เสมือน Android {}
+The emulator exited while booting ({})	อีมูเลเตอร์ปิดระหว่างบูต ({})
+The virtual device did not connect in time	อุปกรณ์เสมือนเชื่อมต่อไม่ทันเวลา
+The APK for {} is signed with a local test key	APK สำหรับ {} เซ็นด้วยคีย์ทดสอบในเครื่อง
+Specify an Android virtual device	ระบุอุปกรณ์เสมือน Android
+Invalid development URL	URL สำหรับพัฒนาไม่ถูกต้อง
+The destination is not local	ปลายทางไม่ใช่ในเครื่อง
+Cannot install the APK. {} {}	ติดตั้ง APK ไม่ได้ {} {}
+Failed to launch on Android. {}	เปิดบน Android ไม่สำเร็จ {}
+adb has no standard input	adb ไม่มีอินพุตมาตรฐาน
+Could not send the connection settings to the virtual device	ส่งการตั้งค่าการเชื่อมต่อไปยังอุปกรณ์เสมือนไม่ได้
+Cannot write the connection settings to the development APK	เขียนการตั้งค่าการเชื่อมต่อลงใน APK สำหรับพัฒนาไม่ได้
+The Android app exited or the device disconnected	แอป Android ปิดแล้วหรืออุปกรณ์หลุดการเชื่อมต่อ
+There is no built executable	ไม่มีไฟล์ปฏิบัติการที่บิลด์ไว้
+Cannot run codesign	เรียกใช้ codesign ไม่ได้
+codesign failed. {}	codesign ล้มเหลว {}
+Cannot run plutil	เรียกใช้ plutil ไม่ได้
+Cannot set CFBundleURLTypes in Info.plist	ตั้ง CFBundleURLTypes ใน Info.plist ไม่ได้
+Cannot set {} in Info.plist	ตั้ง {} ใน Info.plist ไม่ได้
+Cannot remove {} from Info.plist	ลบ {} ออกจาก Info.plist ไม่ได้
+Cannot create the launch screen assets	สร้างแอสเซตหน้าจอเปิดแอปไม่ได้
+icon is missing	ไม่มี icon
+The iOS --release icon must be a PNG without transparency	ไอคอนสำหรับ iOS --release ต้องเป็น PNG ที่ไม่มีความโปร่งใส
+Cannot create the icon assets	สร้างแอสเซตไอคอนไม่ได้
+Cannot run {}	เรียกใช้ {} ไม่ได้
+{} failed. {}{}	{} ล้มเหลว {}{}
+Install Xcode	ติดตั้ง Xcode
+Cannot run {}. Install Xcode	เรียกใช้ {} ไม่ได้ กรุณาติดตั้ง Xcode
+Could not build the library for OS features ({}): {}	บิลด์ไลบรารีสำหรับฟีเจอร์ของระบบปฏิบัติการไม่ได้ ({}): {}
+Failed to create the widget ({}): {}	สร้างวิดเจ็ตไม่สำเร็จ ({}): {}
+Distribution is not supported for this environment	สภาพแวดล้อมนี้ไม่รองรับการแจกจ่าย
+Cannot start {}	เริ่ม {} ไม่ได้
+The host executable has no name	ไฟล์ปฏิบัติการของโฮสต์ไม่มีชื่อ
+Cannot open port {}	เปิดพอร์ต {} ไม่ได้
+The cache path is not valid UTF-8	พาธของแคชไม่ใช่ UTF-8 ที่ถูกต้อง
+Cannot launch the app	เปิดแอปไม่ได้
+Open the simulator screen with Device Hub or Simulator in Xcode	เปิดหน้าจอซิมูเลเตอร์ด้วย Device Hub หรือ Simulator ใน Xcode
+Cannot run xcrun. Install Xcode	เรียกใช้ xcrun ไม่ได้ กรุณาติดตั้ง Xcode
+xcrun {} failed: {}	xcrun {} ล้มเหลว: {}
+"{}" not found. Check with ruvo devices ios	ไม่พบ "{}" ตรวจสอบด้วย ruvo devices ios
+No iPhone simulator. Add one in Xcode	ไม่มีซิมูเลเตอร์ iPhone เพิ่มใน Xcode
+The extension profile is missing	ไม่มีโปรไฟล์ของส่วนขยาย
+Widgets need the same App Group in both the app and extension profiles	วิดเจ็ตต้องใช้ App Group เดียวกันทั้งในโปรไฟล์ของแอปและส่วนขยาย
+The provisioning profile is not for appId ({})	provisioning profile ไม่ใช่ของ appId ({})
+Warning: this is a development profile. The App Store needs a distribution profile	คำเตือน: นี่คือโปรไฟล์สำหรับพัฒนา App Store ต้องใช้โปรไฟล์สำหรับแจกจ่าย
+Cannot read the Xcode version	อ่านเวอร์ชัน Xcode ไม่ได้
+Cannot read the Xcode build number	อ่านหมายเลขบิลด์ของ Xcode ไม่ได้
+{} failed. {}	{} ล้มเหลว {}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	การรันและบิลด์แอป macOS ต้องใช้ Mac ที่มี Xcode รันคำสั่งนี้บน Mac
+linux can only run on Linux	linux รันได้บน Linux เท่านั้น
+windows can only run on Windows	windows รันได้บน Windows เท่านั้น
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	การรันและบิลด์แอป iOS ต้องใช้ Mac ที่มี Xcode รันคำสั่งนี้บน Mac
+There is no built wasm	ไม่มี wasm ที่บิลด์ไว้
+The web host file {} is missing	ไม่มีไฟล์ {} ของโฮสต์เว็บ
+The web host media.js is missing	ไม่มี media.js ของโฮสต์เว็บ
+Open in your browser: {}	เปิดในเบราว์เซอร์: {}
+Cannot open the browser ({}). Open it manually: {}	เปิดเบราว์เซอร์ไม่ได้ ({}) กรุณาเปิดเอง: {}
+Opened the browser: http://{}/	เปิดเบราว์เซอร์แล้ว: http://{}/
+Put only regular files and directories in the web root	ใส่เฉพาะไฟล์และโฟลเดอร์ปกติในรูทของเว็บ
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	ชื่อโปรเจกต์ใช้ตัวอักษร ตัวเลข - และ _ ขึ้นต้นด้วยตัวอักษรหรือตัวเลข (ไม่เกิน 100) และต้องไม่ใช่ชื่อสงวน
+Cannot create {}. Avoid existing files and check the parent directory	สร้าง {} ไม่ได้ หลีกเลี่ยงไฟล์ที่มีอยู่และตรวจสอบโฟลเดอร์ชั้นบน
+Specify an existing directory	ระบุโฟลเดอร์ที่มีอยู่
+Specify a directory	ระบุโฟลเดอร์
+{} already exists. Existing files are not overwritten	{} มีอยู่แล้ว ไฟล์ที่มีอยู่จะไม่ถูกเขียนทับ
+Created {}.	สร้าง {} แล้ว
+Next steps:	ขั้นตอนถัดไป:
+Documentation: https://ruvodev.com	เอกสารประกอบ: https://ruvodev.com
+Specify the app directory	ระบุโฟลเดอร์ของแอป
+{} does not exist. Point --root to the app	ไม่มี {} ชี้ --root ไปที่แอป
+Cannot start TypeScript. Check Node.js and npm install	เริ่ม TypeScript ไม่ได้ ตรวจสอบ Node.js และ npm install
+Check passed • {} modules, {} CSS files	ตรวจผ่าน • {} โมดูล, ไฟล์ CSS {} ไฟล์
+This project has no SDK record. Use a project made with ruvo init	โปรเจกต์นี้ไม่มีบันทึก SDK ใช้โปรเจกต์ที่สร้างด้วย ruvo init
+Updated types/ruvo to SDK {}	อัปเดต types/ruvo เป็น SDK {} แล้ว
+Install TypeScript with npm install	ติดตั้ง TypeScript ด้วย npm install
+Cannot start Node.js	เริ่ม Node.js ไม่ได้
+Check the formatting result	ตรวจสอบผลการจัดรูปแบบ
+TypeScript type check failed. Fix the places shown above	ตรวจชนิดข้อมูลของ TypeScript ไม่ผ่าน แก้ไขจุดที่แสดงด้านบน
+Cannot start the development server	เริ่มเซิร์ฟเวอร์สำหรับพัฒนาไม่ได้
+Cannot generate random numbers: {}	สร้างตัวเลขสุ่มไม่ได้: {}
+Connection refused (protocol {} or the token differs)	ปฏิเสธการเชื่อมต่อ (โปรโตคอล {} หรือโทเค็นไม่ตรงกัน)
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	ยังไม่ได้ตั้งค่าการเซ็น ตั้งตัวแปรสภาพแวดล้อม {} หรือ {} ใน ruvo.config.ts
+Cannot open {}	เปิด {} ไม่ได้
+--release requires an appId specific to the app	--release ต้องใช้ appId เฉพาะของแอป
+--release does not allow optimize debug	--release ไม่อนุญาต optimize debug
+Set the keystore password in the environment variable {}	ตั้งรหัสผ่าน keystore ในตัวแปรสภาพแวดล้อม {}
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release ต้องมี icon (PNG 1024 พิกเซลที่ไม่มีความโปร่งใส)
+--release supports only ios and android	--release รองรับเฉพาะ ios และ android
+Fix the spelling or replace it with a supported property.	แก้ตัวสะกดหรือเปลี่ยนเป็นพร็อพเพอร์ตีที่รองรับ
+Unsupported value	ค่าที่ไม่รองรับ
+Replace it with a supported value or unit.	เปลี่ยนเป็นค่าหรือหน่วยที่รองรับ
+Unsupported selector	ตัวเลือก (selector) ที่ไม่รองรับ
+Use a class or a supported pseudo-class.	ใช้คลาสหรือ pseudo-class ที่รองรับ
+Unsupported rule	กฎที่ไม่รองรับ
+Unsupported condition	เงื่อนไขที่ไม่รองรับ
+Replace it with a supported at-rule and condition.	เปลี่ยนเป็น at-rule และเงื่อนไขที่รองรับ
+Check for missing parentheses, colons or semicolons.	ตรวจสอบวงเล็บ โคลอน หรืออัฒภาคที่หายไป
+Warning {}:{} {} {}	คำเตือน {}:{} {} {}
+\n  Did you mean this property: {}	\n  คุณหมายถึงพร็อพเพอร์ตีนี้หรือไม่: {}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  วิธีแก้: {} ("CSS warnings" ใน docs/cli.md)
+Type check failed. {}	ตรวจชนิดข้อมูลไม่ผ่าน {}
+Cannot initialize TypeScript	เตรียม TypeScript ไม่ได้
+Cannot open the type check input	เปิดอินพุตของการตรวจชนิดข้อมูลไม่ได้
+Cannot open the type check output	เปิดเอาต์พุตของการตรวจชนิดข้อมูลไม่ได้
+No response from TypeScript	TypeScript ไม่ตอบสนอง
+Cannot read TypeScript diagnostics	อ่านผลวินิจฉัยของ TypeScript ไม่ได้
+The output must be a .png file	ผลลัพธ์ต้องเป็นไฟล์ .png
+{} already exists	{} มีอยู่แล้ว
+Cannot run the headless host	เรียกใช้โฮสต์ headless ไม่ได้
+The screen test failed	การทดสอบหน้าจอล้มเหลว
+The screen was not drawn	หน้าจอไม่ถูกวาด
+The screen is blank	หน้าจอว่างเปล่า
+Image saved {}	บันทึกรูปภาพแล้ว {}
+Test passed • {} actions, {} expectations	ทดสอบผ่าน • {} การกระทำ, {} ค่าที่คาดหวัง
+Entry {} • release JS {} bytes	จุดเริ่ม {} • JS รีลีส {} ไบต์
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	ฟีเจอร์เนทีฟ • การตั้งค่า {} • ไฟล์ {} • การสั่น {} • การแจ้งเตือน {} • กล้อง {} • ตำแหน่งโดยประมาณ {} • เครือข่าย {} • ข้อมูลลับ {} • ชีวมิติ {} • แชร์ {} • วิดเจ็ต {} • เสียง {} • วิดีโอ {}
+{} lazily evaluated • {}	{} ประเมินค่าเมื่อต้องใช้ • {}
+Cannot determine lazy evaluation targets	ระบุเป้าหมายการประเมินค่าเมื่อต้องใช้ไม่ได้
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {} • คงที่ {} (โหนดใบ {}) • เปลี่ยนแปลงได้ {}
+Each transformed file before compression	ไฟล์ที่แปลงแล้วแต่ละไฟล์ก่อนบีบอัด
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{}  {} รอบ  เฉลี่ย {} ms  มัธยฐาน {} ms  p95 {} ms
+Cannot start file watching	เริ่มเฝ้าดูไฟล์ไม่ได้
+Cannot watch {}	เฝ้าดู {} ไม่ได้
+File watching stopped	หยุดเฝ้าดูไฟล์แล้ว
+require in CommonJS cannot load plain CSS. Use an import statement	require ใน CommonJS โหลด CSS ธรรมดาไม่ได้ ใช้คำสั่ง import
+The config file must be 64 KiB or smaller	ไฟล์ตั้งค่าต้องมีขนาดไม่เกิน 64 KiB
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	ใช้ defineConfig จาก ruvo/config และเขียน export default defineConfig({ ... })
+The configuration must be an object	การตั้งค่าต้องเป็นออบเจกต์
+The configuration is nested too deeply	การตั้งค่าซ้อนกันลึกเกินไป
+Invalid string	สตริงไม่ถูกต้อง
+Specify each array value directly	ระบุค่าแต่ละตัวของอาร์เรย์โดยตรง
+Specify setting names and values directly	ระบุชื่อและค่าการตั้งค่าโดยตรง
+A setting name is not allowed or duplicated	มีชื่อการตั้งค่าที่ไม่อนุญาตหรือซ้ำ
+Setting values must be strings, booleans, arrays or objects	ค่าการตั้งค่าต้องเป็นสตริง บูลีน อาร์เรย์ หรือออบเจกต์
+{}") cannot be loaded. Use a path relative to the CSS file	{}") โหลดไม่ได้ ใช้พาธที่สัมพัทธ์กับไฟล์ CSS
+Escapes in url("{}") are not supported. Write the file name as is	ไม่รองรับอักขระ escape ใน url("{}") เขียนชื่อไฟล์ตามจริง
+url("{}") can only load images, fonts, audio and video ("{}")	url("{}") โหลดได้เฉพาะรูปภาพ ฟอนต์ เสียง และวิดีโอ ("{}")
+No default export of a function returning the screen. Write `export default function App() { … }`	ไม่มี default export ที่เป็นฟังก์ชันคืนค่าหน้าจอ เขียน `export default function App() { … }`
+The default export is a class. Default export a function returning the screen	default export เป็นคลาส ให้ default export ฟังก์ชันที่คืนค่าหน้าจอ
+A leading #! line is not supported. Remove it	ไม่รองรับบรรทัด #! ตอนต้น ให้ลบออก
+for await at the module top level is not supported. Put it inside an async function	ไม่รองรับ for await ที่ระดับบนสุดของโมดูล ให้ใส่ในฟังก์ชัน async
+Decorators are not supported	ไม่รองรับ decorator
+The entry must be a .ts / .tsx / .js / .jsx file	จุดเริ่มต้องเป็นไฟล์ .ts / .tsx / .js / .jsx
+cannot read the @import conditions: {}	อ่านเงื่อนไขของ @import ไม่ได้: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	ชื่อไฟล์โค้ดเนทีฟต้องเป็นตัวอักษรและตัวเลขที่ใช้เป็นชื่อคลาสได้ ไม่เกิน {} อักขระ
+There are two {}. Give functions called from TS different names	มี {} สองรายการ ตั้งชื่อฟังก์ชันที่เรียกจาก TS ให้ต่างกัน
+Make the number of arguments of {} match the implementations in other languages	ให้จำนวนอาร์กิวเมนต์ของ {} ตรงกับการเขียนในภาษาอื่น
+Cannot write type declarations: {}	เขียนการประกาศชนิดข้อมูลไม่ได้: {}
+public func hello() -> String {{ ... }} inside or outside class {}	public func hello() -> String {{ ... }} ภายในหรือภายนอกคลาส {}
+fun hello(): String {{ ... }} inside or outside class {}	fun hello(): String {{ ... }} ภายในหรือภายนอกคลาส {}
+public String hello() {{ ... }} inside public class {}	public String hello() {{ ... }} ภายใน public class {}
+No function callable from TS. Write it like {}	ไม่มีฟังก์ชันที่เรียกจาก TS ได้ เขียนแบบ {}
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	เรียก {} จาก TS ไม่ได้ ใช้ชื่อที่เป็นตัวอักษรและตัวเลขซึ่งขึ้นต้นด้วยตัวอักษร
+{} collides with a name used in TS. Use a different name	{} ชนกับชื่อที่ใช้ใน TS ใช้ชื่ออื่น
+suspend functions cannot be called. A normal function runs on a thread other than the screen	เรียกฟังก์ชัน suspend ไม่ได้ ฟังก์ชันปกติทำงานบนเธรดอื่นที่ไม่ใช่หน้าจอ
+Functions with type parameters cannot be called from TS	เรียกฟังก์ชันที่มีพารามิเตอร์ชนิดจาก TS ไม่ได้
+Cannot read the function arguments	อ่านอาร์กิวเมนต์ของฟังก์ชันไม่ได้
+Extension functions and functions with type parameters cannot be called from TS	เรียกฟังก์ชันส่วนขยายและฟังก์ชันที่มีพารามิเตอร์ชนิดจาก TS ไม่ได้
+Cannot read the type of argument {}	อ่านชนิดของอาร์กิวเมนต์ {} ไม่ได้
+Variadic argument {} cannot be used. Use an array	ใช้อาร์กิวเมนต์แบบไม่จำกัดจำนวน {} ไม่ได้ ใช้อาร์เรย์แทน
+Methods with type parameters cannot be called from TS	เรียกเมธอดที่มีพารามิเตอร์ชนิดจาก TS ไม่ได้
+Cannot read argument {}	อ่านอาร์กิวเมนต์ {} ไม่ได้
+Put RUVO_EXPORT on functions outside classes and namespaces	ใส่ RUVO_EXPORT กับฟังก์ชันที่อยู่นอกคลาสและเนมสเปซ
+Cannot read the return type and name of the function	อ่านชนิดค่าที่คืนและชื่อของฟังก์ชันไม่ได้
+Give argument {} a type and a name	ระบุชนิดและชื่อให้อาร์กิวเมนต์ {}
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	แลกเปลี่ยน {} กับ TS ไม่ได้ ใช้ตัวเลข สตริง บูลีน อาร์เรย์ หรือดิกชันนารี
+Import native code "{}" without an extension	import โค้ดเนทีฟ "{}" โดยไม่ใส่นามสกุล
+Specify a relative path inside the project	ระบุพาธสัมพัทธ์ภายในโปรเจกต์
+Files whose names start with a dot cannot be imported	ไม่สามารถ import ไฟล์ที่ชื่อขึ้นต้นด้วยจุด
+Cannot check the file ({})	ตรวจสอบไฟล์ไม่ได้ ({})
+Files and directories outside the project cannot be loaded	โหลดไฟล์และโฟลเดอร์นอกโปรเจกต์ไม่ได้
+Cannot resolve a CommonJS dependency: {}	แก้หา dependency ของ CommonJS ไม่ได้: {}
+Root directory of the app	โฟลเดอร์รูทของแอป
+The first file to run	ไฟล์แรกที่จะรัน
+Press buttons whose label or aria-label matches, in order (repeatable)	กดปุ่มที่ label หรือ aria-label ตรงกันตามลำดับ (ระบุซ้ำได้)
+Check that the screen after the actions contains this exact text or label (repeatable)	ตรวจว่าหน้าจอหลังการกระทำมีข้อความหรือป้ายนี้ตรงกันทุกตัว (ระบุซ้ำได้)
+Logical screen size	ขนาดหน้าจอเชิงตรรกะ
+Tap x,y coordinates in order (after --press)	แตะพิกัด x,y ตามลำดับ (หลัง --press)
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	ลากเมาส์จาก x1,y1 ไป x2,y2 ค้าง 1 วินาทีแล้วปล่อย (หลัง --press)
+Check that the last selected text matches	ตรวจว่าข้อความที่เลือกล่าสุดตรงกัน
+Save the screen after the actions to a new PNG	บันทึกหน้าจอหลังการกระทำเป็น PNG ใหม่
+Use only a headless host already set up	ใช้เฉพาะโฮสต์ headless ที่เตรียมไว้แล้ว
+Output results and diagnostics as JSON	แสดงผลและผลวินิจฉัยเป็น JSON
+Location of the Ruvo source (default: where this ruvo was built)	ตำแหน่งซอร์สของ Ruvo (ค่าเริ่มต้น: ที่ที่บิลด์ ruvo ตัวนี้)
+Create a Hello Ruvo project; without a name, use the current folder	สร้างโปรเจกต์ Hello Ruvo ถ้าไม่ระบุชื่อจะใช้โฟลเดอร์ปัจจุบัน
+Folder to create; if it exists, initialize inside it	โฟลเดอร์ที่จะสร้าง ถ้ามีอยู่แล้วจะเริ่มต้นโปรเจกต์ภายในนั้น
+After type checking, render the screen without a window and test buttons and text	หลังตรวจชนิดข้อมูล วาดหน้าจอโดยไม่เปิดหน้าต่าง แล้วทดสอบปุ่มและข้อความ
+Show the size of transformed files and release JavaScript	แสดงขนาดของไฟล์ที่แปลงแล้วและ JavaScript รีลีส
+Measure app transform time, excluding type check and rendering	วัดเวลาแปลงแอป ไม่รวมการตรวจชนิดข้อมูลและการเรนเดอร์
+Delete files in the default dist that are unchanged since generation	ลบไฟล์ใน dist เริ่มต้นที่ไม่ถูกแก้ตั้งแต่สร้าง
+Show targets without deleting	แสดงเป้าหมายโดยไม่ลบ
+List cached hosts, usage, or old generations to clean up	แสดงรายการโฮสต์ในแคช พื้นที่ที่ใช้ หรือรุ่นเก่าที่ควรล้าง
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	จัดรูปแบบ TS / JS ใน src และ ruvo.config.ts ด้วย language service ของ TypeScript
+Check whether formatting is needed without changing files	ตรวจว่าต้องจัดรูปแบบหรือไม่โดยไม่แก้ไฟล์
+Update types/ruvo of a generated project to this CLI's SDK	อัปเดต types/ruvo ของโปรเจกต์ที่สร้างไว้ให้เป็น SDK ของ CLI นี้
+Type check TypeScript including unused declarations and missing returns	ตรวจชนิดข้อมูล TypeScript รวมถึงการประกาศที่ไม่ได้ใช้และ return ที่ขาดไป
+Show names and identifiers of available virtual devices	แสดงชื่อและตัวระบุของอุปกรณ์เสมือนที่ใช้ได้
+Diagnose development tools and SDKs	วินิจฉัยเครื่องมือพัฒนาและ SDK
+Check TypeScript types, TSX and CSS, and dependencies	ตรวจชนิดข้อมูล TypeScript, TSX, CSS และ dependency
+Build an app that does not connect to the development server	บิลด์แอปที่ไม่เชื่อมต่อกับเซิร์ฟเวอร์สำหรับพัฒนา
+Output directory inside the project (default: dist/<platform>)	โฟลเดอร์ผลลัพธ์ภายในโปรเจกต์ (ค่าเริ่มต้น: dist/<platform>)
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	รูปแบบผลลัพธ์ (apk สำหรับ Android, app สำหรับ macOS และ iOS Simulator, html สำหรับ Web)
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	สร้างรูปแบบสำหรับส่งขึ้นสโตร์ (AAB สำหรับ Android, IPA สำหรับ iOS) เซ็นด้วยคีย์ที่ระบุ
+Show the CLI version	แสดงเวอร์ชันของ CLI
+Precompile the engine and save it to the cache	คอมไพล์เอนจินไว้ล่วงหน้าและบันทึกลงแคช
+Launch the cached engine and update the screen on every save	เปิดเอนจินจากแคชและอัปเดตหน้าจอทุกครั้งที่บันทึก
+Give several to apply each save to all of them	ถ้าระบุหลายรายการ การบันทึกแต่ละครั้งจะใช้กับทั้งหมด
+The app project	โปรเจกต์ของแอป
+The first file to run (relative to the project)	ไฟล์แรกที่จะรัน (สัมพัทธ์กับโปรเจกต์)
+Forbid a first build and use only artifacts already set up	ห้ามบิลด์ครั้งแรก ใช้เฉพาะอาร์ติแฟกต์ที่เตรียมไว้แล้ว
+No screen (for checking behavior).	ไม่มีหน้าจอ (สำหรับตรวจพฤติกรรม)
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	ชื่อหรือ UDID ของซิมูเลเตอร์ iOS หรือชื่อ AVD หรือ ID อีมูเลเตอร์ของ Android (ไม่ใส่ค่า: เลือกจากรายการ)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	หากต้องการเลือกจากรายการ ให้ระบุ ios หรือ android อย่างใดอย่างหนึ่งในเทอร์มินัลแบบโต้ตอบ ตรวจสอบชื่อได้ด้วย ruvo devices
+Choose a device	เลือกอุปกรณ์
+No device was chosen	ไม่ได้เลือกอุปกรณ์
+The device chosen with `--device` last time, kept per target.	อุปกรณ์ที่เลือกครั้งก่อนด้วย `--device` จำแยกตามเป้าหมาย
+web: port to serve on (default: any free port)	web: พอร์ตที่ให้บริการ (ค่าเริ่มต้น: พอร์ตว่างใดก็ได้)
+Start without opening the web browser or the iOS simulator screen	เริ่มโดยไม่เปิดเว็บเบราว์เซอร์หรือหน้าจอซิมูเลเตอร์ iOS
+Disable only the automatic browser launch in the settings.	ปิดเฉพาะการเปิดเบราว์เซอร์อัตโนมัติในการตั้งค่า
+Storage scope name the CLI derives from the real project location.	ชื่อขอบเขตการจัดเก็บที่ CLI สร้างจากตำแหน่งจริงของโปรเจกต์
+web: browser to open (chrome, safari, firefox, edge)	web: เบราว์เซอร์ที่จะเปิด (chrome, safari, firefox, edge)
+Limit listing and cleanup of hosts to one target	จำกัดการแสดงรายการและการล้างโฮสต์ไว้ที่เป้าหมายเดียว
+Verify artifacts against the hashes recorded when saved	ตรวจสอบอาร์ติแฟกต์ด้วยแฮชที่บันทึกไว้ตอนเก็บ
+Total the file lengths of all hosts and Cargo intermediates	รวมความยาวไฟล์ของโฮสต์ทั้งหมดและไฟล์ระหว่างทางของ Cargo
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	เก็บตัวล่าสุดของการบิลด์แต่ละชนิด และแสดงตัวเก่าเป็นรายการที่ลบได้ (ค่าเริ่มต้น 1024 MiB)
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	ขนาดรวมเป้าหมายของโฮสต์หลังล้าง แม้เป็น 0 ก็ยังเก็บตัวล่าสุดของแต่ละชนิด
+Recompute candidates and actually delete old hosts that pass verification	คำนวณรายการใหม่แล้วลบโฮสต์เก่าที่ผ่านการตรวจสอบจริง
+Output check results in a machine-readable form	แสดงผลตรวจในรูปแบบที่เครื่องอ่านได้
+Approve installing missing tools without asking	อนุมัติการติดตั้งเครื่องมือที่ขาดโดยไม่ต้องถาม
+Used for type checking and npm packages	ใช้ตรวจชนิดข้อมูลและแพ็กเกจ npm
+Install Node.js 22 or later	ติดตั้ง Node.js 22 ขึ้นไป
+  Install: {}	  ติดตั้ง: {}
+  Download: {}	  ดาวน์โหลด: {}
+These commands will run:	จะรันคำสั่งต่อไปนี้:
+Run them? [y/N]	ให้รันหรือไม่ [y/N]
+Skipped. To install it yourself see {}	ข้ามแล้ว หากต้องการติดตั้งเอง ดูที่ {}
+Installation failed: {}	ติดตั้งไม่สำเร็จ: {}
+Installed. If it is not picked up, reopen the terminal	ติดตั้งแล้ว ถ้ายังไม่ถูกตรวจพบ ให้เปิดเทอร์มินัลใหม่
+\nRun ruvo doctor to install what is missing, with your permission	\nรัน ruvo doctor เพื่อติดตั้งสิ่งที่ขาด โดยขออนุญาตจากคุณก่อน
+\nChecked again after installing	\nตรวจอีกครั้งหลังติดตั้งแล้ว
+Add ruvo and other tools to the terminal PATH, with your permission	เพิ่ม ruvo และเครื่องมืออื่นลงใน PATH ของเทอร์มินัล โดยขออนุญาตจากคุณก่อน
+Adding to PATH: {}	กำลังเพิ่มลงใน PATH: {}
+  The following line will be appended to {}	  จะเพิ่มบรรทัดต่อไปนี้ลงใน {}
+Add it? [y/N]	เพิ่มหรือไม่ [y/N]
+Added. Reopen the terminal to use it	เพิ่มแล้ว เปิดเทอร์มินัลใหม่เพื่อใช้งาน
+Could not add to PATH: {}	เพิ่มลงใน PATH ไม่ได้: {}
+a single classes.dex	classes.dex ไฟล์เดียว
+Check the host Java sources.	ตรวจสอบซอร์ส Java ของโฮสต์
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool (ตั้ง RUVO_BUNDLETOOL เป็นตำแหน่งของ jar)
+the Kotlin compiler	คอมไพเลอร์ Kotlin
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	ติดตั้ง Android Studio, เพิ่ม kotlinc ลงใน PATH หรือตั้ง KOTLIN_HOME เป็นตำแหน่งของมัน
+Not an Android shared library	ไม่ใช่ shared library ของ Android
+Not a library for {}	ไม่ใช่ไลบรารีสำหรับ {}
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	ไม่รองรับเพจ 16 KB (การจัดแนวคือ {} ไบต์) ส่ง -Wl,-z,max-page-size=16384 ให้ลิงเกอร์
+Could not find {}. {}	ไม่พบ {} {}
+{} failed:\n{}	{} ล้มเหลว:\n{}
+the home directory	โฟลเดอร์โฮม
+Set HOME.	ตั้งค่า HOME
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	วิธีใช้: ruvo-android-package <arm64-v8a|x86_64> <output.apk>
+The CPU must be arm64-v8a or x86_64	CPU ต้องเป็น arm64-v8a หรือ x86_64
+Could not build the host	บิลด์โฮสต์ไม่ได้
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	ติดตั้ง SDK ด้วย Android Studio หรือตั้ง ANDROID_HOME เป็นตำแหน่งของมัน
+Android SDK build-tools (35 or later)	Android SDK build-tools (35 ขึ้นไป)
+Android SDK platform (35 or later)	Android SDK platform (35 ขึ้นไป)
+Android NDK clang	clang ของ Android NDK
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	ติดตั้งด้วย SDK Manager ของ Android Studio หรือ `sdkmanager \"{}\"`
+Cannot run: {}	เรียกใช้ไม่ได้: {}
+dependencies.android entries must look like com.example:library:1.0.0	รายการใน dependencies.android ต้องมีรูปแบบ com.example:library:1.0.0
+dependencies.windows entries need a package name and a version	รายการใน dependencies.windows ต้องมีชื่อแพ็กเกจและเวอร์ชัน
+Error ({}) {}	ข้อผิดพลาด ({}) {}
+\nThe following commands will install them:	\nคำสั่งต่อไปนี้จะติดตั้งให้:
+\n# Added by Ruvo\n{}\n	\n# Ruvo เพิ่มให้\n{}\n
+\nAdding to PATH: {}	\nกำลังเพิ่มลงใน PATH: {}
+There is no place to put the library	ไม่มีที่สำหรับวางไลบรารี
+Cannot check the compiler version. {}	ตรวจสอบเวอร์ชันคอมไพเลอร์ไม่ได้ {}
+{} failed.\n{}{}	{} ล้มเหลว\n{}{}
+The aar has no name	aar ไม่มีชื่อ
+Install a JDK	ติดตั้ง JDK
+{} has resources or native libraries ({}), so it cannot be used yet	{} มี resource หรือไลบรารีเนทีฟ ({}) จึงยังใช้ไม่ได้
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	dependencies.android ใน ruvo.json ต้องใช้ Gradle ให้เพิ่มลงใน PATH
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{} มี dll อยู่ จึงยังใช้ไม่ได้ ใช้ static library หรือแพ็กเกจที่มีแต่ header
+dependencies.windows does not support {}	dependencies.windows ไม่รองรับ {}
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	dependencies.windows ใน ruvo.json ต้องใช้ nuget.exe ให้เพิ่มลงใน PATH
+Cannot locate the CLI	หาตำแหน่ง CLI ไม่ได้
+Reusing the previously built native code ({})	ใช้โค้ดเนทีฟที่บิลด์ไว้ก่อนหน้านี้ซ้ำ ({})
+{} has no distribution host	{} ไม่มีโฮสต์สำหรับแจกจ่าย
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	ใช้ --format {} สำหรับการบิลด์ {} ในเครื่อง ที่นี่ไม่รองรับการสร้าง AAB/IPA สำหรับสโตร์และการเซ็นด้วยใบรับรองแจกจ่าย
+--release produces aab for Android and ipa for iOS	--release สร้าง aab สำหรับ Android และ ipa สำหรับ iOS
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	ไม่มี tsconfig.json ชี้ไปที่โปรเจกต์ที่สร้างด้วย ruvo init หากต้องการอัปเดตตัว CLI ให้รัน ruvo upgrade
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json ไม่ได้อ้างถึง ruvo ชี้ไปที่โปรเจกต์ที่สร้างด้วย ruvo init
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	ฟีเจอร์เนทีฟ • การตั้งค่า {} • ไฟล์ {} • การสั่น {} • การแจ้งเตือน {} • กล้อง {} • ตำแหน่งคร่าว ๆ {} • เครือข่าย {} • ที่เก็บข้อมูลปลอดภัย {} • ชีวมิติ {} • แชร์ {} • วิดเจ็ต {} • เสียง {} • วิดีโอ {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	ค่าการตั้งค่าต้องเป็นสตริง ตัวเลข บูลีน อาร์เรย์ หรือออบเจกต์
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{}\") โหลดไม่ได้ เขียนพาธที่สัมพัทธ์กับไฟล์ CSS
+accessor fields are not supported. Write get and set	ไม่รองรับฟิลด์ accessor ให้เขียน get และ set
+using declarations are not supported. Clean up with try and finally	ไม่รองรับการประกาศ using ให้เก็บกวาดด้วย try และ finally
+{} must be a UI component in every language, or functions in every language	{} ต้องเป็นคอมโพเนนต์ UI ในทุกภาษา หรือเป็นฟังก์ชันในทุกภาษา
+The callback of {} can receive only one value. Group them in a struct	callback ของ {} รับค่าได้ค่าเดียว ให้รวมไว้ใน struct
+Update the ruvo SDK of a generated project to the latest version	อัปเดต ruvo SDK ของโปรเจกต์ที่สร้างไว้ให้เป็นเวอร์ชันล่าสุด
+Device language	ภาษาของอุปกรณ์
+Use your device's language for Ruvo?	ใช้ภาษาของอุปกรณ์กับ Ruvo หรือไม่
+Yes	ใช่
+No, choose a language	ไม่ เลือกภาษา
+Choose the display language	เลือกภาษาที่แสดง
+Display language: {}	ภาษาที่แสดง: {}
+Run ruvo language <{}> to change it	รัน ruvo language <{}> เพื่อเปลี่ยน
+Cannot save the language setting	บันทึกการตั้งค่าภาษาไม่ได้
+Choose the display language of this CLI	เลือกภาษาที่แสดงของ CLI นี้
+The language (omit to choose with the arrow keys)	ภาษา (เว้นไว้เพื่อเลือกด้วยปุ่มลูกศร)
+Cannot load the font: {}: {}	โหลดฟอนต์ไม่ได้: {}: {}
+This format is not supported	ไม่รองรับรูปแบบนี้
+The file has not arrived	ไฟล์ยังมาไม่ถึง
+Cannot load the image: {}: {}	โหลดรูปภาพไม่ได้: {}: {}
+Showing without unsupported SVG features: {}: {}	แสดงโดยข้ามความสามารถ SVG ที่ไม่รองรับ: {}: {}
+Cannot load the temporary image	โหลดรูปภาพชั่วคราวไม่ได้
+Cannot read the Canvas commands: {}	อ่านคำสั่ง Canvas ไม่ได้: {}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas รับคำสั่งได้ไม่เกิน {} คำสั่ง ที่เหลือจะไม่ถูกวาด
+Cannot draw Canvas command {}: {}	วาดคำสั่ง Canvas {} ไม่ได้: {}
+opacity is not a number	opacity ไม่ใช่ตัวเลข
+points needs at least 2 points	points ต้องมีอย่างน้อย 2 จุด
+Coordinates must be between -{} and {}	พิกัดต้องอยู่ระหว่าง -{} ถึง {}
+{} must be between 0 and {}	{} ต้องอยู่ระหว่าง 0 ถึง {}
+dash accepts up to {} lengths	dash รับความยาวได้ไม่เกิน {} ค่า
+The dash total must be {} or more	ผลรวมของ dash ต้องเป็น {} ขึ้นไป
+Cannot read the gradient: {}	อ่านการไล่สีไม่ได้: {}
+A gradient needs 2 to {} colors	การไล่สีต้องมี 2 ถึง {} สี
+Gradient offsets must ascend from 0 to 1	ค่า offset ของการไล่สีต้องเรียงจากน้อยไปมากจาก 0 ถึง 1
+Cannot read the color: {}	อ่านสีไม่ได้: {}
+Unsupported condition: @media {}	เงื่อนไขที่ไม่รองรับ: @media {}
+Cannot read a name: @layer {}	อ่านชื่อไม่ได้: @layer {}
+Unsupported condition, cannot read: @supports {}	เงื่อนไขที่ไม่รองรับ อ่านไม่ได้: @supports {}
+Unsupported condition: @container {}	เงื่อนไขที่ไม่รองรับ: @container {}
+Unsupported rule: @{}	กฎที่ไม่รองรับ: @{}
+Malformed rule: {}	กฎมีรูปแบบผิด: {}
+Unsupported selector: {}	selector ที่ไม่รองรับ: {}
+Cannot read the declaration: {}	อ่านการประกาศไม่ได้: {}
+Unsupported value: {}	ค่าที่ไม่รองรับ: {}
+Unsupported property: {}	พร็อพเพอร์ตีที่ไม่รองรับ: {}
+@keyframes {} is malformed	@keyframes {} มีรูปแบบผิด
+Cannot read a position in @keyframes {}	อ่านตำแหน่งใน @keyframes {} ไม่ได้
+Cannot open resources.json. {}	เปิด resources.json ไม่ได้ {}
+The app failed to start	แอปเริ่มทำงานไม่สำเร็จ
+Too many logs; some were omitted	มีบันทึกมากเกินไป บางส่วนถูกละไว้
+Cannot start the download	เริ่มดาวน์โหลดไม่ได้
+Cannot download	ดาวน์โหลดไม่ได้
+Cannot read the JS result: {}	อ่านผลลัพธ์ JS ไม่ได้: {}
+style inside svg is not supported: {}: {}	ไม่รองรับ style ภายใน svg: {}: {}
+Cannot draw the svg element: {}	วาดอิลิเมนต์ svg ไม่ได้: {}
+svg elements cannot be drawn in this environment	สภาพแวดล้อมนี้วาดอิลิเมนต์ svg ไม่ได้
+Showing without unsupported svg element features: {}	แสดงโดยข้ามความสามารถของอิลิเมนต์ svg ที่ไม่รองรับ: {}
+Elements are nested more than {} levels, so deeper ones are not shown	อิลิเมนต์ซ้อนกันเกิน {} ชั้น ชั้นที่ลึกกว่าจึงไม่แสดง
+The command letter is missing	ไม่มีตัวอักษรคำสั่ง
+A path can have up to {} segments	path หนึ่งมีได้ไม่เกิน {} เซกเมนต์
+The first command must be M	คำสั่งแรกต้องเป็น M
+Unknown command	คำสั่งที่ไม่รู้จัก
+A number is missing	ขาดตัวเลข
+Cannot read a number	อ่านตัวเลขไม่ได้
+The coordinate is too large	พิกัดใหญ่เกินไป
+Expected 0 or 1	ต้องเป็น 0 หรือ 1
+Path character {}: {}	อักขระที่ {} ของ path: {}
+Widget {} cannot apply these settings: {}	วิดเจ็ต {} ใช้การตั้งค่าเหล่านี้ไม่ได้: {}
+percentage width and height	width และ height แบบเปอร์เซ็นต์
+size limits such as min-width	ขีดจำกัดขนาดเช่น min-width
+Missing separator	ไม่มีตัวคั่น
+Ended in the middle of {}	จบกลางคันใน {}
+There is extra data	มีข้อมูลเกินมา
+Installing the dependencies of the app with {}	กำลังติดตั้ง dependency ของแอปด้วย {}
+Cannot start {}. Install it, or choose another tool with --package-manager	ไม่สามารถเริ่ม {name} ได้ ให้ติดตั้ง หรือเลือกเครื่องมืออื่นด้วย --package-manager
+{} failed. Check the messages above	{} ล้มเหลว ดูข้อความด้านบน
+Downloading the Ruvo SDK {}	กำลังดาวน์โหลด Ruvo SDK {}
+Could not install the dependencies: {}	ติดตั้ง dependency ไม่ได้: {}
+Updating the ruvo SDK of the app	กำลังอัปเดต ruvo SDK ของแอป
+Could not update the SDK: {}	อัปเดต SDK ไม่ได้: {}
+Could not download everything. The first build needs a network connection	ดาวน์โหลดได้ไม่ครบ การบิลด์ครั้งแรกต้องเชื่อมต่อเครือข่าย
+Update the ruvo CLI itself to the latest version	อัปเดตตัว ruvo CLI เป็นเวอร์ชันล่าสุด
+Another ruvo comes first on PATH, so the version you run does not change	มี ruvo ตัวอื่นอยู่ก่อนใน PATH เวอร์ชันที่คุณรันจึงไม่เปลี่ยน
+Remove the ones you do not use, then open a new terminal	ลบตัวที่ไม่ใช้ แล้วเปิดเทอร์มินัลใหม่
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	อัปเดตด้วยวิธีเดียวกับที่ติดตั้ง: npm install -g, bun add -g, pnpm add -g หรือ yarn global add โดยระบุ @ruvodev/cli@latest
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	ซอร์สของ Ruvo ที่ใช้บิลด์ ruvo ตัวนี้ไม่มีแล้ว รัน cargo uninstall ruvo-cli แล้วตามด้วย npm install -g @ruvodev/cli
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	รันใน {}: git pull แล้วตามด้วย cargo install --locked --path crates/ruvo-cli
+{} is not UTF-8	{} ไม่ใช่ UTF-8
+The file changed while formatting {}	ไฟล์เปลี่ยนไประหว่างจัดรูปแบบ {}
+A src directory is required	ต้องมีโฟลเดอร์ src
+Checked {} files, {} differ	ตรวจ {} ไฟล์, แตกต่าง {} ไฟล์
+Checked {} files, {} formatted	ตรวจ {} ไฟล์, จัดรูปแบบแล้ว {} ไฟล์
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	ชื่อใน publicEnv ต้องขึ้นต้นด้วย RUVO_PUBLIC_ และใช้ได้เฉพาะ A-Z, 0-9 หรือ _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} ดูเหมือนชื่อของข้อมูลลับ ใครก็ตามที่มีแอปสามารถอ่านค่าใน publicEnv ได้
+publicEnv lists {} twice	publicEnv มี {} ซ้ำสองครั้ง
+{} has no value. Set it in .env or the environment	{} ไม่มีค่า กำหนดใน .env หรือตัวแปรสภาพแวดล้อม
+{} is not listed in publicEnv in ruvo.config.ts	{} ไม่ได้อยู่ใน publicEnv ของ ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	รองรับเฉพาะการเขียน import.meta.env.RUVO_PUBLIC_NAME โดยตรง
+The value of {} is not UTF-8	ค่าของ {} ไม่ใช่ UTF-8
+The value of {} must be one line of at most 8 KiB	ค่าของ {} ต้องเป็นบรรทัดเดียวและไม่เกิน 8 KiB
+{} must be a regular file of at most 64 KiB	{} ต้องเป็นไฟล์ปกติขนาดไม่เกิน 64 KiB
+{} line {} is not NAME=value	{}: บรรทัด {} ไม่ได้อยู่ในรูป NAME=value
+{} line {} has a quote that does not close	{}: บรรทัด {} มีเครื่องหมายคำพูดที่ไม่ได้ปิด
+{} line {} sets a name that an earlier line already set	{}: บรรทัด {} กำหนดชื่อที่บรรทัดก่อนหน้ากำหนดไว้แล้ว
+Restart ruvo dev to reload .env	เริ่ม ruvo dev ใหม่เพื่ออ่าน .env อีกครั้ง
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	ติดตั้ง ruvo {} ซึ่งเป็น SDK ที่ตรงกับ CLI นี้ไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง หรือติดตั้ง CLI ที่เผยแพร่แล้วด้วย npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	SDK ในซอร์สของ Ruvo ไม่ใช่เวอร์ชัน {}
+Updated ruvo to SDK {}	อัปเดต ruvo เป็น SDK {} แล้ว
+{} is not valid JSON	{} ไม่ใช่ JSON ที่ถูกต้อง
+Could not update the lock file: {}	อัปเดตไฟล์ล็อกไม่ได้: {}
+Cannot read package.json	อ่าน package.json ไม่ได้
+Private folder inside the project for the JS source map and the file digests of this build	โฟลเดอร์ส่วนตัวในโปรเจกต์สำหรับซอร์สแมป JS และค่าแฮชไฟล์ของบิลด์นี้
+Choose a --symbols folder outside the output so it is not distributed	เลือกโฟลเดอร์นอกเอาต์พุตสำหรับ --symbols เพื่อไม่ให้ถูกแจกจ่าย
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	กด r เพื่อโหลดใหม่, R เพื่อเริ่มแอปใหม่, c เพื่อคอมไพล์ใหม่, h เพื่อดูวิธีใช้, q เพื่อออก
+r: reload the screen from the start	r: โหลดหน้าจอใหม่ตั้งแต่ต้น
+R: restart the app	R: เริ่มแอปใหม่
+c: recompile everything and reload	c: คอมไพล์ทั้งหมดใหม่แล้วโหลดใหม่
+q: quit	q: ออก
+Reloading	กำลังโหลดใหม่
+Restarting the app	กำลังเริ่มแอปใหม่
+Recompiling everything	กำลังคอมไพล์ทั้งหมดใหม่
+Recompiled in {:.0} ms	คอมไพล์ใหม่เสร็จใน {} ms
+No Engine is connected	ไม่มี Engine ที่เชื่อมต่ออยู่
+Nothing to reload yet. Fix the error first	ยังไม่มีอะไรให้โหลดใหม่ โปรดแก้ข้อผิดพลาดก่อน
+Press R to try again	กด R เพื่อลองอีกครั้ง
+Press c to reload .env	กด c เพื่ออ่าน .env ใหม่
+No permission to write {}. Check the permissions, or close programs that use it	ไม่มีสิทธิ์เขียน {list} ให้ตรวจสอบสิทธิ์ หรือปิดโปรแกรมที่กำลังใช้อยู่
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	ไม่มีสิทธิ์เขียน {list} มักเกิดหลังจากใช้ sudo แก้ไขได้โดยเรียกใช้: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	ตัวจัดการแพ็กเกจสำหรับไลบรารีของแอป (ค่าเริ่มต้น: ตรวจจาก package.json และไฟล์ lock)
+Preparing the Yarn PnP packages for Ruvo	กำลังเตรียมแพ็กเกจ Yarn PnP สำหรับ Ruvo
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	เตรียมแพ็กเกจ Yarn PnP ไม่ได้ ให้รัน yarn install แล้วลองอีกครั้ง

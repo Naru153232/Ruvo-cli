@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>ja
+The first screen, which shows Hello Ruvo.	Hello Ruvo を表示する最初の画面。
+The web page the button opens. Replace it with the URL of your own site.	ボタンで開くウェブページ。自分のサイトの URL に置き換える。
+The names of the supported platforms, listed at the bottom of the screen.	画面の下に並べる、対応しているプラットフォームの名前。
+Opens the web page in the system browser. Where it cannot, only a log is left.	ウェブページを OS のブラウザで開く。開けない環境では記録だけを残す。
+Builds the screen.	画面を構築する。
+Could not open the web page	ウェブページを開けませんでした
+Beautiful apps for every device, from one TSX and CSS.	ひとつの TSX と CSS から、どの端末にも美しいアプリを。
+Open the website	ウェブサイトを開く
+Edit src/App.tsx to build your own screen.	src/App.tsx を編集して、自分の画面を作りましょう。
+Styles of the first screen, for both light and dark color schemes.	最初の画面のスタイル。明るい配色と暗い配色の両方に対応する。
+On a short landscape screen, reduce the vertical sizes.	横向きの低い画面では、縦の大きさを詰める。
+On a short screen, make the mascot and the spacing smaller.	縦が短い画面では、マスコットと間隔を小さくする。
+App settings. Every item is optional.	アプリの設定。どの項目も省略できます。
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS、Android、Windows、macOS 共通のアプリ ID。公開する前に、自分のドメインを逆順にした形へ変えます。
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	配布用の署名。書かなければ、手元で試すビルドにだけ署名します。パスワードは環境変数で渡します。
+The first file to run. It shows the screen written in App.tsx.	最初に実行するファイル。App.tsx に書いた画面を表示する。
+The first file to run. Without it, src/App.tsx is used.	最初に実行するファイル。省略すると src/App.tsx を使います。

@@ -1,0 +1,28 @@
+[package]
+name = "ruvo-shell-headless"
+description = "ウィンドウを使わずにアプリを動かし、画面を画像にする"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[dependencies]
+ruvo-dev-client.workspace = true
+ruvo-engine.workspace = true
+ruvo-js-quickjs.workspace = true
+ruvo-platform.workspace = true
+ruvo-protocol.workspace = true
+ruvo-render-cpu.workspace = true
+ruvo-svg.workspace = true
+ruvo-text-parley.workspace = true
+png = "0.18"
+
+[dev-dependencies]
+ruvo-compiler = { path = "../ruvo-compiler" }
+serde_json.workspace = true
+tempfile = "3"
+
+[[example]]
+name = "perf"
+test = true

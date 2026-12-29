@@ -1,0 +1,74 @@
+[package]
+name = "ruvo-shell-ios"
+description = "Ruvo を UIKit 上で動かす iOS / iPadOS 用のホスト"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[features]
+default = ["development"]
+development = ["svg", "storage", "files", "haptics", "notifications", "camera", "location", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "audio", "video", "ruvo-services-apple/development", "dep:ruvo-dev-client"]
+packaged = []
+# SVG の素材を含むアプリだけに入れる。
+svg = ["dep:ruvo-svg"]
+camera = ["dep:objc2-av-foundation"]
+notifications = ["dep:ruvo-notifications-apple"]
+location = ["dep:ruvo-location-apple"]
+network = ["services", "ruvo-services-apple/network"]
+websocket = ["services", "ruvo-services-apple/websocket"]
+secrets = ["services", "ruvo-services-apple/secrets"]
+biometrics = ["services", "ruvo-services-apple/biometrics"]
+share = ["services"]
+picker = ["services", "ruvo-services-apple/picker"]
+clipboard = ["services"]
+# 連絡先、カレンダー、写真、センサー、ライブアクティビティ、課金などの OS 固有の機能。
+# 中身は CLI がアプリに入れる Swift のライブラリで、ないアプリでは使えないと答える。
+native = ["services", "dep:ruvo-native-apple", "dep:base64"]
+# 上の4つに共通する依頼の受け渡し。直接は選ばない。
+services = ["dep:ruvo-services-apple"]
+audio = ["media"]
+video = ["media", "ruvo-media-apple/video"]
+# 音声と動画で共用する再生処理。直接は指定しない。
+media = ["dep:ruvo-media-apple"]
+# 同梱版だけが使う。開発版は全アプリで共用するため含めない。
+widgets = ["dep:ruvo-widgets-apple"]
+storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
+files = ["dep:ruvo-storage", "ruvo-storage/files"]
+haptics = ["dep:objc2-core-haptics"]
+
+[build-dependencies]
+ruvo-protocol.workspace = true
+
+[dependencies]
+ruvo-platform.workspace = true
+
+# UIKit との接続。iOS 以外では使わない。
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-av-foundation = { optional = true, version = "0.3", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat"] }
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-haptics = { optional = true, version = "0.3", default-features = false, features = ["std", "CHHapticDeviceCapability", "CHHapticEngine"] }
+objc2-foundation = "0.3"
+objc2-quartz-core = "0.3"
+objc2-ui-kit = "0.3"
+ruvo-engine.workspace = true
+ruvo-js-jsc.workspace = true
+ruvo-dev-client = { workspace = true, optional = true }
+base64 = { version = "0.22", optional = true }
+ruvo-render-cpu.workspace = true
+ruvo-render-apple.workspace = true
+ruvo-notifications-apple = { workspace = true, optional = true }
+ruvo-location-apple = { workspace = true, optional = true }
+ruvo-media-apple = { workspace = true, optional = true }
+ruvo-services-apple = { workspace = true, optional = true }
+ruvo-svg = { workspace = true, optional = true }
+ruvo-widgets-apple = { workspace = true, optional = true }
+ruvo-native-apple = { workspace = true, optional = true }
+ruvo-text-parley.workspace = true
+ruvo-storage = { workspace = true, optional = true }
+ruvo-protocol.workspace = true

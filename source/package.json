@@ -1,0 +1,19 @@
+{
+	"version": "0.1.23",
+	"license": "MIT",
+	"publishConfig": {
+		"access": "public"
+	},
+	"name": "@ruvodev/source",
+	"description": "Ruvo source used to build app hosts",
+	"files": [
+		"Cargo.toml",
+		"Cargo.lock",
+		"rust-toolchain.toml",
+		"crates",
+		"packages",
+		"docs",
+		"examples"
+	],
+	"preferUnplugged": true
+}

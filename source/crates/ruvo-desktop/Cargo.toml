@@ -1,0 +1,54 @@
+[package]
+name = "ruvo-desktop"
+description = "Windows と Linux のホストが共有する、OS に依存しない処理"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[features]
+default = []
+development = ["svg", "storage", "files", "native", "network", "websocket", "picker", "photos", "notifications", "audio", "video", "dep:ruvo-dev-client"]
+storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
+files = ["dep:ruvo-storage", "ruvo-storage/files"]
+# アプリの C++ のコードと、バックグラウンド処理。
+native = ["dep:libloading"]
+svg = ["dep:ruvo-svg"]
+# 通信、ファイルの選択、通知。結果は `native` の待ち行列で画面のスレッドに返す。
+network = ["native", "dep:ureq"]
+websocket = ["native", "dep:ruvo-websocket"]
+picker = ["native", "dep:rfd"]
+# 写真の選択と保存。ファイルの選択画面を使い、画像を JPEG に変換する。
+photos = ["picker", "dep:image", "dep:base64", "dep:windows-sys"]
+notifications = ["native", "dep:notify-rust"]
+# 音声と動画の再生。再生の本体は各ホストが持つ。
+media = []
+audio = ["media"]
+video = ["media"]
+# 読み上げ情報を AccessKit の木に直す。Windows と Linux のホストが使う。
+accessibility = ["dep:accesskit"]
+
+[dependencies]
+accesskit = { version = "0.25", optional = true }
+base64 = { version = "0.22", optional = true }
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"], optional = true }
+libloading = { version = "0.8", optional = true }
+notify-rust = { version = "4.19", optional = true }
+rfd = { version = "0.17", optional = true }
+ureq = { version = "3.6", default-features = false, features = ["gzip", "platform-verifier", "rustls"], optional = true }
+serde_json.workspace = true
+ruvo-dev-client = { workspace = true, optional = true }
+ruvo-engine.workspace = true
+ruvo-js-quickjs.workspace = true
+ruvo-platform.workspace = true
+ruvo-protocol.workspace = true
+ruvo-render-cpu.workspace = true
+ruvo-storage = { workspace = true, optional = true }
+ruvo-svg = { workspace = true, optional = true }
+ruvo-text-parley.workspace = true
+ruvo-websocket = { workspace = true, optional = true }
+
+# 移された「ピクチャ」フォルダの場所を OS に尋ねる。Windows だけで使う。
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", optional = true, features = ["Win32_System_Com", "Win32_UI_Shell"] }

@@ -1,0 +1,19 @@
+# iOS の OS 固有の機能 (連絡先、カレンダー、写真、センサー、ライブアクティビティ、購入など) を TS から使う。
+[package]
+name = "ruvo-native-apple"
+description = "Ruvo の OS 固有の機能を、アプリに入れた Swift のライブラリに渡す"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ruvo-platform.workspace = true
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+	"std", "NSBundle", "NSString",
+] }
+serde_json.workspace = true

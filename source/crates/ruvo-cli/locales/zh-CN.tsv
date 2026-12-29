@@ -1,0 +1,619 @@
+# CLI messages: English source<TAB>zh-CN. Keep `{}` in the same order as the source.
+Ruvo development tools	Ruvo 开发工具
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon 必须是边长至少 {} 像素的正方形 PNG（{} x {}）
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor 必须按 #RRGGBB 格式指定
+Image {} does not exist	图片 {} 不存在
+Images must be files inside the project: {}	图片必须是项目内的文件：{}
+Image {} must be 10 MiB or smaller	图片 {} 不能超过 10 MiB
+Image {} is not a PNG	图片 {} 不是 PNG
+A regular folder is required {}	需要普通文件夹 {}
+The cache lock file is invalid	缓存锁文件无效
+There is no place to store the cache	没有可存放缓存的位置
+The cache is in use. Quit the running Ruvo before cleaning up	缓存正在使用中。请先退出运行中的 Ruvo 再清理
+The cache is being cleaned up. Retry when it finishes	正在清理缓存。请在完成后重试
+The size changed while reading	读取过程中大小发生了变化
+Links and special files cannot be cached	链接和特殊文件无法缓存
+File name is not valid UTF-8	文件名不是有效的 UTF-8
+Cannot run rustc. Install Rust	无法运行 rustc。请安装 Rust
+rustc -Vv failed: {}	rustc -Vv 失败：{}
+rustc -Vv reported no host	rustc -Vv 未返回 host
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{} 中没有 crates/{}。请用 --source 或 RUVO_SOURCE 指向 Ruvo 源代码
+Cannot read {}	无法读取 {}
+Links in the build source cannot be cached: {}	构建源码中的链接无法缓存：{}
+The manifest is invalid	清单无效
+The manifest has an invalid name	清单中包含无效名称
+The artifact name is invalid	产物名称无效
+The artifact is invalid	产物无效
+The artifact contents changed	产物内容已改变
+Invalid cache location {} {}	缓存位置无效 {} {}
+Total size exceeds the limit	总大小超过上限
+{} • {} entries, {} bytes total, {} broken	{} • {} 项，共 {} 字节，损坏 {} 项
+The cache is corrupted. Run setup or build again for that target	缓存已损坏。请对该目标重新运行 setup 或 build
+Cannot verify the storage location	无法验证存放位置
+Unmanaged artifact	不受管理的产物
+There are unmanaged files	存在不受管理的文件
+Cannot clean up {} {}	无法清理 {} {}
+The host changed during inspection	检查过程中宿主发生了变化
+Failed to delete {} {}	删除失败 {} {}
+No cleanup candidates	没有可清理的候选项
+Deleted	已删除
+Candidate	候选
+Old version	旧版本
+Hosts total {} → {} • target {} • keeping the latest {}	宿主总计 {} → {} • 目标 {} • 保留 {} 个最新版本
+{} {} entries, {} ({} B)	{} {} 项，{}（{} B）
+Exceeds by {} bytes because the latest hosts are kept	因保留最新宿主，超出 {} 字节
+Nothing was deleted. Add --apply to the same options to delete.	未删除任何内容。要删除，请在相同选项上加 --apply。
+Size exceeds the limit	大小超过上限
+Cannot measure the size of {}	无法测量 {} 的大小
+{} {}  ({} B) • {} files, {} excluded	{} {}（{} B）• {} 个文件，排除 {} 个
+{} • total file length {} ({} B)	{} • 文件总长度 {}（{} B）
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	只能清理 engines 下的旧宿主。用 ruvo cache --prune 查看候选项。
+Cannot check {}	无法检查 {}
+{} must be a regular file	{} 必须是普通文件
+Cannot read {} as UTF-8	无法以 UTF-8 读取 {}
+Check the settings in {}	请检查 {} 中的设置
+name must be 1 to 60 characters, without surrounding spaces or control characters	name 必须为 1 到 60 个字符，且不含首尾空格或控制字符
+version must be three integers such as 1.0.0	version 必须是三个整数，例如 1.0.0
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId 必须是以字母开头、用点分隔的字母数字（如 com.example.myapp），且不能是开发用 ID
+permissions.location requires an appId specific to the app	permissions.location 需要该应用专属的 appId
+buildNumber must be an integer from 1 to 2100000000	buildNumber 必须是 1 到 2100000000 之间的整数
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	permissions.messages 的文本必须为 1 到 200 个字符，且不含首尾空格或控制字符
+links requires an appId specific to the app	links 需要该应用专属的 appId
+platforms must list at least one target without duplicates	platforms 必须至少列出一个目标且不重复
+platforms in {} does not include {}	{} 中的 platforms 不包含 {}
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	请将 <WidgetElement> 的 name、title 和 size 写成固定字符串。它们会在构建时注册到操作系统
+<WidgetElement> needs both name and title	<WidgetElement> 必须同时有 name 和 title
+size of <WidgetElement> must be small, medium or large	<WidgetElement> 的 size 必须是 small、medium 或 large
+Write <WidgetElement> at the top level, outside View and other elements	请将 <WidgetElement> 写在最外层，不要放在 View 等元素里面
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets 的 name 须以小写字母开头，由最多 40 个小写字母、数字或连字符组成
+Duplicate widgets name: {}	widgets 的 name 重复：{}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets 的 title 必须为 1 到 60 个字符，且不含首尾空格或控制字符
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	{} 不能在 infoPlist 中设置。请使用 NSCameraUsageDescription 之类的条目
+infoPlist {} must be a string, a boolean or an array of strings	infoPlist 的 {} 必须是字符串、布尔值或字符串数组
+{}\nStarting without native code	{}\n以不含原生代码的方式启动
+Waiting for the Engine to connect (Ctrl+C to quit)	正在等待 Engine 连接（按 Ctrl+C 退出）
+Restart ruvo dev to reload ruvo.config.ts	请重启 ruvo dev 以重新加载 ruvo.config.ts
+The app crashed ({})	应用崩溃了（{}）
+{}\nContinuing with the previous native code	{}\n继续使用之前的原生代码
+Native code changed, restarting the app	原生代码已更改，正在重启应用
+Cannot restart {}: {}\nIt will start again the next time native code is saved	无法重启 {}：{}\n下次保存原生代码时会再次启动
+Connected: {}	已连接：{}
+Disconnected: {}	已断开：{}
+The app exited	应用已退出
+Transform error {}:\n{}	转换错误 {}：\n{}
+Warning: {}	警告：{}
+Error ({}) {} {}{}	错误（{}）{} {}{}
+Unexpected device list format	设备列表格式异常
+Listing iOS devices requires macOS and Xcode	列出 iOS 设备需要 macOS 和 Xcode
+simctl failed. Check with ruvo doctor ios	simctl 失败。请用 ruvo doctor ios 检查
+Set ANDROID_HOME	请设置 ANDROID_HOME
+Android Emulator not found	未找到 Android Emulator
+Cannot list Android virtual devices	无法列出 Android 虚拟设备
+devices takes ios or android	devices 只接受 ios 或 android
+No virtual devices. Add one in Xcode or Android Studio.	没有虚拟设备。请在 Xcode 或 Android Studio 中添加。
+ (booting)	（启动中）
+\nSee the terminal for {} more.	\n其余 {} 条请查看终端。
+Check the type of the value you pass and the one that receives it.	请检查传入值的类型和接收方的类型。
+Check the import path and the letter case of file names.	请检查导入路径和文件名的大小写。
+Check for unmatched brackets or missing separators.	请检查是否有未配对的括号或缺少分隔符。
+Includes the types and runtime code the app uses	包含应用使用的类型和运行时代码
+Unset RUVO_SOURCE and --source to download it automatically	取消设置 RUVO_SOURCE 和 --source 即可自动下载
+Used to compile the development host	用于编译开发宿主
+Install the stable Rust toolchain	请安装稳定版 Rust 工具链
+Used to build the development host	用于构建开发宿主
+Check that Cargo is on PATH	请确认 Cargo 在 PATH 中
+Used for type checking in check and build	用于 check 和 build 的类型检查
+Run npm install in the app	请在应用中运行 npm install
+Used to compile for Apple operating systems	用于为 Apple 操作系统编译
+Install Xcode and the target SDK on a Mac	请在 Mac 上安装 Xcode 和目标 SDK
+Compiles for the simulator CPU	为模拟器 CPU 编译
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	在 Ruvo 源代码中运行 rustup target add，为本机 CPU 添加 iOS 模拟器目标
+The device where ruvo dev ios launches the app	ruvo dev ios 启动应用的设备
+Add an iOS simulator in Xcode	请在 Xcode 中添加 iOS 模拟器
+Compiles for the virtual device CPU	为虚拟设备 CPU 编译
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	在 Ruvo 源代码中运行 rustup target add，为虚拟设备 CPU 添加 Android 目标
+The device where ruvo dev android launches the app	ruvo dev android 启动应用的设备
+Create a virtual device with API 26 or later in Android Studio's Device Manager	请在 Android Studio 的 Device Manager 中创建 API 26 或更高版本的虚拟设备
+Used to create and sign the APK	用于创建并签名 APK
+Check the location and version of the JDK, SDK platform, build-tools and NDK	请检查 JDK、SDK platform、build-tools 和 NDK 的位置与版本
+Compiles the Java code of the Android host	编译 Android 宿主的 Java 代码
+Install a JDK and set JAVA_HOME	请安装 JDK 并设置 JAVA_HOME
+Used to install and launch on devices	用于在设备上安装和启动
+Set ANDROID_HOME to the Android SDK location	请将 ANDROID_HOME 设为 Android SDK 的位置
+Links Rust code for Android	为 Android 链接 Rust 代码
+Add NDK (Side by side) in SDK Manager	请在 SDK Manager 中添加 NDK (Side by side)
+Displays the ruvo dev web page	显示 ruvo dev web 的页面
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	请安装 Chrome 等浏览器。若已安装，可打开 ruvo dev web --no-open 给出的 URL
+The web host is compiled to WebAssembly	Web 宿主会编译为 WebAssembly
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	请在 Ruvo 源代码中运行 rustup target add wasm32-unknown-unknown
+The Linux host can only be built and run on Linux	Linux 宿主只能在 Linux 上构建和运行
+Not available on this OS. Diagnose on Linux	此操作系统不可用。请在 Linux 上诊断
+ruvo dev linux shows a window	ruvo dev linux 会显示窗口
+Run from a terminal logged in to a desktop session	请在已登录桌面会话的终端中运行
+C compiler	C 编译器
+Compiles the QuickJS JavaScript engine	编译 QuickJS JavaScript 引擎
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	请安装 gcc 或 clang。在 Debian 和 Ubuntu 上它们包含在 build-essential 中
+The Windows host can only be built and run on Windows	Windows 宿主只能在 Windows 上构建和运行
+Not available on this OS. Diagnose on Windows	此操作系统不可用。请在 Windows 上诊断
+MSVC and Windows SDK	MSVC 和 Windows SDK
+Builds the host and QuickJS with the MSVC linker	使用 MSVC 链接器构建宿主和 QuickJS
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	请从 Visual Studio Build Tools 安装“使用 C++ 的桌面开发”，并在开发者终端中运行
+Xcode and Apple SDKs are only available on macOS	Xcode 和 Apple SDK 仅在 macOS 上可用
+Not available on this OS. Diagnose on a Mac	此操作系统不可用。请在 Mac 上诊断
+ (optional)	（可选）
+  Reason: {}	  原因：{}
+  Fix: {}	  解决方法：{}
+Missing development tools • {}	缺少开发工具 • {}
+Check the missing development tools	请检查缺少的开发工具
+Using the previous target: {} (give one after ruvo dev to change it)	使用上次的目标：{}（在 ruvo dev 后指定即可更改）
+Could not save the current target ({})	无法保存本次目标（{}）
+There is no place to save	没有可保存的位置
+At most {} links are allowed	最多允许 {} 个链接
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	links {} 无法使用。请指定以小写字母开头的应用专属 scheme 和主机，例如 myapp://library
+Duplicate links entry {}	links 条目重复 {}
+Error: {}	错误：{}
+{} does not exist	{} 不存在
+Created {} ({} bytes) {}	已创建 {}（{} 字节）{}
+Ready: {}	已就绪：{}
+Saved: {}	已保存：{}
+No cache. Run ruvo setup {}	没有缓存。请运行 ruvo setup {}
+Preparing the engine for {}	正在为 {} 准备引擎
+Launching on {}	正在 {} 上启动
+The C++ file path is not valid UTF-8	C++ 文件路径不是有效的 UTF-8
+The library has no name	库没有名称
+Cannot create {}	无法创建 {}
+Install "Desktop development with C++" from Visual Studio Build Tools	请从 Visual Studio Build Tools 安装“使用 C++ 的桌面开发”
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	请安装 g++ 或 clang++（Ubuntu：sudo apt install g++）
+cl.exe not found. {}	未找到 cl.exe。{}
+There are two native code files named {}. Use a different file name	有两个名为 {} 的原生代码文件。请使用不同的文件名
+Compiling native code for {}	正在为 {} 编译原生代码
+Cannot run {}. {}	无法运行 {}。{}
+Cannot compile native code ({})\n{}{}	无法编译原生代码（{}）\n{}{}
+The output must be a relative path inside the project	输出必须是项目内的相对路径
+Invalid output name	输出名称无效
+The output is empty	输出为空
+Links cannot be used in the parents of the output	输出的上级目录中不能使用链接
+Invalid lock file	锁文件无效
+Another build is writing to the same place	另一个构建正在写入同一位置
+Cannot verify the output record. Choose another output	无法验证输出记录。请选择其他输出位置
+{} has unmanaged or modified files. Choose another --out-dir	{} 中有不受管理或已修改的文件。请另选 --out-dir
+There is no output	没有输出
+To delete: {}	待删除：{}
+Cannot restore the output. Check the backup at {}	无法恢复输出。请检查位于 {} 的备份
+Deleted {}	已删除 {}
+The output directory is missing	缺少输出目录
+Cannot restore the output. Check the backup at {}. {}	无法恢复输出。请检查位于 {} 的备份。{}
+Release builds for {} are not supported yet	尚不支持 {} 的发布构建
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	小组件和实时活动需要 {}.widgets 的描述文件，请设置 RUVO_IOS_WIDGET_PROVISIONING_PROFILE 或 signing.ios.widgetProvisioningProfile
+No build to delete	没有可删除的构建
+{} does not exist. Check ruvo doctor android	{} 不存在。请检查 ruvo doctor android
+Android CPU {} is not supported. Use arm64-v8a or x86_64	不支持 Android CPU {}。请使用 arm64-v8a 或 x86_64
+Cannot start adb	无法启动 adb
+adb devices failed	adb devices 失败
+adb {} failed. {}	adb {} 失败。{}
+Android did not finish booting in time	Android 未能及时完成启动
+Android 8.0 (API 26) or later is required	需要 Android 8.0（API 26）或更高版本
+Android virtual device {} • API {} • {}	Android 虚拟设备 {} • API {} • {}
+No usable virtual device. Check with ruvo devices android	没有可用的虚拟设备。请用 ruvo devices android 检查
+Starting Android virtual device {}	正在启动 Android 虚拟设备 {}
+The emulator exited while booting ({})	模拟器在启动过程中退出（{}）
+The virtual device did not connect in time	虚拟设备未能及时连接
+The APK for {} is signed with a local test key	{} 的 APK 使用本地测试密钥签名
+Specify an Android virtual device	请指定 Android 虚拟设备
+Invalid development URL	开发 URL 无效
+The destination is not local	目标地址不是本地地址
+Cannot install the APK. {} {}	无法安装 APK。{} {}
+Failed to launch on Android. {}	在 Android 上启动失败。{}
+adb has no standard input	adb 没有标准输入
+Could not send the connection settings to the virtual device	无法将连接设置发送到虚拟设备
+Cannot write the connection settings to the development APK	无法将连接设置写入开发版 APK
+The Android app exited or the device disconnected	Android 应用已退出或设备已断开
+There is no built executable	没有已构建的可执行文件
+Cannot run codesign	无法运行 codesign
+codesign failed. {}	codesign 失败。{}
+Cannot run plutil	无法运行 plutil
+Cannot set CFBundleURLTypes in Info.plist	无法在 Info.plist 中设置 CFBundleURLTypes
+Cannot set {} in Info.plist	无法在 Info.plist 中设置 {}
+Cannot remove {} from Info.plist	无法从 Info.plist 中删除 {}
+Cannot create the launch screen assets	无法创建启动屏幕资源
+icon is missing	缺少 icon
+The iOS --release icon must be a PNG without transparency	iOS --release 的图标必须是不透明的 PNG
+Cannot create the icon assets	无法创建图标资源
+Cannot run {}	无法运行 {}
+{} failed. {}{}	{} 失败。{}{}
+Install Xcode	请安装 Xcode
+Cannot run {}. Install Xcode	无法运行 {}。请安装 Xcode
+Could not build the library for OS features ({}): {}	无法构建系统功能库（{}）：{}
+Failed to create the widget ({}): {}	无法创建小组件（{}）：{}
+Distribution is not supported for this environment	此环境不支持分发
+Cannot start {}	无法启动 {}
+The host executable has no name	宿主可执行文件没有名称
+Cannot open port {}	无法打开端口 {}
+The cache path is not valid UTF-8	缓存路径不是有效的 UTF-8
+Cannot launch the app	无法启动应用
+Open the simulator screen with Device Hub or Simulator in Xcode	请用 Device Hub 或 Xcode 的 Simulator 打开模拟器屏幕
+Cannot run xcrun. Install Xcode	无法运行 xcrun。请安装 Xcode
+xcrun {} failed: {}	xcrun {} 失败：{}
+"{}" not found. Check with ruvo devices ios	未找到“{}”。请用 ruvo devices ios 检查
+No iPhone simulator. Add one in Xcode	没有 iPhone 模拟器。请在 Xcode 中添加
+The extension profile is missing	缺少扩展的描述文件
+Widgets need the same App Group in both the app and extension profiles	小组件要求应用和扩展的描述文件使用相同的 App Group
+The provisioning profile is not for appId ({})	描述文件与 appId（{}）不匹配
+Warning: this is a development profile. The App Store needs a distribution profile	警告：这是开发版描述文件。App Store 需要发布版描述文件
+Cannot read the Xcode version	无法读取 Xcode 版本
+Cannot read the Xcode build number	无法读取 Xcode 构建号
+{} failed. {}	{} 失败。{}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	运行和构建 macOS 应用需要装有 Xcode 的 Mac。请在 Mac 上运行此命令
+linux can only run on Linux	linux 只能在 Linux 上运行
+windows can only run on Windows	windows 只能在 Windows 上运行
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	运行和构建 iOS 应用需要装有 Xcode 的 Mac。请在 Mac 上运行此命令
+There is no built wasm	没有已构建的 wasm
+The web host file {} is missing	缺少 Web 宿主文件 {}
+The web host media.js is missing	缺少 Web 宿主的 media.js
+Open in your browser: {}	请在浏览器中打开：{}
+Cannot open the browser ({}). Open it manually: {}	无法打开浏览器（{}）。请手动打开：{}
+Opened the browser: http://{}/	已打开浏览器：http://{}/
+Put only regular files and directories in the web root	Web 根目录中只能放普通文件和目录
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	项目名称须以字母或数字开头，使用字母、数字、- 和 _（最多 100 个字符），且不能是保留名称
+Cannot create {}. Avoid existing files and check the parent directory	无法创建 {}。请避开已有文件并检查父目录
+Specify an existing directory	请指定已存在的目录
+Specify a directory	请指定目录
+{} already exists. Existing files are not overwritten	{} 已存在。不会覆盖现有文件
+Created {}.	已创建 {}。
+Next steps:	后续步骤：
+Documentation: https://ruvodev.com	文档：https://ruvodev.com
+Specify the app directory	请指定应用目录
+{} does not exist. Point --root to the app	{} 不存在。请用 --root 指向应用
+Cannot start TypeScript. Check Node.js and npm install	无法启动 TypeScript。请检查 Node.js 和 npm install
+Check passed • {} modules, {} CSS files	检查通过 • {} 个模块，{} 个 CSS 文件
+This project has no SDK record. Use a project made with ruvo init	此项目没有 SDK 记录。请使用由 ruvo init 创建的项目
+Updated types/ruvo to SDK {}	已将 types/ruvo 更新到 SDK {}
+Install TypeScript with npm install	请用 npm install 安装 TypeScript
+Cannot start Node.js	无法启动 Node.js
+Check the formatting result	请查看格式化结果
+TypeScript type check failed. Fix the places shown above	TypeScript 类型检查失败。请修复上面指出的位置
+Cannot start the development server	无法启动开发服务器
+Cannot generate random numbers: {}	无法生成随机数：{}
+Connection refused (protocol {} or the token differs)	连接被拒绝（协议 {} 或令牌不一致）
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	未配置签名。请设置环境变量 {} 或 ruvo.config.ts 中的 {}
+Cannot open {}	无法打开 {}
+--release requires an appId specific to the app	--release 需要该应用专属的 appId
+--release does not allow optimize debug	--release 不允许 optimize debug
+Set the keystore password in the environment variable {}	请在环境变量 {} 中设置密钥库密码
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release 需要 icon（1024 像素、不透明的 PNG）
+--release supports only ios and android	--release 仅支持 ios 和 android
+Fix the spelling or replace it with a supported property.	请修正拼写，或换成受支持的属性。
+Unsupported value	不支持的值
+Replace it with a supported value or unit.	请换成受支持的值或单位。
+Unsupported selector	不支持的选择器
+Use a class or a supported pseudo-class.	请使用类或受支持的伪类。
+Unsupported rule	不支持的规则
+Unsupported condition	不支持的条件
+Replace it with a supported at-rule and condition.	请换成受支持的 at 规则和条件。
+Check for missing parentheses, colons or semicolons.	请检查是否缺少括号、冒号或分号。
+Warning {}:{} {} {}	警告 {}:{} {} {}
+\n  Did you mean this property: {}	\n  您是否想用这个属性：{}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  解决方法：{}（docs/cli.md 中的“CSS warnings”）
+Type check failed. {}	类型检查失败。{}
+Cannot initialize TypeScript	无法初始化 TypeScript
+Cannot open the type check input	无法打开类型检查的输入
+Cannot open the type check output	无法打开类型检查的输出
+No response from TypeScript	TypeScript 没有响应
+Cannot read TypeScript diagnostics	无法读取 TypeScript 的诊断信息
+The output must be a .png file	输出必须是 .png 文件
+{} already exists	{} 已存在
+Cannot run the headless host	无法运行 headless 宿主
+The screen test failed	画面测试失败
+The screen was not drawn	画面未绘制
+The screen is blank	画面为空白
+Image saved {}	图片已保存 {}
+Test passed • {} actions, {} expectations	测试通过 • {} 个操作，{} 个期望
+Entry {} • release JS {} bytes	入口 {} • 发布版 JS {} 字节
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	原生功能 • 设置 {} • 文件 {} • 触感 {} • 通知 {} • 相机 {} • 大致位置 {} • 网络 {} • 机密信息 {} • 生物识别 {} • 分享 {} • 小组件 {} • 音频 {} • 视频 {}
+{} lazily evaluated • {}	{} 个延迟求值 • {}
+Cannot determine lazy evaluation targets	无法确定延迟求值的目标
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {} • 静态 {}（叶子 {}）• 动态 {}
+Each transformed file before compression	各转换文件压缩前的大小
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{}  {} 次  平均 {} ms  中位数 {} ms  p95 {} ms
+Cannot start file watching	无法开始监视文件
+Cannot watch {}	无法监视 {}
+File watching stopped	文件监视已停止
+require in CommonJS cannot load plain CSS. Use an import statement	CommonJS 的 require 无法加载普通 CSS。请使用 import 语句
+The config file must be 64 KiB or smaller	配置文件不得超过 64 KiB
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	请使用 ruvo/config 的 defineConfig，写成 export default defineConfig({ ... })
+The configuration must be an object	配置必须是对象
+The configuration is nested too deeply	配置嵌套过深
+Invalid string	无效的字符串
+Specify each array value directly	请直接指定数组的每个值
+Specify setting names and values directly	请直接指定设置名称和值
+A setting name is not allowed or duplicated	某个设置名称不允许使用或重复
+Setting values must be strings, booleans, arrays or objects	设置值必须是字符串、布尔值、数组或对象
+{}") cannot be loaded. Use a path relative to the CSS file	{}") 无法加载。请使用相对于 CSS 文件的路径
+Escapes in url("{}") are not supported. Write the file name as is	不支持 url("{}") 中的转义。请原样书写文件名
+url("{}") can only load images, fonts, audio and video ("{}")	url("{}") 只能加载图片、字体、音频和视频（"{}"）
+No default export of a function returning the screen. Write `export default function App() { … }`	没有默认导出返回画面的函数。请写 `export default function App() { … }`
+The default export is a class. Default export a function returning the screen	默认导出是一个类。请默认导出返回画面的函数
+A leading #! line is not supported. Remove it	不支持开头的 #! 行。请删除
+for await at the module top level is not supported. Put it inside an async function	不支持模块顶层的 for await。请放入 async 函数中
+Decorators are not supported	不支持装饰器
+The entry must be a .ts / .tsx / .js / .jsx file	入口必须是 .ts / .tsx / .js / .jsx 文件
+cannot read the @import conditions: {}	无法读取 @import 的条件: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	原生代码文件名须为可用作类名的字母数字，最多 {} 个字符
+There are two {}. Give functions called from TS different names	有两个 {}。请为从 TS 调用的函数取不同的名称
+Make the number of arguments of {} match the implementations in other languages	请让 {} 的参数个数与其他语言的实现一致
+Cannot write type declarations: {}	无法写入类型声明：{}
+public func hello() -> String {{ ... }} inside or outside class {}	在类 {} 内部或外部写 public func hello() -> String {{ ... }}
+fun hello(): String {{ ... }} inside or outside class {}	在类 {} 内部或外部写 fun hello(): String {{ ... }}
+public String hello() {{ ... }} inside public class {}	在 public class {} 内部写 public String hello() {{ ... }}
+No function callable from TS. Write it like {}	没有可从 TS 调用的函数。请按 {} 的方式编写
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	无法从 TS 调用 {}。请使用以字母开头的字母数字名称
+{} collides with a name used in TS. Use a different name	{} 与 TS 中使用的名称冲突。请使用其他名称
+suspend functions cannot be called. A normal function runs on a thread other than the screen	无法调用 suspend 函数。普通函数会在界面以外的线程上运行
+Functions with type parameters cannot be called from TS	带类型参数的函数无法从 TS 调用
+Cannot read the function arguments	无法读取函数参数
+Extension functions and functions with type parameters cannot be called from TS	扩展函数和带类型参数的函数无法从 TS 调用
+Cannot read the type of argument {}	无法读取参数 {} 的类型
+Variadic argument {} cannot be used. Use an array	无法使用可变参数 {}。请使用数组
+Methods with type parameters cannot be called from TS	带类型参数的方法无法从 TS 调用
+Cannot read argument {}	无法读取参数 {}
+Put RUVO_EXPORT on functions outside classes and namespaces	请将 RUVO_EXPORT 放在类和命名空间之外的函数上
+Cannot read the return type and name of the function	无法读取函数的返回类型和名称
+Give argument {} a type and a name	请为参数 {} 指定类型和名称
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} 无法与 TS 交换。请使用数字、字符串、布尔值、数组或字典
+Import native code "{}" without an extension	导入原生代码“{}”时不要带扩展名
+Specify a relative path inside the project	请指定项目内的相对路径
+Files whose names start with a dot cannot be imported	无法导入名称以点开头的文件
+Cannot check the file ({})	无法检查文件（{}）
+Files and directories outside the project cannot be loaded	无法加载项目外的文件和目录
+Cannot resolve a CommonJS dependency: {}	无法解析 CommonJS 依赖：{}
+Root directory of the app	应用的根目录
+The first file to run	最先运行的文件
+Press buttons whose label or aria-label matches, in order (repeatable)	按顺序按下label 或 aria-label 匹配的按钮（可重复指定）
+Check that the screen after the actions contains this exact text or label (repeatable)	检查操作后的画面是否包含完全一致的文字或标签（可重复指定）
+Logical screen size	逻辑屏幕尺寸
+Tap x,y coordinates in order (after --press)	按顺序点击 x,y 坐标（在 --press 之后）
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	从 x1,y1 拖动鼠标到 x2,y2，按住 1 秒后松开（在 --press 之后）
+Check that the last selected text matches	检查最后选中的文字是否匹配
+Save the screen after the actions to a new PNG	将操作后的画面保存为新的 PNG
+Use only a headless host already set up	只使用已准备好的 headless 宿主
+Output results and diagnostics as JSON	以 JSON 输出结果和诊断
+Location of the Ruvo source (default: where this ruvo was built)	Ruvo 源代码的位置（默认：构建此 ruvo 的位置）
+Create a Hello Ruvo project; without a name, use the current folder	创建 Hello Ruvo 项目；省略名称时使用当前文件夹
+Folder to create; if it exists, initialize inside it	要创建的文件夹；若已存在则在其中初始化
+After type checking, render the screen without a window and test buttons and text	类型检查后，不打开窗口绘制画面，测试按钮和显示内容
+Show the size of transformed files and release JavaScript	显示转换后文件和发布版 JavaScript 的大小
+Measure app transform time, excluding type check and rendering	测量应用转换时间（不含类型检查和渲染）
+Delete files in the default dist that are unchanged since generation	删除默认 dist 中自生成后未被修改的文件
+Show targets without deleting	只显示将删除的项目，不实际删除
+List cached hosts, usage, or old generations to clean up	列出已缓存宿主、使用量或可清理的旧版本
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	用 TypeScript 语言服务格式化 src 中的 TS / JS 和 ruvo.config.ts
+Check whether formatting is needed without changing files	只检查是否需要格式化，不修改文件
+Update types/ruvo of a generated project to this CLI's SDK	将生成项目的 types/ruvo 更新到此 CLI 的 SDK
+Type check TypeScript including unused declarations and missing returns	对 TypeScript 做类型检查，包括未使用的声明和遗漏的返回值
+Show names and identifiers of available virtual devices	显示可用虚拟设备的名称和标识符
+Diagnose development tools and SDKs	诊断开发工具和 SDK
+Check TypeScript types, TSX and CSS, and dependencies	检查 TypeScript 类型、TSX 和 CSS 以及依赖
+Build an app that does not connect to the development server	构建不连接开发服务器的应用
+Output directory inside the project (default: dist/<platform>)	项目内的输出目录（默认：dist/<platform>）
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	输出格式（Android 为 apk，macOS 和 iOS Simulator 为 app，Web 为 html）
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	生成应用商店提交格式（Android 为 AAB，iOS 为 IPA），并用指定密钥签名
+Show the CLI version	显示 CLI 版本
+Precompile the engine and save it to the cache	预编译引擎并保存到缓存
+Launch the cached engine and update the screen on every save	启动缓存的引擎，每次保存都更新画面
+Give several to apply each save to all of them	指定多个时，每次保存会应用到全部
+The app project	应用项目
+The first file to run (relative to the project)	最先运行的文件（相对于项目）
+Forbid a first build and use only artifacts already set up	禁止首次构建，只使用已准备好的产物
+No screen (for checking behavior).	无画面（用于检查行为）。
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	iOS 模拟器名称或 UDID，或 Android AVD 名称或模拟器 ID（不带值时从列表中选择）
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	要从列表中选择，请在交互式终端中指定 ios 或 android 其中之一。名称可用 ruvo devices 查看
+Choose a device	选择设备
+No device was chosen	未选择任何设备
+The device chosen with `--device` last time, kept per target.	上次用 `--device` 选择的设备，按目标分别记忆。
+web: port to serve on (default: any free port)	web：服务端口（默认：任意空闲端口）
+Start without opening the web browser or the iOS simulator screen	启动时不打开浏览器或 iOS 模拟器画面
+Disable only the automatic browser launch in the settings.	仅禁用设置中的自动打开浏览器。
+Storage scope name the CLI derives from the real project location.	CLI 根据项目实际位置生成的存储范围名称。
+web: browser to open (chrome, safari, firefox, edge)	web：要打开的浏览器（chrome、safari、firefox、edge）
+Limit listing and cleanup of hosts to one target	将宿主的列出和清理限定到一个目标
+Verify artifacts against the hashes recorded when saved	按保存时记录的哈希值验证产物
+Total the file lengths of all hosts and Cargo intermediates	汇总所有宿主和 Cargo 中间文件的长度
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	保留每种构建的最新版，将旧版列为候选（默认 1024 MiB）
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	清理后宿主总大小的目标值。即使为 0 也保留每种的最新版
+Recompute candidates and actually delete old hosts that pass verification	重新计算候选，并实际删除通过验证的旧宿主
+Output check results in a machine-readable form	以机器可读的形式输出检查结果
+Approve installing missing tools without asking	无需询问即同意安装缺少的工具
+Used for type checking and npm packages	用于类型检查和 npm 包
+Install Node.js 22 or later	请安装 Node.js 22 或更高版本
+  Install: {}	  安装：{}
+  Download: {}	  下载：{}
+These commands will run:	将运行以下命令：
+Run them? [y/N]	是否运行？[y/N]
+Skipped. To install it yourself see {}	已跳过。如需自行安装，请参见 {}
+Installation failed: {}	安装失败：{}
+Installed. If it is not picked up, reopen the terminal	已安装。如果未被识别，请重新打开终端
+\nRun ruvo doctor to install what is missing, with your permission	\n运行 ruvo doctor，经您同意后安装缺少的工具
+\nChecked again after installing	\n安装后再次检查
+Add ruvo and other tools to the terminal PATH, with your permission	经您同意后，将 ruvo 等工具添加到终端的 PATH
+Adding to PATH: {}	正在添加到 PATH：{}
+  The following line will be appended to {}	  下面这一行将追加到 {}
+Add it? [y/N]	是否添加？[y/N]
+Added. Reopen the terminal to use it	已添加。请重新打开终端后使用
+Could not add to PATH: {}	无法添加到 PATH：{}
+a single classes.dex	单个 classes.dex
+Check the host Java sources.	请检查宿主的 Java 源代码。
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool（可用 RUVO_BUNDLETOOL 指定 jar 的位置）
+the Kotlin compiler	Kotlin 编译器
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	请安装 Android Studio、将 kotlinc 加入 PATH，或将 KOTLIN_HOME 设为其位置。
+Not an Android shared library	不是 Android 共享库
+Not a library for {}	不是 {} 用的库
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	不支持 16 KB 页面（对齐为 {} 字节）。请向链接器传递 -Wl,-z,max-page-size=16384
+Could not find {}. {}	找不到 {}。{}
+{} failed:\n{}	{} 失败：\n{}
+the home directory	主目录
+Set HOME.	请设置 HOME。
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	用法：ruvo-android-package <arm64-v8a|x86_64> <output.apk>
+The CPU must be arm64-v8a or x86_64	CPU 必须是 arm64-v8a 或 x86_64
+Could not build the host	无法构建宿主
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	请用 Android Studio 安装 SDK，或将 ANDROID_HOME 设为其位置。
+Android SDK build-tools (35 or later)	Android SDK build-tools（35 或更高）
+Android SDK platform (35 or later)	Android SDK platform（35 或更高）
+Android NDK clang	Android NDK clang
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	请用 Android Studio 的 SDK Manager 或 `sdkmanager \"{}\"` 安装。
+Cannot run: {}	无法运行：{}
+dependencies.android entries must look like com.example:library:1.0.0	dependencies.android 须按 com.example:library:1.0.0 的格式指定
+dependencies.windows entries need a package name and a version	dependencies.windows 须指定包名和版本
+Error ({}) {}	错误（{}）{}
+\nThe following commands will install them:	\n将用以下命令安装：
+\n# Added by Ruvo\n{}\n	\n# 由 Ruvo 添加\n{}\n
+\nAdding to PATH: {}	\n正在添加到 PATH：{}
+There is no place to put the library	没有可放置库的位置
+Cannot check the compiler version. {}	无法检查编译器版本。{}
+{} failed.\n{}{}	{} 失败。\n{}{}
+The aar has no name	aar 没有名称
+Install a JDK	请安装 JDK
+{} has resources or native libraries ({}), so it cannot be used yet	{} 含有资源或原生库（{}），暂时无法使用
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	ruvo.json 的 dependencies.android 需要 Gradle。请将其加入 PATH
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{} 含有 dll，暂时无法使用。请使用静态库或仅头文件的包
+dependencies.windows does not support {}	dependencies.windows 不支持 {}
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	ruvo.json 的 dependencies.windows 需要 nuget.exe。请将其加入 PATH
+Cannot locate the CLI	无法定位 CLI
+Reusing the previously built native code ({})	复用之前构建的原生代码（{}）
+{} has no distribution host	{} 没有分发用宿主
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	请使用 --format {} 进行本地 {} 构建。此处不支持商店用 AAB/IPA 输出和分发证书签名
+--release produces aab for Android and ipa for iOS	--release 为 Android 生成 aab，为 iOS 生成 ipa
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	缺少 tsconfig.json。请指向用 ruvo init 创建的项目。要更新 CLI 本身，请运行 ruvo upgrade
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json 未依赖 ruvo。请指向用 ruvo init 创建的项目
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	原生功能 • 设置 {} • 文件 {} • 触感 {} • 通知 {} • 相机 {} • 粗略位置 {} • 网络 {} • 安全存储 {} • 生物识别 {} • 分享 {} • 小组件 {} • 音频 {} • 视频 {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	配置值必须是字符串、数字、布尔值、数组或对象
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{}\") 无法加载。请写相对于 CSS 文件的路径
+accessor fields are not supported. Write get and set	不支持 accessor 字段。请编写 get 和 set
+using declarations are not supported. Clean up with try and finally	不支持 using 声明。请用 try 和 finally 清理
+{} must be a UI component in every language, or functions in every language	{} 在所有语言中必须都是 UI 组件，或都是函数
+The callback of {} can receive only one value. Group them in a struct	{} 的回调只能接收一个值。请将它们组合为结构体
+Update the ruvo SDK of a generated project to the latest version	将生成项目的 ruvo SDK 更新到最新版本
+Device language	设备语言
+Use your device's language for Ruvo?	Ruvo 是否跟随设备语言显示？
+Yes	是
+No, choose a language	否，选择语言
+Choose the display language	请选择显示语言
+Display language: {}	显示语言：{}
+Run ruvo language <{}> to change it	运行 ruvo language <{}> 可更改
+Cannot save the language setting	无法保存语言设置
+Choose the display language of this CLI	选择此 CLI 的显示语言
+The language (omit to choose with the arrow keys)	语言（省略时用方向键选择）
+Cannot load the font: {}: {}	无法加载字体：{}：{}
+This format is not supported	不支持此格式
+The file has not arrived	文件尚未到达
+Cannot load the image: {}: {}	无法加载图片：{}：{}
+Showing without unsupported SVG features: {}: {}	忽略不支持的 SVG 功能进行显示：{}：{}
+Cannot load the temporary image	无法加载临时图片
+Cannot read the Canvas commands: {}	无法读取 Canvas 指令：{}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas 最多接受 {} 条指令。其余不会绘制
+Cannot draw Canvas command {}: {}	无法绘制第 {} 条 Canvas 指令：{}
+opacity is not a number	opacity 不是数字
+points needs at least 2 points	points 至少需要 2 个点
+Coordinates must be between -{} and {}	坐标必须在 -{} 到 {} 之间
+{} must be between 0 and {}	{} 必须在 0 到 {} 之间
+dash accepts up to {} lengths	dash 最多接受 {} 个长度
+The dash total must be {} or more	dash 的总和必须不小于 {}
+Cannot read the gradient: {}	无法读取渐变：{}
+A gradient needs 2 to {} colors	渐变需要 2 到 {} 种颜色
+Gradient offsets must ascend from 0 to 1	渐变的 offset 必须从 0 到 1 递增
+Cannot read the color: {}	无法读取颜色：{}
+Unsupported condition: @media {}	不支持的条件：@media {}
+Cannot read a name: @layer {}	无法读取名称：@layer {}
+Unsupported condition, cannot read: @supports {}	不支持的条件，无法读取：@supports {}
+Unsupported condition: @container {}	不支持的条件：@container {}
+Unsupported rule: @{}	不支持的规则：@{}
+Malformed rule: {}	规则格式错误：{}
+Unsupported selector: {}	不支持的选择器：{}
+Cannot read the declaration: {}	无法读取声明：{}
+Unsupported value: {}	不支持的值：{}
+Unsupported property: {}	不支持的属性：{}
+@keyframes {} is malformed	@keyframes {} 格式错误
+Cannot read a position in @keyframes {}	无法读取 @keyframes {} 中的位置
+Cannot open resources.json. {}	无法打开 resources.json。{}
+The app failed to start	应用启动失败
+Too many logs; some were omitted	日志过多，已省略部分
+Cannot start the download	无法开始下载
+Cannot download	无法下载
+Cannot read the JS result: {}	无法读取 JS 结果：{}
+style inside svg is not supported: {}: {}	不支持 svg 内的 style：{}：{}
+Cannot draw the svg element: {}	无法绘制 svg 元素：{}
+svg elements cannot be drawn in this environment	此环境无法绘制 svg 元素
+Showing without unsupported svg element features: {}	忽略不支持的 svg 元素功能进行显示：{}
+Elements are nested more than {} levels, so deeper ones are not shown	元素嵌套超过 {} 层，更深层的不显示
+The command letter is missing	缺少指令字母
+A path can have up to {} segments	路径最多 {} 段
+The first command must be M	第一条指令必须是 M
+Unknown command	未知指令
+A number is missing	缺少数字
+Cannot read a number	无法读取数字
+The coordinate is too large	坐标过大
+Expected 0 or 1	应为 0 或 1
+Path character {}: {}	路径第 {} 个字符：{}
+Widget {} cannot apply these settings: {}	小组件 {} 无法应用以下设置：{}
+percentage width and height	百分比宽度和高度
+size limits such as min-width	min-width 等尺寸限制
+Missing separator	缺少分隔符
+Ended in the middle of {}	在 {} 中途结束
+There is extra data	存在多余数据
+Installing the dependencies of the app with {}	正在用 {} 安装应用的依赖
+Cannot start {}. Install it, or choose another tool with --package-manager	无法启动 {name}。请安装它，或用 --package-manager 指定其他工具
+{} failed. Check the messages above	{} 失败。请查看上面的信息
+Downloading the Ruvo SDK {}	正在下载 Ruvo SDK {}
+Could not install the dependencies: {}	无法安装依赖：{}
+Updating the ruvo SDK of the app	正在更新应用的 ruvo SDK
+Could not update the SDK: {}	无法更新 SDK：{}
+Could not download everything. The first build needs a network connection	未能全部下载。首次构建需要网络连接
+Update the ruvo CLI itself to the latest version	将 ruvo CLI 本身更新到最新版本
+Another ruvo comes first on PATH, so the version you run does not change	PATH 中有另一个 ruvo 排在前面，因此您运行的版本不会改变
+Remove the ones you do not use, then open a new terminal	请删除不使用的那个，然后打开新终端
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	请按安装时的方式更新：npm install -g、bun add -g、pnpm add -g 或 yarn global add，指定 @ruvodev/cli@latest
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	构建此 ruvo 所用的 Ruvo 源代码已不存在。请运行 cargo uninstall ruvo-cli，然后运行 npm install -g @ruvodev/cli
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	请在 {} 中运行：git pull，然后 cargo install --locked --path crates/ruvo-cli
+{} is not UTF-8	{} 不是 UTF-8
+The file changed while formatting {}	格式化过程中文件发生了变化 {}
+A src directory is required	需要 src 目录
+Checked {} files, {} differ	已检查 {} 个文件，{} 个有差异
+Checked {} files, {} formatted	已检查 {} 个文件，已格式化 {} 个
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv 中的名称必须以 RUVO_PUBLIC_ 开头，且只能使用 A-Z、0-9 或 _
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} 看起来是机密信息的名称。任何拿到应用的人都能读取 publicEnv 的值
+publicEnv lists {} twice	publicEnv 中 {} 出现了两次
+{} has no value. Set it in .env or the environment	{} 没有值。请在 .env 或环境变量中设置
+{} is not listed in publicEnv in ruvo.config.ts	{} 未在 ruvo.config.ts 的 publicEnv 中登记
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	只支持直接写作 import.meta.env.RUVO_PUBLIC_NAME 的形式
+The value of {} is not UTF-8	{} 的值不是 UTF-8
+The value of {} must be one line of at most 8 KiB	{} 的值必须是不超过 8 KiB 的单行文本
+{} must be a regular file of at most 64 KiB	{} 必须是不超过 64 KiB 的普通文件
+{} line {} is not NAME=value	{} 第 {} 行不是 NAME=value 的格式
+{} line {} has a quote that does not close	{} 第 {} 行的引号没有闭合
+{} line {} sets a name that an earlier line already set	{} 第 {} 行设置了前面某行已设置过的名称
+Restart ruvo dev to reload .env	请重新启动 ruvo dev 以重新读取 .env
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	无法安装与此 CLI 匹配的 SDK：ruvo {}。请检查网络后重试，或用 npm install -g @ruvodev/cli@latest 安装已发布的 CLI
+The SDK in the Ruvo source is not version {}	Ruvo 源代码中的 SDK 版本不是 {}
+Updated ruvo to SDK {}	已将 ruvo 更新到 SDK {}
+{} is not valid JSON	{} 不是有效的 JSON
+Could not update the lock file: {}	无法更新锁定文件：{}
+Cannot read package.json	无法读取 package.json
+Private folder inside the project for the JS source map and the file digests of this build	项目内的私有文件夹，用于存放此构建的 JS 源映射和文件校验值
+Choose a --symbols folder outside the output so it is not distributed	请为 --symbols 选择输出目录之外的文件夹，以免被分发
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	按 r 重新加载，R 重启应用，c 重新编译，h 查看帮助，q 退出
+r: reload the screen from the start	r：从头重新加载画面
+R: restart the app	R：重启应用
+c: recompile everything and reload	c：全部重新编译并重新加载
+q: quit	q：退出
+Reloading	正在重新加载
+Restarting the app	正在重启应用
+Recompiling everything	正在全部重新编译
+Recompiled in {:.0} ms	重新编译完成，用时 {} ms
+No Engine is connected	没有已连接的 Engine
+Nothing to reload yet. Fix the error first	还没有可重新加载的内容。请先修复错误
+Press R to try again	按 R 重试
+Press c to reload .env	按 c 重新读取 .env
+No permission to write {}. Check the permissions, or close programs that use it	没有写入 {list} 的权限。请检查权限，或关闭正在使用它的程序
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	没有写入 {list} 的权限。使用 sudo 之后常会出现这种情况。运行以下命令即可修复：sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	安装应用依赖的包管理器（默认根据 package.json 和锁文件判断）
+Preparing the Yarn PnP packages for Ruvo	正在为 Ruvo 准备 Yarn PnP 的包
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	无法准备 Yarn PnP 的包。请运行 yarn install 后重试

@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>ar
+The first screen, which shows Hello Ruvo.	الشاشة الأولى التي تعرض Hello Ruvo.
+The web page the button opens. Replace it with the URL of your own site.	صفحة الويب التي يفتحها الزر. استبدلها برابط موقعك.
+The names of the supported platforms, listed at the bottom of the screen.	أسماء المنصات المدعومة، معروضة أسفل الشاشة.
+Opens the web page in the system browser. Where it cannot, only a log is left.	يفتح صفحة الويب في متصفح النظام. إن تعذّر ذلك، يُكتفى بكتابة رسالة في السجل.
+Builds the screen.	يبني الشاشة.
+Could not open the web page	تعذّر فتح صفحة الويب
+Beautiful apps for every device, from one TSX and CSS.	تطبيقات جميلة لكل جهاز، من ملف TSX وCSS واحد.
+Open the website	افتح الموقع
+Edit src/App.tsx to build your own screen.	عدّل src/App.tsx لبناء شاشتك الخاصة.
+Styles of the first screen, for both light and dark color schemes.	أنماط الشاشة الأولى، لنظامَي الألوان الفاتح والداكن.
+On a short landscape screen, reduce the vertical sizes.	في الشاشة الأفقية القصيرة، تُصغَّر الأحجام الرأسية.
+On a short screen, make the mascot and the spacing smaller.	في الشاشة القصيرة، تُصغَّر التميمة والمسافات.
+App settings. Every item is optional.	إعدادات التطبيق. كل العناصر اختيارية.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	معرّف التطبيق لأنظمة iOS وAndroid وWindows وmacOS. غيّره إلى نطاقك الخاص قبل النشر.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	التوقيع للتوزيع. من دونه تُوقَّع نسخ الاختبار المحلية فقط. تُمرَّر كلمات المرور عبر متغيرات البيئة.
+The first file to run. It shows the screen written in App.tsx.	أول ملف يتم تشغيله. يعرض الشاشة المكتوبة في App.tsx.
+The first file to run. Without it, src/App.tsx is used.	أول ملف يتم تشغيله. إذا لم يُحدَّد يُستخدم src/App.tsx.

@@ -1,0 +1,647 @@
+//! 要素に当てはまる宣言を集め、優先順位の順に反映してスタイルを決める。
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use ruvo_platform::{Size, Viewport};
+
+use super::apply::{Applied, Context, apply};
+use super::copy::copy_property;
+use super::media::Facts;
+use super::selector::{Element, OuterNames, Specificity};
+use super::sheet::{ANONYMOUS, Declaration, Keyframes, Rule, Sheet, parse_sheet};
+use super::style::{Display, LayoutStyle, PaintStyle, Style, TextScale};
+use super::token::{Tok, Vars, expand_vars, has_container_unit, has_keyword};
+use super::value::Units;
+
+/// すべてのスタイルシート。最初の1つはEngineの既定のスタイル。
+pub struct StyleSet {
+	default: Sheet,
+	/// 届いた順。後のものほど優先する。
+	sheets: Vec<Source>,
+	/// 兄弟の増減で結果が変わりうるセレクターがあるか。
+	pub depends_on_siblings: bool,
+	/// `@container` があるか。
+	pub has_containers: bool,
+	/// `@media (platform: ...)` で調べるホストの名前。
+	platform: String,
+	/// `@layer` の、弱い順の番号。
+	layers: Layers,
+}
+
+impl StyleSet {
+	/// 既定と今のシートで、祖先か兄弟の条件に使う名前を返す。
+	pub fn outer_names(&self) -> OuterNames {
+		let mut found = OuterNames::default();
+		let own = self.sheets.iter().flat_map(|source| &source.sheet.rules);
+
+		for rule in self.default.rules.iter().chain(own) {
+			for selector in rule.selectors.iter() {
+				selector.collect_outer(false, &mut found);
+			}
+		}
+
+		found
+	}
+}
+
+/// 層の名前ごとの、1から始まる弱い順の番号。名前は `layer_key` で作る。
+type Layers = HashMap<String, usize>;
+
+/// 1つのファイルの、元のCSSと解析した結果。
+struct Source {
+	id: String,
+	css: String,
+	sheet: Sheet,
+}
+
+/// ある時点の、アプリのルールとキーフレーム。中身は共有するので写しは小さい。
+pub struct Snapshot {
+	rules: Vec<Rule>,
+	keyframes: Vec<Keyframes>,
+	layers: Layers,
+}
+
+/// 宣言を読むときの、要素の周りの値。
+#[derive(Clone, Copy)]
+pub struct Around<'a> {
+	pub parent: &'a Style,
+	/// 根の文字の大きさ。根自身では `None`。
+	pub root_font_size: Option<f32>,
+	pub viewport: &'a Viewport,
+	/// `cqw` などの基準になる大きさ。
+	pub query: Size,
+	/// `revert` と `revert-layer` で戻す先。どちらもなければ `unset` と同じにする。
+	pub origins: Option<Reverting<'a>>,
+}
+
+/// 宣言の強さの組。アプリが書いたかと、その中の層の番号。`!important` は区別しない。
+type Group = (bool, usize);
+
+/// 属性で書いた大きさの組。アプリの最も弱い層より弱い。
+const HINTS: Group = (true, 0);
+/// `@layer` の外に書いたルールの番号。
+const UNLAYERED: usize = usize::MAX - 1;
+/// `style` 属性の番号。
+const INLINE: usize = usize::MAX;
+
+/// 組ごとの、それより弱い宣言だけで求めたスタイル。`revert` などで使う組だけを持つ。
+#[derive(Default)]
+struct Origins(Vec<(Group, Style)>);
+
+/// `revert` と `revert-layer` で戻す先と、いま読む宣言の組。
+#[derive(Clone, Copy)]
+pub struct Reverting<'a> {
+	origins: &'a Origins,
+	group: Group,
+}
+
+/// 集めた宣言と、その強さの組。
+struct Found<'a> {
+	declaration: &'a Declaration,
+	group: Group,
+}
+
+/// 並べ替えのキー。`!important`、作者、`style` 属性、層、詳細度、順番。
+type Priority = (bool, bool, bool, usize, Specificity, usize);
+
+impl Reverting<'_> {
+	/// 値が `revert` か `revert-layer` だけなら、戻す先のスタイルを返す。
+	fn find(&self, value: &[Tok]) -> Option<&Style> {
+		let [Tok::Ident(keyword)] = value else {
+			return None;
+		};
+		let group = match &**keyword {
+			"revert" => HINTS,
+			"revert-layer" => self.group,
+			_ => return None,
+		};
+
+		(self.origins.0.iter())
+			.find(|(own, _)| *own == group)
+			.map(|(_, style)| style)
+	}
+}
+
+impl Default for StyleSet {
+	/// 既定のスタイルだけを持つ集まりを作る。
+	fn default() -> Self {
+		Self {
+			default: parse_sheet(include_str!("default.css")),
+			sheets: Vec::new(),
+			depends_on_siblings: false,
+			has_containers: false,
+			platform: String::new(),
+			layers: Layers::new(),
+		}
+	}
+}
+
+impl StyleSet {
+	/// ホストの名前を覚える。起動時に一度だけ呼ぶ。
+	pub fn set_platform(&mut self, name: &str) {
+		self.platform = name.to_string();
+	}
+
+	/// 全ファイルを `styles` の順に置き換え、読めなかった部分の説明を返す。
+	/// 中身が同じファイルは解析し直さない。
+	pub fn replace(&mut self, styles: Vec<ruvo_protocol::Style>) -> Vec<String> {
+		let mut old = std::mem::take(&mut self.sheets);
+		let mut warnings = Vec::new();
+
+		for ruvo_protocol::Style { id, css } in styles {
+			let same = old.iter().position(|s| s.id == id && s.css == css);
+
+			if let Some(index) = same {
+				self.sheets.push(old.swap_remove(index));
+				continue;
+			}
+
+			let sheet = parse_sheet(&css);
+
+			warnings.extend(
+				sheet
+					.warnings
+					.iter()
+					.map(|warning| format!("{id}:{}: {}", warning.line, warning.message)),
+			);
+			self.sheets.push(Source { id, css, sheet });
+		}
+
+		self.update_flags();
+		warnings
+	}
+
+	/// ファイルを取り除く。1つでもあったかを返す。
+	pub fn remove(&mut self, ids: &[String]) -> bool {
+		let before = self.sheets.len();
+
+		self.sheets.retain(|source| !ids.contains(&source.id));
+		self.update_flags();
+		self.sheets.len() != before
+	}
+
+	/// いまのルールとキーフレームを控える。
+	pub fn snapshot(&self) -> Snapshot {
+		let sheets = || self.sheets.iter().map(|source| &source.sheet);
+
+		Snapshot {
+			rules: sheets().flat_map(|sheet| &sheet.rules).cloned().collect(),
+			keyframes: (sheets().flat_map(|sheet| &sheet.keyframes))
+				.cloned()
+				.collect(),
+			layers: self.layers.clone(),
+		}
+	}
+
+	/// 控えた時点から変わったルールを、変わる前と後の両方とも返す。
+	/// キーフレームか層の順番が変わったときは、使う要素をルールから決められないので `None`。
+	///
+	/// 前後の同じ部分を除いた残りをすべて返す。残りの外側では順番の関係が変わらない。
+	pub fn changed_since(&self, before: &Snapshot) -> Option<Vec<Rule>> {
+		let now = self.snapshot();
+
+		if now.keyframes != before.keyframes || now.layers != before.layers {
+			return None;
+		}
+
+		let start = (before.rules.iter().zip(&now.rules))
+			.take_while(|(old, new)| old == new)
+			.count();
+		let (old, new) = (&before.rules[start..], &now.rules[start..]);
+		let end = (old.iter().rev().zip(new.iter().rev()))
+			.take_while(|(old, new)| old == new)
+			.count();
+
+		Some([&old[..old.len() - end], &new[..new.len() - end]].concat())
+	}
+
+	/// 兄弟に依存するセレクターと、`@container` の有無と、層の順番を調べ直す。
+	fn update_flags(&mut self) {
+		self.layers = order_layers(&self.sheets);
+		self.has_containers = (self.sheets.iter())
+			.flat_map(|source| &source.sheet.rules)
+			.any(|rule| {
+				// 単位の基準になる大きさが変わったときも、計算し直す。
+				!rule.containers.is_empty()
+					|| (rule.declarations.iter()).any(|item| has_container_unit(&item.value))
+			});
+		self.depends_on_siblings = self
+			.sheets
+			.iter()
+			.flat_map(|source| &source.sheet.rules)
+			.flat_map(|rule| rule.selectors.iter())
+			.any(|selector| selector.depends_on_siblings());
+	}
+
+	/// 層の番号を返す。`source` は、書かれたファイルの番号。
+	fn layer_rank(&self, source: usize, layer: Option<&Rc<str>>) -> usize {
+		layer.map_or(UNLAYERED, |name| {
+			self.layers
+				.get(&layer_key(source, name))
+				.copied()
+				.unwrap_or(UNLAYERED)
+		})
+	}
+
+	/// 名前の一致する `@keyframes` を返す。強い層のもの、同じ層なら後から書いたものが優先する。
+	pub fn keyframes(&self, name: &str) -> Option<&Keyframes> {
+		let own = self.sheets.iter().enumerate().flat_map(|(index, source)| {
+			(source.sheet.keyframes.iter()).map(move |keyframes| (index, keyframes))
+		});
+
+		own.filter(|(_, keyframes)| &*keyframes.name == name)
+			.max_by_key(|(index, keyframes)| self.layer_rank(*index, keyframes.layer.as_ref()))
+			.map(|(_, keyframes)| keyframes)
+			.or_else(|| (self.default.keyframes.iter()).find(|keyframes| &*keyframes.name == name))
+	}
+
+	/// 要素のスタイルを計算する。`hints` は属性で書いた大きさで、アプリのどの CSS よりも弱い。
+	pub fn compute<E: Element>(
+		&self,
+		element: E,
+		hints: &[Declaration],
+		inline: &Rc<[Declaration]>,
+		parent: &Style,
+		root_font_size: Option<f32>,
+		viewport: &Viewport,
+	) -> Style {
+		let declarations = self.collect(element, hints, inline, parent, viewport);
+		let query = query_size(element, viewport);
+		let around = Around {
+			parent,
+			root_font_size,
+			viewport,
+			query,
+			origins: None,
+		};
+		let mut groups: Vec<Group> = Vec::new();
+
+		for found in &declarations {
+			if has_keyword(&found.declaration.value, "revert") {
+				groups.push(HINTS);
+			}
+
+			if has_keyword(&found.declaration.value, "revert-layer") {
+				groups.push(found.group);
+			}
+		}
+
+		groups.sort_unstable();
+		groups.dedup();
+		let mut origins = Origins::default();
+
+		// 戻す先は、弱い宣言だけでもう一度計算して求める。弱い組の結果は、強い組の計算でも使う。
+		for group in groups {
+			let weaker = declarations.iter().filter(|found| found.group < group);
+			let style = compute_style(weaker, around, &origins);
+
+			origins.0.push((group, style));
+		}
+
+		compute_style(&declarations, around, &origins)
+	}
+
+	/// 当てはまる宣言を、優先度の低い順に集める。
+	fn collect<'a, E: Element>(
+		&'a self,
+		element: E,
+		hints: &'a [Declaration],
+		inline: &'a Rc<[Declaration]>,
+		parent: &Style,
+		viewport: &Viewport,
+	) -> Vec<Found<'a>> {
+		let default = self.default.rules.iter().map(|rule| (None, rule));
+		let own = self.sheets.iter().enumerate();
+		let own = own.flat_map(|(index, source)| {
+			(source.sheet.rules.iter()).map(move |rule| (Some(index), rule))
+		});
+		let mut found: Vec<((Priority, Group), &Declaration)> = Vec::new();
+		let facts = Facts {
+			viewport,
+			host: &self.platform,
+			vars: None,
+		};
+
+		for (order, (source, rule)) in default.chain(own).enumerate() {
+			let specificity = rule
+				.selectors
+				.iter()
+				.filter(|selector| selector.matches(element))
+				.map(|selector| selector.specificity)
+				.max();
+			let Some(specificity) = specificity else {
+				continue;
+			};
+
+			let applies = rule.media.iter().all(|media| media.matches(facts))
+				&& (rule.containers.iter())
+					.all(|query| query.matches(element, viewport, &parent.text.vars));
+
+			if applies {
+				let group = match source {
+					Some(index) => (true, self.layer_rank(index, rule.layer.as_ref())),
+					None => (false, UNLAYERED),
+				};
+
+				found.extend(rule.declarations.iter().map(|declaration| {
+					let important = declaration.important;
+					// `!important` の付いた宣言は、弱い層のものほど優先する。
+					let layer = if important {
+						usize::MAX - group.1
+					} else {
+						group.1
+					};
+					let priority = (important, group.0, false, layer, specificity, order);
+
+					((priority, group), declaration)
+				}));
+			}
+		}
+
+		found.extend(hints.iter().map(|declaration| {
+			let priority = (false, true, false, HINTS.1, (0, 0, 0), 0);
+
+			((priority, HINTS), declaration)
+		}));
+
+		found.extend(inline.iter().map(|declaration| {
+			let priority = (declaration.important, true, true, INLINE, (0, 0, 0), 0);
+
+			((priority, (true, INLINE)), declaration)
+		}));
+
+		// 既定の `view` は縦並びだが、アプリが `display` を書いたらCSSの初期値の横並びに戻す。
+		if found.iter().any(|item| {
+			item.0.1.0 && &*item.1.name == "display" && !has_keyword(&item.1.value, "revert")
+		}) {
+			found.retain(|item| &*item.1.name != "flex-direction" || item.0.1.0);
+		}
+
+		// 同じ優先度の宣言は書いた順を保つ。
+		found.sort_by_key(|((priority, _), _)| *priority);
+		found
+			.into_iter()
+			.map(|((_, group), declaration)| Found { declaration, group })
+			.collect()
+	}
+}
+
+/// 層を見分ける名前を返す。名前のない層と、その中の層は、ファイルごとに別のものにする。
+fn layer_key(source: usize, name: &str) -> String {
+	match name.contains(ANONYMOUS) {
+		true => format!("{source}{name}"),
+		false => name.to_string(),
+	}
+}
+
+/// すべてのファイルの層を、弱い順に並べて番号を付ける。
+///
+/// 先に現れた層ほど弱く、層に直接書いたルールは、その中の層より強い。
+fn order_layers(sheets: &[Source]) -> Layers {
+	let mut seen: HashMap<String, usize> = HashMap::new();
+	let mut layers: Vec<(Vec<usize>, String)> = Vec::new();
+
+	for (index, source) in sheets.iter().enumerate() {
+		for name in &source.sheet.layers {
+			let key = layer_key(index, name);
+
+			if seen.contains_key(&key) {
+				continue;
+			}
+
+			let order = seen.len();
+
+			seen.insert(key.clone(), order);
+
+			// 外側の層は先に登録してある。
+			let ends = name.match_indices('.').map(|(at, _)| at);
+			let mut path: Vec<usize> = ends
+				.filter_map(|end| seen.get(&layer_key(index, &name[..end])).copied())
+				.collect();
+
+			path.extend([order, usize::MAX]);
+			layers.push((path, key));
+		}
+	}
+
+	layers.sort_unstable();
+	(layers.into_iter().enumerate())
+		.map(|(index, (_, key))| (key, index + 1))
+		.collect()
+}
+
+/// `cqw` などの基準になる大きさを返す。コンテナのない向きは、画面の大きさにする。
+pub fn query_size<E: Element>(element: E, viewport: &Viewport) -> Size {
+	let size = |needs_height| element.container(None, needs_height);
+
+	Size {
+		width: size(false).map_or(viewport.width, |size| size.width),
+		height: size(true).map_or(viewport.height, |size| size.height),
+	}
+}
+
+/// `all` が書き換えないプロパティかを返す。
+fn survives_all(name: &str) -> bool {
+	name.starts_with("--") || name == "direction"
+}
+
+/// 並べ替え済みの宣言からスタイルを作る。
+fn compute_style<'a>(
+	declarations: impl IntoIterator<Item = &'a Found<'a>>,
+	around: Around<'_>,
+	origins: &Origins,
+) -> Style {
+	let parent = around.parent;
+	let around_of = |found: &Found<'_>| Around {
+		origins: Some(Reverting {
+			origins,
+			group: found.group,
+		}),
+		..around
+	};
+	let mut declarations: Vec<&Found<'_>> = declarations.into_iter().collect();
+
+	// `all` はほぼすべての値を書き換えるので、それより弱い宣言は読まなくてよい。
+	if let Some(last) = declarations
+		.iter()
+		.rposition(|item| &*item.declaration.name == "all")
+	{
+		let mut index = 0;
+
+		declarations.retain(|item| {
+			index += 1;
+			index > last || survives_all(&item.declaration.name)
+		});
+	}
+
+	let mut style = Style::inherit(parent);
+
+	style.text.vars = compute_vars(&declarations, &parent.text.vars, origins);
+	style.text.scale = TextScale::new(around.viewport.font_scale);
+	// `em` は文字の大きさに、`currentColor` は文字の色に、`flex-direction` は `display` に
+	// 依存するので、先に反映する。`all` は、それより強い宣言の前に反映する。
+	let (first, rest): (Vec<&Found<'_>>, Vec<&Found<'_>>) = declarations
+		.iter()
+		.copied()
+		.filter(|found| !found.declaration.name.starts_with("--"))
+		.partition(|found| {
+			matches!(
+				&*found.declaration.name,
+				"all" | "font-size" | "color" | "display" | "direction"
+			)
+		});
+
+	for found in first {
+		apply_one(&mut style, found.declaration, around_of(found));
+	}
+
+	if let Some(factor) = style.text.line_height_factor {
+		style.text.font.line_height = Some(factor * style.text.font.size);
+	}
+
+	for found in rest {
+		apply_one(&mut style, found.declaration, around_of(found));
+	}
+
+	style.settle_decorations(parent);
+	style.motion.resolve();
+
+	if !style.motion.animations.is_empty() {
+		style.motion.important = (declarations.iter())
+			.map(|found| found.declaration)
+			.filter(|declaration| declaration.important)
+			.map(|declaration| declaration.name.clone())
+			.collect();
+	}
+
+	if style.layout.display == Display::None {
+		style.motion = Default::default();
+	}
+
+	// 箱がないので、文字の書式の他は効かない。
+	if style.layout.display == Display::Contents {
+		style.layout = LayoutStyle {
+			display: Display::Contents,
+			..LayoutStyle::default()
+		};
+		style.paint = PaintStyle::default();
+	}
+
+	style
+}
+
+/// 宣言を1つ反映する。
+///
+/// 変数を展開できない宣言と、展開した値が読めない宣言は、CSSの仕様どおり `unset` と同じにする。
+/// 使えない値だとわかるのは優先する宣言を選んだ後なので、弱い宣言の値には戻さない。
+pub fn apply_one(style: &mut Style, declaration: &Declaration, around: Around<'_>) {
+	let Around { parent, .. } = around;
+	let expanded;
+	let value = if declaration.has_var {
+		match expand_vars(&declaration.value, &style.text.vars) {
+			Some(value) => {
+				expanded = value;
+				&expanded
+			}
+			None => {
+				copy_property(style, &declaration.name, &Style::inherit(parent));
+				return;
+			}
+		}
+	} else {
+		&declaration.value
+	};
+
+	let source = (around.origins.as_ref()).and_then(|reverting| reverting.find(value));
+
+	if let Some(source) = source {
+		copy_property(style, &declaration.name, source);
+		return;
+	}
+
+	let font_size = style.text.font.size;
+	let cx = Context {
+		units: Units {
+			font_size,
+			root_font_size: around.root_font_size.unwrap_or(font_size),
+			viewport: around.viewport,
+			query: around.query,
+		},
+		parent,
+	};
+
+	if !declaration.has_var {
+		// 読めるかは解析のときに確かめたので、写しを作らずに直接書き換える。
+		apply(style, &declaration.name, value, &cx);
+		return;
+	}
+
+	// 変数を展開した値は読めないこともあるので、読めたときだけ使う。
+	let mut next = style.clone();
+
+	if apply(&mut next, &declaration.name, value, &cx) == Applied::Yes {
+		*style = next;
+	} else {
+		copy_property(style, &declaration.name, &Style::inherit(parent));
+	}
+}
+
+/// 親の変数に、この要素の変数を重ねる。なければ親と共有する。
+fn compute_vars(declarations: &[&Found<'_>], parent: &Vars, origins: &Origins) -> Vars {
+	let own: Vec<_> = declarations
+		.iter()
+		.filter(|found| found.declaration.name.starts_with("--"))
+		.collect();
+
+	if own.is_empty() {
+		return parent.clone();
+	}
+
+	let mut vars: HashMap<_, _> = (**parent).clone();
+
+	for found in &own {
+		let declaration = found.declaration;
+		let reverting = Reverting {
+			origins,
+			group: found.group,
+		};
+		// 変数の値が `initial` などだけなら、値でなく、ほかのプロパティと同じ指定になる。
+		let keyword = match declaration.value.as_slice() {
+			[Tok::Ident(keyword)] => &**keyword,
+			_ => "",
+		};
+
+		match keyword {
+			"initial" => {
+				vars.remove(&declaration.name);
+			}
+			"inherit" | "unset" | "revert" | "revert-layer" => {
+				let source = reverting.find(&declaration.value);
+				let source = source.map_or(parent, |style| &style.text.vars);
+
+				match source.get(&declaration.name) {
+					Some(value) => vars.insert(declaration.name.clone(), value.clone()),
+					None => vars.remove(&declaration.name),
+				};
+			}
+			_ => {
+				vars.insert(declaration.name.clone(), declaration.value.clone());
+			}
+		}
+	}
+
+	// 他の変数への参照は、CSSの仕様どおり、宣言した要素で展開してから子に継承する。
+	let all: Vars = Rc::new(vars.clone());
+
+	let with_var = own.iter().map(|found| found.declaration);
+
+	for declaration in with_var.filter(|declaration| declaration.has_var) {
+		match expand_vars(&declaration.value, &all) {
+			Some(value) => vars.insert(declaration.name.clone(), value),
+			None => vars.remove(&declaration.name),
+		};
+	}
+
+	Rc::new(vars)
+}

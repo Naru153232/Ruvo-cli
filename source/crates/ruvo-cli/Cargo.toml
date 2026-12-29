@@ -1,0 +1,37 @@
+[package]
+name = "ruvo-cli"
+description = "The ruvo command: prebuilds the engine and runs the development server"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.97"
+publish.workspace = true
+
+[[bin]]
+name = "ruvo"
+path = "src/main.rs"
+
+[dependencies]
+ruvo-android-package = { path = "../ruvo-android-package" }
+ruvo-compiler = { path = "../ruvo-compiler" }
+ruvo-engine.workspace = true
+ruvo-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+ctrlc = { version = "3", features = ["termination"] }
+getrandom = "0.3"
+png = "0.18"
+notify = "9"
+sha2 = "0.10"
+tungstenite = "0.30"
+tempfile = "3"
+console = { version = "0.16", default-features = false, features = ["std"] }
+
+# `ruvo dev` のキー操作で、端末の入力の設定を切り替える。
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# アプリの C++ のコードをコンパイルする cl.exe を探す。Windows 以外では使わない。
+[target.'cfg(windows)'.dependencies]
+find-msvc-tools = "0.1"

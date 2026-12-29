@@ -1,0 +1,10 @@
+[package]
+name = "ruvo-platform"
+description = "The boundary between the shared Ruvo engine and each platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ruvo-protocol.workspace = true

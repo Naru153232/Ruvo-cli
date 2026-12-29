@@ -1,0 +1,71 @@
+[package]
+name = "ruvo-shell-windows"
+description = "Ruvo を Win32 上で動かす Windows 用のホスト"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[features]
+default = ["development"]
+development = ["storage", "files", "native", "network", "websocket", "picker", "photos", "notifications", "audio", "video", "svg", "ruvo-desktop/development"]
+packaged = []
+# アプリの C++ のコードと、バックグラウンド処理。
+native = ["ruvo-desktop/native"]
+network = ["native", "ruvo-desktop/network"]
+websocket = ["native", "ruvo-desktop/websocket"]
+picker = ["native", "ruvo-desktop/picker"]
+photos = ["picker", "ruvo-desktop/photos"]
+notifications = ["native", "ruvo-desktop/notifications"]
+# 音声と動画の再生。どちらも Media Foundation を使う。
+audio = ["media", "ruvo-desktop/audio"]
+video = ["media", "ruvo-desktop/video"]
+# 上の2つに共通する処理。直接は選ばない。
+media = ["ruvo-desktop/media", "windows/Win32_Media_MediaFoundation"]
+storage = ["ruvo-desktop/storage"]
+files = ["ruvo-desktop/files"]
+# SVG の素材を含むアプリだけに入れる。
+svg = ["ruvo-desktop/svg"]
+
+# 依存を使うのは src/win32 だけなので、すべて Windows に限る。ほかの OS で無条件に宣言すると、
+# Cargo が未使用の依存 (cargo::unused_dependencies) と警告する。
+[target.'cfg(windows)'.dependencies]
+serde_json.workspace = true
+ruvo-desktop = { workspace = true, features = ["accessibility"] }
+ruvo-platform.workspace = true
+# 読み上げの木を UI Automation の要素として公開する。
+accesskit = "0.25"
+accesskit_windows = "0.35"
+
+# Win32 との接続。Windows 以外では使わない。
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+	"Win32_Foundation",
+	"Win32_Globalization",
+	"Win32_Graphics_Dwm",
+	"Win32_Graphics_Gdi",
+	"Win32_Graphics_Imaging",
+	"Win32_Storage_EnhancedStorage",
+	"Win32_System_Com",
+	"Win32_System_Com_StructuredStorage",
+	"Win32_System_DataExchange",
+	"Win32_System_LibraryLoader",
+	"Win32_System_Memory",
+	"Win32_System_Ole",
+	"Win32_System_Power",
+	"Win32_System_Registry",
+	"Win32_System_Variant",
+	"Win32_UI_Accessibility",
+	"Win32_UI_Controls",
+	"Win32_UI_Controls_Dialogs",
+	"Win32_UI_HiDpi",
+	"Win32_UI_Input_Ime",
+	"Win32_UI_Input_KeyboardAndMouse",
+	"Win32_UI_Input_Pointer",
+	"Win32_UI_Shell",
+	"Win32_UI_Shell_Common",
+	"Win32_UI_Shell_PropertiesSystem",
+	"Win32_UI_WindowsAndMessaging",
+]

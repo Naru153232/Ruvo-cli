@@ -1,0 +1,54 @@
+[package]
+name = "ruvo-shell-linux"
+description = "Ruvo を Wayland と X11 の上で動かす Linux 用のホスト"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[features]
+default = ["development"]
+development = ["storage", "files", "native", "network", "websocket", "picker", "photos", "notifications", "audio", "video", "svg", "png", "jpeg", "gif", "webp", "ruvo-desktop/development"]
+packaged = []
+# アプリの C++ のコードと、バックグラウンド処理。
+native = ["ruvo-desktop/native"]
+network = ["native", "ruvo-desktop/network"]
+websocket = ["native", "ruvo-desktop/websocket"]
+picker = ["native", "ruvo-desktop/picker"]
+photos = ["picker", "ruvo-desktop/photos"]
+notifications = ["native", "ruvo-desktop/notifications"]
+# 音声と動画の再生。どちらも、実行時に読み込む GStreamer を使う。
+audio = ["media", "ruvo-desktop/audio"]
+video = ["media", "ruvo-desktop/video"]
+# 上の2つに共通する処理。直接は選ばない。
+media = ["dep:libloading", "ruvo-desktop/media"]
+storage = ["ruvo-desktop/storage"]
+files = ["ruvo-desktop/files"]
+# SVG の素材を含むアプリだけに入れる。
+svg = ["ruvo-desktop/svg"]
+# 素材に含まれる形式の画像だけを展開できるようにする。
+png = ["images", "image/png"]
+jpeg = ["images", "image/jpeg"]
+gif = ["images", "image/gif"]
+webp = ["images", "image/webp"]
+# 上の4つに共通する処理。直接は選ばない。
+images = ["dep:image"]
+
+[dependencies]
+ruvo-platform.workspace = true
+
+# ウィンドウとの接続。Linux 以外では使わない。
+[target.'cfg(target_os = "linux")'.dependencies]
+accesskit = "0.25"
+accesskit_winit = "0.34"
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+image = { version = "0.25", default-features = false, optional = true }
+libloading = { version = "0.8", optional = true }
+softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "x11-dlopen"] }
+ruvo-desktop = { workspace = true, features = ["accessibility"] }
+ruvo-engine.workspace = true
+ruvo-render-cpu.workspace = true
+ruvo-text-parley.workspace = true
+winit = "0.30.13"
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }

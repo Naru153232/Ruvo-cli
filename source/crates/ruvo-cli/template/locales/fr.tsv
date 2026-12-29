@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>fr
+The first screen, which shows Hello Ruvo.	Le premier écran, qui affiche Hello Ruvo.
+The web page the button opens. Replace it with the URL of your own site.	La page web ouverte par le bouton. Remplacez-la par l’URL de votre propre site.
+The names of the supported platforms, listed at the bottom of the screen.	Les noms des plateformes prises en charge, listés en bas de l’écran.
+Opens the web page in the system browser. Where it cannot, only a log is left.	Ouvre la page web dans le navigateur du système. En cas d’échec, un message est seulement consigné dans le journal.
+Builds the screen.	Construit l’écran.
+Could not open the web page	Impossible d’ouvrir la page web
+Beautiful apps for every device, from one TSX and CSS.	De belles applications pour tous les appareils, à partir d’un seul TSX et CSS.
+Open the website	Ouvrir le site web
+Edit src/App.tsx to build your own screen.	Modifiez src/App.tsx pour créer votre propre écran.
+Styles of the first screen, for both light and dark color schemes.	Styles du premier écran, pour les thèmes clair et sombre.
+On a short landscape screen, reduce the vertical sizes.	Sur un écran en paysage peu haut, réduire les tailles verticales.
+On a short screen, make the mascot and the spacing smaller.	Sur un écran peu haut, réduire la mascotte et les espacements.
+App settings. Every item is optional.	Réglages de l’application. Tous les éléments sont facultatifs.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID d’application pour iOS, Android, Windows et macOS. Remplacez-le par votre propre domaine avant de publier.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Signature pour la distribution. Sans elle, seuls les builds de test locaux sont signés. Les mots de passe passent par des variables d’environnement.
+The first file to run. It shows the screen written in App.tsx.	Le premier fichier exécuté. Il affiche l’écran écrit dans App.tsx.
+The first file to run. Without it, src/App.tsx is used.	Le premier fichier exécuté. Sans lui, src/App.tsx est utilisé.

@@ -1,0 +1,21 @@
+# Apple の通知センターへの接続を iOS と macOS で共用する。
+[package]
+name = "ruvo-notifications-apple"
+description = "Ruvo のローカル通知と許可確認を UserNotifications に渡す"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+	"std", "NSArray", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSString", "NSValue",
+] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = [
+	"std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest",
+	"UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter",
+] }
+ruvo-platform.workspace = true

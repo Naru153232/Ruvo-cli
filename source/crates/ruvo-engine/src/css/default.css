@@ -1,0 +1,3358 @@
+/**
+ * Engineの既定のスタイル。アプリのCSSはどれもこれより優先する。
+ */
+
+:root {
+	width: 100%;
+	height: 100%;
+	overflow: auto;
+}
+
+view {
+	display: flex;
+	flex-direction: column;
+}
+
+text {
+	display: block;
+}
+
+button {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	padding: 8px 16px;
+	text-align: center;
+	border-radius: 8px;
+	color: #111827;
+	background-color: #e5e7eb;
+	cursor: pointer;
+	user-select: none;
+}
+
+input,
+textarea {
+	display: block;
+	width: 200px;
+	padding: 8px 12px;
+	border: 1px solid #9ca3af;
+	border-radius: 8px;
+	color: #111827;
+	background-color: #ffffff;
+	cursor: text;
+}
+
+textarea {
+	overflow: auto;
+}
+
+image {
+	display: block;
+}
+
+video {
+	display: block;
+	flex-shrink: 0;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	background-color: #000000;
+}
+
+/* 図形は `svg` ごとに1つの画像として描くので、個別には配置しない。 */
+svg {
+	display: block;
+	flex-shrink: 0;
+}
+
+svg > * {
+	display: none;
+}
+
+canvas {
+	display: block;
+	flex-shrink: 0;
+	width: 300px;
+	height: 150px;
+}
+
+:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus,
+textarea:focus {
+	outline: 2px solid #3b82f6;
+}
+
+/* SDK の部品(packages/ruvo/src/components/layout.ts)が付けるクラス。 */
+.ruvo-row {
+	flex-direction: row;
+}
+
+.ruvo-scroll-view {
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+}
+
+.ruvo-scroll-view > * {
+	flex-shrink: 0;
+}
+
+.ruvo-horizontal {
+	flex-direction: row;
+}
+
+.ruvo-scroll-content > * {
+	flex-shrink: 0;
+}
+
+.ruvo-horizontal > .ruvo-scroll-content {
+	flex-direction: row;
+}
+
+.ruvo-horizontal > .ruvo-virtual-list-row {
+	flex-direction: row;
+}
+
+.ruvo-list-columns {
+	flex-direction: row;
+}
+
+.ruvo-list-cell {
+	flex: 1;
+	min-width: 0;
+}
+
+.ruvo-center-content {
+	margin: auto;
+}
+
+.ruvo-sticky-header {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+.ruvo-horizontal > .ruvo-sticky-header,
+.ruvo-horizontal > .ruvo-scroll-content > .ruvo-sticky-header {
+	top: auto;
+	left: 0;
+}
+
+/*
+ * 避ける幅は透明な枠にする。アプリの余白はその内側に足され、背景は画面の端まで塗られる。
+ * アプリの CSS の一括指定で内容が隠れないよう、枠だけは !important にする。
+ */
+.ruvo-safe-area {
+	flex-grow: 1;
+	border-style: solid !important;
+	border-color: transparent !important;
+	border-width: 0 !important;
+}
+
+.ruvo-safe-top {
+	border-top-width: env(safe-area-inset-top) !important;
+}
+
+.ruvo-safe-right {
+	border-right-width: env(safe-area-inset-right) !important;
+}
+
+.ruvo-safe-bottom {
+	border-bottom-width: max(env(safe-area-inset-bottom), env(keyboard-inset-height)) !important;
+}
+
+.ruvo-safe-left {
+	border-left-width: env(safe-area-inset-left) !important;
+}
+
+/* 入れ子では、外側が空けた辺を重ねて空けない。 */
+.ruvo-safe-top .ruvo-safe-top {
+	border-top-width: 0 !important;
+}
+
+.ruvo-safe-right .ruvo-safe-right {
+	border-right-width: 0 !important;
+}
+
+.ruvo-safe-bottom .ruvo-safe-bottom {
+	border-bottom-width: 0 !important;
+}
+
+.ruvo-safe-left .ruvo-safe-left {
+	border-left-width: 0 !important;
+}
+
+.ruvo-keyboard-avoiding {
+	border-style: solid !important;
+	border-color: transparent !important;
+	border-width: 0 !important;
+}
+
+/* 幅の指定は、上の一括指定より後に置く。 */
+.ruvo-keyboard-avoiding {
+	border-bottom-width: var(--ruvo-keyboard-space, env(keyboard-inset-height)) !important;
+}
+
+/* `behavior="position"` は、大きさを変えずに中身ごと上へ動かす。 */
+.ruvo-keyboard-lifting {
+	translate: 0 calc(0px - var(--ruvo-keyboard-space, env(keyboard-inset-height))) !important;
+}
+
+/* 外側がキーボードを避けたときは、内側で重ねて空けない。 */
+.ruvo-safe-bottom .ruvo-keyboard-avoiding,
+.ruvo-keyboard-avoiding .ruvo-keyboard-avoiding {
+	border-bottom-width: 0 !important;
+}
+
+.ruvo-keyboard-avoiding .ruvo-safe-bottom {
+	border-bottom-width: env(safe-area-inset-bottom) !important;
+}
+
+/* OS の表示を重ねる部品。中身に大きさがないので、指定がなくても見える高さにする。 */
+.ruvo-web-view,
+.ruvo-map,
+.ruvo-pdf-view {
+	flex-direction: column;
+	align-self: stretch;
+	height: 300px;
+}
+
+/* Apple の標準のボタンの、指で押しやすい高さ。 */
+.ruvo-apple-sign-in {
+	flex-direction: column;
+	align-self: stretch;
+	height: 44px;
+}
+
+/* GlassPanel。文字は左寄せで縦の中央に置く。 */
+.ruvo-glass-panel {
+	flex-direction: column;
+	justify-content: center;
+	min-height: 96px;
+}
+
+.ruvo-glass.ruvo-glass-panel {
+	padding: 12px 16px;
+	gap: 4px;
+}
+
+.ruvo-glass-panel-title {
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.ruvo-glass-panel-subtitle {
+	font-size: 15px;
+	opacity: 0.6;
+}
+
+/* GlassView。後ろに描いたものをぼかす。 */
+.ruvo-glass {
+	border: 1px solid rgba(255, 255, 255, 0.55);
+	border-radius: 22px;
+	background-color: rgba(255, 255, 255, 0.55);
+	backdrop-filter: blur(24px) saturate(1.8);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.ruvo-glass-clear {
+	background-color: rgba(255, 255, 255, 0.18);
+	backdrop-filter: blur(8px) saturate(1.4);
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-glass {
+		border-color: rgba(255, 255, 255, 0.14);
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+
+	.ruvo-glass-clear {
+		background-color: rgba(30, 30, 32, 0.25);
+	}
+}
+
+/* interactive のガラス。iOS 26 以降は OS が反応するので、大きさは変えない。 */
+.ruvo-glass-interactive {
+	transition: scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.ruvo-glass-interactive:active {
+	scale: 1.04;
+}
+
+@media (platform: ios) {
+	.ruvo-glass-interactive:active {
+		scale: 1;
+	}
+}
+
+.ruvo-container {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 960px;
+	margin-left: auto;
+	margin-right: auto;
+}
+
+.ruvo-spacer {
+	flex-grow: 1;
+}
+
+.ruvo-divider {
+	flex-shrink: 0;
+	/* 中央寄せの親でも、線の長さを保つ。 */
+	align-self: stretch;
+	height: var(--ruvo-divider-thickness, 1px);
+	margin: 0 var(--ruvo-divider-inset, 0);
+	background-color: #d1d5db;
+}
+
+.ruvo-row > .ruvo-divider,
+.ruvo-divider-vertical {
+	width: var(--ruvo-divider-thickness, 1px);
+	height: auto;
+	margin: var(--ruvo-divider-inset, 0) 0;
+}
+
+.ruvo-row > .ruvo-divider-horizontal {
+	width: auto;
+	height: var(--ruvo-divider-thickness, 1px);
+	margin: 0 var(--ruvo-divider-inset, 0);
+}
+
+/* SDK の部品(packages/ruvo/src/components/controls.ts)が付けるクラス。 */
+.ruvo-checkbox,
+.ruvo-radio,
+.ruvo-switch {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+}
+
+.ruvo-checkbox:disabled,
+.ruvo-radio:disabled,
+.ruvo-switch:disabled {
+	cursor: not-allowed;
+}
+
+.ruvo-checkbox-mark,
+.ruvo-radio-mark {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	border: 2px solid #6b7280;
+	border-radius: 4px;
+	transition: border-color 0.15s ease-out, background-color 0.15s ease-out;
+}
+
+.ruvo-radio-mark {
+	border-radius: 9px;
+}
+
+.ruvo-checkbox-mark {
+	align-items: center;
+	justify-content: center;
+}
+
+.ruvo-checked > .ruvo-checkbox-mark {
+	border-color: #2563eb;
+	background-color: #2563eb;
+}
+
+.ruvo-checkbox-knob {
+	width: 5px;
+	height: 9px;
+	margin-bottom: 2px;
+	border-right: 2px solid #ffffff;
+	border-bottom: 2px solid #ffffff;
+	rotate: 45deg;
+	scale: 0;
+	opacity: 0;
+	transition: scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1), opacity 0.1s ease-out;
+}
+
+.ruvo-checked > .ruvo-checkbox-mark > .ruvo-checkbox-knob {
+	scale: 1;
+	opacity: 1;
+}
+
+.ruvo-radio-mark {
+	align-items: center;
+	justify-content: center;
+}
+
+.ruvo-checked > .ruvo-radio-mark {
+	border-color: #2563eb;
+}
+
+.ruvo-radio-knob {
+	flex-shrink: 0;
+	width: 8px;
+	height: 8px;
+	border-radius: 4px;
+	background-color: #2563eb;
+	scale: 0;
+	transition: scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.ruvo-checked > .ruvo-radio-mark > .ruvo-radio-knob {
+	scale: 1;
+}
+
+/* 大きさの変数は、OS のスイッチを使うときに SDK がその大きさを入れる。 */
+.ruvo-switch-mark {
+	flex-direction: row;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: var(--ruvo-control-width, 44px);
+	height: var(--ruvo-control-height, 24px);
+	padding: 2px;
+	border-radius: 16px;
+	background-color: #9ca3af;
+	transition: background-color 0.2s ease-out;
+}
+
+.ruvo-switch-space {
+	flex-grow: 0;
+	flex-basis: 0;
+	transition: flex-grow 0.2s ease-in-out;
+}
+
+.ruvo-switch-knob {
+	flex-shrink: 0;
+	width: calc(100% - 20px);
+	height: 100%;
+	border-radius: 14px;
+	background-color: #ffffff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.ruvo-checked > .ruvo-switch-mark {
+	background-color: #2563eb;
+}
+
+.ruvo-checked > .ruvo-switch-mark > .ruvo-switch-space {
+	flex-grow: 1;
+}
+
+/* OS のスイッチが隠れる間に Ruvo が描く形を、OS の色に近づける。 */
+@media (platform: ios) {
+	.ruvo-switch-mark {
+		background-color: #e9e9eb;
+	}
+
+	.ruvo-checked > .ruvo-switch-mark {
+		background-color: #34c759;
+	}
+}
+
+@media (platform: macos) {
+	.ruvo-switch-knob {
+		width: calc(100% - 16px);
+	}
+
+	.ruvo-checked > .ruvo-switch-mark {
+		background-color: #007aff;
+	}
+}
+
+@media (platform: ios) and (prefers-color-scheme: dark) {
+	.ruvo-switch-mark {
+		background-color: #39393d;
+	}
+
+	.ruvo-checked > .ruvo-switch-mark {
+		background-color: #30d158;
+	}
+}
+
+.ruvo-progress {
+	/* 中央寄せの親や Row でも、棒が消えないようにする。 */
+	align-self: stretch;
+	min-width: 100px;
+	height: var(--ruvo-control-height, 8px);
+	border-radius: 4px;
+	overflow: hidden;
+	background-color: #e5e7eb;
+}
+
+.ruvo-progress-bar {
+	height: 100%;
+	background-color: #2563eb;
+	transition: width 0.25s ease-out;
+}
+
+/* OS の部品が動く間の、Ruvo の棒。 */
+.ruvo-progress-still {
+	width: 40%;
+}
+
+/* 割合が分からないときは、短い棒が左から右へ流れ続ける。 */
+.ruvo-progress-indeterminate {
+	width: 40%;
+	animation: ruvo-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes ruvo-indeterminate {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(250%);
+	}
+}
+
+.ruvo-spinner {
+	flex-shrink: 0;
+	width: 24px;
+	height: 24px;
+	animation: ruvo-spin 0.9s linear infinite;
+}
+
+/* 回転は OS の部品がする。 */
+.ruvo-spinner-still {
+	animation: none;
+}
+
+.ruvo-spinner-ring {
+	width: 100%;
+	height: 100%;
+}
+
+@keyframes ruvo-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.ruvo-skeleton {
+	flex-shrink: 0;
+	border-radius: 6px;
+	background-color: #e5e7eb;
+	animation: ruvo-pulse 1.4s ease-in-out infinite;
+}
+
+.ruvo-skeleton-lines {
+	gap: 8px;
+}
+
+@keyframes ruvo-pulse {
+	50% {
+		opacity: 0.45;
+	}
+}
+
+/* SDK の部品(packages/ruvo/src/components/overlay.ts)が付けるクラス。 */
+.ruvo-overlay {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1000;
+	-ruvo-top-layer: auto;
+	background-color: rgba(0, 0, 0, 0.4);
+}
+
+/* SDK の部品(packages/ruvo/src/components/splash.ts)が付けるクラス。 */
+.ruvo-splash {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1100;
+	-ruvo-top-layer: auto;
+	align-items: center;
+	justify-content: center;
+	background-color: #ffffff;
+	color: #111827;
+}
+
+.ruvo-splash-icon {
+	width: 120px;
+	height: 120px;
+	border-radius: 27px;
+	object-fit: contain;
+}
+
+.ruvo-splash-name {
+	font-size: 28px;
+	font-weight: 600;
+}
+
+.ruvo-panel {
+	box-sizing: border-box;
+	padding: 16px;
+	overflow: auto;
+	background-color: #ffffff;
+}
+
+/* animationType。閉じるときは、部品が `ruvo-leaving` を付けて残す。 */
+.ruvo-animate-fade {
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+.ruvo-animate-fade > .ruvo-dialog-panel {
+	animation: ruvo-pop-in 0.2s ease-out;
+}
+
+/* 面を出し入れする間に、背景の色を濃くしたり薄くしたりする。 */
+.ruvo-animate-slide {
+	animation: ruvo-dim-in 0.25s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-panel {
+	animation: ruvo-slide-up 0.25s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-drawer-panel {
+	animation: ruvo-slide-right 0.25s ease-out;
+}
+
+.ruvo-animate-slide > .ruvo-drawer-right-panel {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+.ruvo-leaving.ruvo-animate-fade {
+	animation: ruvo-fade-out 0.2s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-fade > .ruvo-dialog-panel {
+	animation: ruvo-pop-out 0.2s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide {
+	animation: ruvo-dim-out 0.25s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide > .ruvo-panel {
+	animation: ruvo-slide-down-out 0.25s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide > .ruvo-drawer-panel {
+	animation: ruvo-slide-left-out 0.25s ease-in forwards;
+}
+
+.ruvo-leaving.ruvo-animate-slide > .ruvo-drawer-right-panel {
+	animation: ruvo-slide-right-out 0.25s ease-in forwards;
+}
+
+@keyframes ruvo-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes ruvo-pop-in {
+	from {
+		scale: 0.94;
+	}
+}
+
+@keyframes ruvo-pop-out {
+	to {
+		scale: 0.94;
+	}
+}
+
+@keyframes ruvo-dim-in {
+	from {
+		background-color: transparent;
+	}
+}
+
+@keyframes ruvo-dim-out {
+	to {
+		background-color: transparent;
+	}
+}
+
+@keyframes ruvo-slide-down-out {
+	to {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-slide-left-out {
+	to {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-slide-right-out {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+/* メニューと選択欄の一覧。 */
+.ruvo-menu-panel {
+	animation: ruvo-menu-in 0.15s ease-out;
+}
+
+.ruvo-leaving > .ruvo-menu-panel,
+.ruvo-leaving > .ruvo-popover,
+.ruvo-leaving > .ruvo-popover-arrow,
+.ruvo-tooltip.ruvo-leaving,
+.ruvo-accordion-body.ruvo-leaving {
+	animation: ruvo-fade-out 0.15s ease-in forwards;
+}
+
+/* 通知は、出る側の端から入って同じ側へ戻る。 */
+.ruvo-toast {
+	animation: ruvo-toast-up 0.2s ease-out;
+}
+
+.ruvo-toast-top {
+	animation: ruvo-toast-down 0.2s ease-out;
+}
+
+.ruvo-toast-center {
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+.ruvo-toast.ruvo-leaving {
+	animation: ruvo-toast-up-out 0.2s ease-in forwards;
+}
+
+.ruvo-toast-top.ruvo-leaving {
+	animation: ruvo-toast-down-out 0.2s ease-in forwards;
+}
+
+.ruvo-toast-center.ruvo-leaving {
+	animation: ruvo-fade-out 0.2s ease-in forwards;
+}
+
+@keyframes ruvo-toast-up {
+	from {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+@keyframes ruvo-toast-up-out {
+	to {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+@keyframes ruvo-toast-down {
+	from {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+@keyframes ruvo-toast-down-out {
+	to {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+/* `ruvo/native-stack` の画面。見出しの下に内容を置く。 */
+.ruvo-native-stack {
+	width: 100%;
+	height: 100%;
+}
+
+.ruvo-native-stack-header {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 8px;
+	border-bottom: 1px solid rgb(128 128 128 / 0.25);
+}
+
+.ruvo-native-stack-side {
+	flex: 1 1 0;
+	flex-direction: row;
+	align-items: center;
+}
+
+.ruvo-native-stack-right {
+	justify-content: flex-end;
+}
+
+.ruvo-native-stack-center {
+	flex: 0 1 auto;
+	align-items: center;
+}
+
+.ruvo-native-stack-title {
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.ruvo-native-stack-back {
+	flex-direction: row;
+	align-items: center;
+	gap: 4px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 8px;
+	border: none;
+	background-color: transparent;
+	color: #007aff;
+}
+
+.ruvo-native-stack-chevron {
+	font-size: 30px;
+	line-height: 32px;
+}
+
+.ruvo-native-stack-content {
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+/* Router の画面の移り変わりと、タブの内容の切り替え。タブは指定したときだけ動く。 */
+.ruvo-screen-push {
+	animation: ruvo-screen-push 0.25s ease-out;
+}
+
+.ruvo-screen-push.ruvo-modal {
+	animation: ruvo-slide-up 0.3s ease-out;
+}
+
+.ruvo-screen-reveal {
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+/* タブの `animation="shift"`。 */
+.ruvo-tab-shift-next {
+	animation: ruvo-tab-shift-next 0.2s ease-out;
+}
+
+.ruvo-tab-shift-previous {
+	animation: ruvo-tab-shift-previous 0.2s ease-out;
+}
+
+@keyframes ruvo-tab-shift-next {
+	from {
+		opacity: 0;
+		transform: translateX(32px);
+	}
+}
+
+@keyframes ruvo-tab-shift-previous {
+	from {
+		opacity: 0;
+		transform: translateX(-32px);
+	}
+}
+
+@keyframes ruvo-screen-push {
+	from {
+		transform: translateX(100%);
+	}
+}
+
+/*
+ * `Screen` の `animation`。前半は現れるとき、`ruvo-leaving` は戻って消えるとき。
+ * 移り変わる間は `ruvo-transition` の画面を重ね、下の画面が透けないように塗る。
+ */
+.ruvo-screen.ruvo-transition {
+	position: absolute;
+	top: 0;
+	left: 0;
+	background-color: var(--ruvo-screen-background, transparent);
+	-ruvo-backdrop: auto;
+}
+
+.ruvo-screen.ruvo-leaving,
+.ruvo-screen.ruvo-under {
+	pointer-events: none;
+}
+
+.ruvo-screen-push.ruvo-leaving {
+	animation: ruvo-screen-push-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-push.ruvo-modal.ruvo-leaving {
+	animation: ruvo-screen-bottom-out 0.3s ease-in forwards;
+}
+
+.ruvo-screen-fade {
+	animation: ruvo-fade-in 0.25s ease-out;
+}
+
+.ruvo-screen-fade.ruvo-leaving {
+	animation: ruvo-fade-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-fade_from_bottom {
+	animation: ruvo-screen-rise-in 0.25s ease-out;
+}
+
+.ruvo-screen-fade_from_bottom.ruvo-leaving {
+	animation: ruvo-screen-rise-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_right {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_right.ruvo-leaving {
+	animation: ruvo-screen-right-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_left {
+	animation: ruvo-slide-right 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_left.ruvo-leaving {
+	animation: ruvo-screen-left-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_top {
+	animation: ruvo-screen-top-in 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_top.ruvo-leaving {
+	animation: ruvo-screen-top-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide_from_bottom {
+	animation: ruvo-slide-up 0.25s ease-out;
+}
+
+.ruvo-screen-slide_from_bottom.ruvo-leaving {
+	animation: ruvo-screen-bottom-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-zoom {
+	animation: ruvo-screen-zoom-in 0.25s ease-out;
+}
+
+.ruvo-screen-zoom.ruvo-leaving {
+	animation: ruvo-screen-zoom-out 0.25s ease-in forwards;
+}
+
+@keyframes ruvo-screen-push-out {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+@keyframes ruvo-screen-right-out {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+@keyframes ruvo-screen-left-out {
+	to {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-screen-top-in {
+	from {
+		transform: translateY(-100%);
+	}
+}
+
+@keyframes ruvo-screen-top-out {
+	to {
+		transform: translateY(-100%);
+	}
+}
+
+@keyframes ruvo-screen-bottom-out {
+	to {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-screen-rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(8%);
+	}
+}
+
+@keyframes ruvo-screen-rise-out {
+	to {
+		opacity: 0;
+		transform: translateY(8%);
+	}
+}
+
+@keyframes ruvo-screen-zoom-in {
+	from {
+		opacity: 0;
+		transform: scale(0.85);
+	}
+}
+
+@keyframes ruvo-screen-zoom-out {
+	to {
+		opacity: 0;
+		transform: scale(0.85);
+	}
+}
+
+/* 途中で現れる印とボタン。 */
+.ruvo-badge,
+.ruvo-bottom-badge,
+.ruvo-top-badge,
+.ruvo-fab {
+	animation: ruvo-menu-in 0.2s ease-out;
+}
+
+.ruvo-splash.ruvo-leaving {
+	animation: ruvo-fade-out 0.25s ease-in forwards;
+}
+
+@keyframes ruvo-menu-in {
+	from {
+		opacity: 0;
+		scale: 0.95;
+	}
+}
+
+@keyframes ruvo-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ruvo-slide-up {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-slide-right {
+	from {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-slide-left {
+	from {
+		transform: translateX(100%);
+	}
+}
+
+.ruvo-modal-panel {
+	flex-grow: 1;
+	padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+		max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+/* 位置は、開いた点に合わせて部品が決める。 */
+.ruvo-menu-overlay {
+	background-color: transparent;
+}
+
+.ruvo-menu-panel {
+	position: absolute;
+	min-width: 160px;
+	max-width: 280px;
+	padding: 4px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.ruvo-menu-item {
+	flex-shrink: 0;
+	align-items: flex-start;
+	padding: 8px 12px;
+	border: none;
+	border-radius: 4px;
+	background-color: transparent;
+}
+
+.ruvo-menu-title {
+	flex-shrink: 0;
+	padding: 8px 12px 4px;
+	color: #6b7280;
+	font-size: 13px;
+}
+
+.ruvo-menu-destructive {
+	color: #b91c1c;
+}
+
+.ruvo-dialog-overlay {
+	align-items: center;
+	justify-content: center;
+}
+
+.ruvo-dialog-panel {
+	width: 320px;
+	max-width: 90%;
+	max-height: 90%;
+	border-radius: 12px;
+}
+
+.ruvo-sheet-overlay {
+	justify-content: flex-end;
+}
+
+.ruvo-sheet-panel {
+	max-height: 90%;
+	padding-bottom: max(16px, env(safe-area-inset-bottom), env(keyboard-inset-height));
+	border-radius: 12px 12px 0 0;
+}
+
+.ruvo-drawer-overlay,
+.ruvo-drawer-right-overlay {
+	flex-direction: row;
+}
+
+.ruvo-drawer-right-overlay {
+	justify-content: flex-end;
+}
+
+.ruvo-drawer-panel,
+.ruvo-drawer-right-panel {
+	width: 280px;
+	max-width: 85%;
+	padding-top: max(16px, env(safe-area-inset-top));
+	padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* SDK の部品(packages/ruvo/src/components/picker.ts)が付けるクラス。 */
+.ruvo-select-list {
+	max-height: 200px;
+	overflow: auto;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+}
+
+.ruvo-select-list > * {
+	flex-shrink: 0;
+}
+
+/* 候補は面を持たない行にして、選んでいる1つだけを塗る。 */
+.ruvo-select-option {
+	border-radius: 4px;
+	background-color: transparent;
+	transition: background-color 0.15s ease-out;
+}
+
+.ruvo-select-option.ruvo-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.ruvo-picker {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+/* 画面下のタブ(packages/ruvo/src/components/bottom-tabs.ts)。初期値は iOS の見た目。 */
+.ruvo-bottom-tabs {
+	width: 100%;
+	height: 100%;
+}
+
+.ruvo-bottom-tabs-content {
+	flex: 1;
+	min-height: 0;
+}
+
+.ruvo-bottom-bar {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-top: 1px solid #d1d5db;
+	background-color: #f9fafb;
+	padding-bottom: env(safe-area-inset-bottom);
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
+}
+
+.ruvo-bottom-tab {
+	flex: 1;
+	min-width: 0;
+	height: 49px;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	border-radius: 0;
+	color: #6b7280;
+	background-color: transparent;
+	font-size: 11px;
+	transition: color 0.2s ease-out, background-color 0.2s ease-out;
+}
+
+.ruvo-bottom-tab.ruvo-checked {
+	color: #007aff;
+}
+
+.ruvo-bottom-indicator {
+	position: relative;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+	min-height: 24px;
+}
+
+.ruvo-bottom-icon {
+	width: 24px;
+	height: 24px;
+}
+
+/* バッジは絵柄の右上に重ね、絵柄を見出しの中央からずらさない。 */
+.ruvo-bottom-badge {
+	position: absolute;
+	top: -4px;
+	left: calc(50% + 4px);
+	min-width: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
+	color: #ffffff;
+	background-color: #dc2626;
+	font-size: 11px;
+	text-align: center;
+}
+
+/* Android は Material 3 のナビゲーションバーに合わせる。 */
+.ruvo-bottom-android .ruvo-bottom-bar {
+	border-top: none;
+	background-color: #f3edf7;
+}
+
+.ruvo-bottom-android .ruvo-bottom-tab {
+	height: 80px;
+	gap: 4px;
+	color: #49454f;
+	font-size: 12px;
+}
+
+.ruvo-bottom-android .ruvo-bottom-badge {
+	top: 0;
+}
+
+.ruvo-bottom-android .ruvo-bottom-indicator {
+	min-width: 64px;
+	height: 32px;
+	border-radius: 16px;
+}
+
+.ruvo-bottom-android .ruvo-bottom-tab.ruvo-checked {
+	color: #1d1b20;
+}
+
+.ruvo-bottom-android .ruvo-bottom-tab.ruvo-checked .ruvo-bottom-indicator {
+	background-color: #e8def8;
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-bottom-bar {
+		border-top-color: #38383a;
+		background-color: #161618;
+	}
+
+	.ruvo-bottom-android .ruvo-bottom-bar {
+		background-color: #211f26;
+	}
+
+	.ruvo-bottom-android .ruvo-bottom-tab {
+		color: #cac4d0;
+	}
+
+	.ruvo-bottom-android .ruvo-bottom-tab.ruvo-checked {
+		color: #e6e0e9;
+	}
+
+	.ruvo-bottom-android .ruvo-bottom-tab.ruvo-checked .ruvo-bottom-indicator {
+		background-color: #4a4458;
+	}
+}
+
+/* appearance="glass" と NativeBottomTabs の代わりの表示。中身はバーの後ろまで広がる。 */
+.ruvo-bottom-glass .ruvo-bottom-bar {
+	position: absolute;
+	left: 16px;
+	right: 16px;
+	bottom: max(env(safe-area-inset-bottom), 12px);
+	padding: 4px;
+	border: 1px solid rgba(255, 255, 255, 0.6);
+	border-radius: 34px;
+	background-color: rgba(255, 255, 255, 0.6);
+	backdrop-filter: blur(24px) saturate(1.8);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.ruvo-bottom-glass .ruvo-bottom-tab {
+	height: 56px;
+	border-radius: 28px;
+}
+
+.ruvo-bottom-glass .ruvo-bottom-tab.ruvo-checked {
+	background-color: rgba(120, 120, 128, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-bottom-glass .ruvo-bottom-bar {
+		border-color: rgba(255, 255, 255, 0.14);
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+}
+
+/* ほかのタブの中や safeArea={false} では、画面の端の余白を入れない。 */
+.ruvo-bottom-inline > .ruvo-bottom-bar {
+	padding-bottom: 0;
+	padding-left: 0;
+	padding-right: 0;
+}
+
+.ruvo-bottom-inline.ruvo-bottom-glass > .ruvo-bottom-bar {
+	bottom: 12px;
+	padding: 4px;
+}
+
+/* 浮かぶバーの後ろに隠れないように、スクロールする中身の最後に置く。 */
+.ruvo-bottom-spacer {
+	flex-shrink: 0;
+	height: 80px;
+	margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* Tab.View (packages/ruvo/src/components/tab.ts) と、タブの内容。 */
+.ruvo-tab-pane {
+	flex: 1;
+	min-height: 0;
+}
+
+.ruvo-top-tabs {
+	width: 100%;
+	height: 100%;
+}
+
+.ruvo-top-content {
+	flex: 1;
+	min-height: 0;
+}
+
+.ruvo-top-bar {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-bottom: 1px solid #d1d5db;
+}
+
+.ruvo-top-scrollable {
+	overflow-x: auto;
+}
+
+.ruvo-top-tab {
+	flex: 1;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 8px 12px;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+	color: #6b7280;
+	background-color: transparent;
+	transition: color 0.2s ease-out, border-color 0.2s ease-out, background-color 0.2s ease-out;
+}
+
+.ruvo-top-scrollable .ruvo-top-tab {
+	flex: 0 0 auto;
+}
+
+.ruvo-top-tab.ruvo-checked {
+	color: #007aff;
+	border-bottom-color: #007aff;
+}
+
+.ruvo-top-at-bottom .ruvo-top-bar {
+	border-bottom: none;
+	border-top: 1px solid #d1d5db;
+}
+
+.ruvo-top-pill .ruvo-top-bar {
+	gap: 4px;
+	padding: 4px 8px;
+	border-bottom: none;
+}
+
+.ruvo-top-pill .ruvo-top-tab {
+	min-height: 36px;
+	border-bottom: none;
+	border-radius: 18px;
+}
+
+.ruvo-top-pill .ruvo-top-tab.ruvo-checked {
+	color: #ffffff;
+	background-color: #007aff;
+}
+
+.ruvo-top-icon {
+	width: 20px;
+	height: 20px;
+}
+
+.ruvo-top-badge {
+	min-width: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
+	color: #ffffff;
+	background-color: #dc2626;
+	font-size: 11px;
+	text-align: center;
+}
+
+.ruvo-tab-list {
+	flex-direction: row;
+	gap: 4px;
+}
+
+.ruvo-tab.ruvo-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.ruvo-grid {
+	display: grid;
+}
+
+.ruvo-stack {
+	position: relative;
+}
+
+.ruvo-stack > * {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+}
+
+.ruvo-slider {
+	position: relative;
+	justify-content: center;
+	align-self: stretch;
+	min-width: 100px;
+	height: var(--ruvo-control-height, 24px);
+	cursor: pointer;
+}
+
+/* 押した位置をスライダー全体の中の位置にするため、中の要素は通知先にしない。 */
+.ruvo-slider * {
+	pointer-events: none;
+}
+
+.ruvo-slider-track {
+	height: 4px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: #e5e7eb;
+}
+
+.ruvo-slider-fill {
+	height: 100%;
+	background-color: #2563eb;
+}
+
+.ruvo-slider-thumb {
+	box-sizing: border-box;
+	position: absolute;
+	top: calc(var(--ruvo-control-height, 24px) / 2 - 10px);
+	width: 20px;
+	height: 20px;
+	margin-left: -10px;
+	border: 2px solid #2563eb;
+	border-radius: 10px;
+	background-color: #ffffff;
+}
+
+.ruvo-slider:disabled {
+	cursor: not-allowed;
+}
+
+/* SDK の部品(packages/ruvo/src/components/choice-controls.ts)が付けるクラス。 */
+.ruvo-segments {
+	flex-direction: row;
+	align-self: stretch;
+	box-sizing: border-box;
+	height: var(--ruvo-control-height, 32px);
+	padding: 2px;
+	border-radius: 9px;
+	background-color: rgba(118, 118, 128, 0.14);
+}
+
+.ruvo-segment {
+	position: relative;
+	flex: 1 1 0;
+	min-width: 0;
+	align-items: center;
+	justify-content: center;
+	padding: 0 8px;
+	cursor: pointer;
+}
+
+.ruvo-segments-thumb {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	border-radius: 7px;
+	background-color: #ffffff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+	opacity: 0;
+	scale: 0.92;
+	transition: opacity 0.18s ease-out, scale 0.18s ease-out;
+}
+
+.ruvo-checked > .ruvo-segments-thumb {
+	opacity: 1;
+	scale: 1;
+}
+
+.ruvo-segment-label {
+	position: relative;
+	font-size: 13px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.ruvo-stepper {
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	width: var(--ruvo-control-width, 94px);
+	height: var(--ruvo-control-height, 32px);
+	border-radius: 8px;
+	background-color: rgba(118, 118, 128, 0.14);
+}
+
+.ruvo-stepper-button {
+	flex: 1;
+	height: 100%;
+	align-items: center;
+	justify-content: center;
+	border-radius: 8px;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 0.15s ease-out;
+}
+
+.ruvo-stepper-button:active {
+	background-color: rgba(118, 118, 128, 0.2);
+}
+
+/* 部品全体が使えないときに、二重に薄くしない。 */
+.ruvo-stepper:disabled > .ruvo-stepper-button:disabled,
+.ruvo-segments > .ruvo-segment:disabled {
+	opacity: 1;
+}
+
+.ruvo-stepper-line {
+	width: 1px;
+	height: 18px;
+	background-color: rgba(118, 118, 128, 0.35);
+}
+
+.ruvo-page-dots {
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: var(--ruvo-control-height, 26px);
+}
+
+.ruvo-page-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 4px;
+	background-color: rgba(118, 118, 128, 0.35);
+	transition: background-color 0.2s ease-out, scale 0.2s ease-out;
+}
+
+.ruvo-page-dot.ruvo-checked {
+	background-color: #2563eb;
+	scale: 1.15;
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-segments,
+	.ruvo-stepper {
+		background-color: rgba(118, 118, 128, 0.28);
+	}
+
+	.ruvo-segments-thumb {
+		background-color: #636366;
+	}
+}
+
+/* SDK の部品(packages/ruvo/src/components/feedback.ts)が付けるクラス。 */
+.ruvo-toast {
+	position: fixed;
+	right: 16px;
+	/* 画面のキーボードがあれば、その上に出す。 */
+	bottom: max(16px, env(safe-area-inset-bottom), env(keyboard-inset-height));
+	left: 16px;
+	z-index: 1100;
+	-ruvo-top-layer: auto;
+	align-items: center;
+	padding: 12px 16px;
+	border-radius: 8px;
+	color: #ffffff;
+	background-color: rgba(17, 24, 39, 0.92);
+}
+
+.ruvo-toast-top {
+	top: max(16px, env(safe-area-inset-top));
+	bottom: auto;
+}
+
+.ruvo-toast-center {
+	top: 45%;
+	bottom: auto;
+}
+
+.ruvo-dialog-actions {
+	flex-direction: row;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+/* ボタンが3つ以上あると、横に並べるとはみ出すので縦に積む。 */
+.ruvo-dialog-stack {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+.ruvo-dialog-input {
+	margin-top: 12px;
+}
+
+/* 操作の一覧(ActionSheet)。 */
+.ruvo-action-title {
+	text-align: center;
+	color: #6b7280;
+	font-size: 13px;
+}
+
+.ruvo-actions {
+	margin-top: 8px;
+}
+
+.ruvo-action {
+	min-height: 48px;
+	border: none;
+	border-radius: 8px;
+	background-color: transparent;
+	font-size: 17px;
+}
+
+.ruvo-action-cancel {
+	margin-top: 8px;
+	background-color: rgba(118, 118, 128, 0.12);
+	font-weight: 600;
+}
+
+/* SDK の部品(packages/ruvo/src/components/bottom-sheet.ts)が付けるクラス。 */
+.ruvo-bottom-sheet-overlay {
+	justify-content: flex-end;
+	animation: ruvo-fade-in 0.25s ease-out;
+	transition: background-color 0.25s ease-in;
+}
+
+.ruvo-bottom-sheet-overlay.ruvo-leaving,
+.ruvo-bottom-sheet-clear {
+	background-color: transparent;
+}
+
+.ruvo-bottom-sheet {
+	box-sizing: border-box;
+	align-self: center;
+	width: 100%;
+	max-width: 640px;
+	border-radius: 16px 16px 0 0;
+	overflow: hidden;
+	background-color: #ffffff;
+	box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.16);
+	animation: ruvo-slide-up 0.3s ease-out;
+	transition: height 0.25s ease-out, transform 0.25s ease-out;
+}
+
+.ruvo-bottom-sheet-grip {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	height: 24px;
+}
+
+.ruvo-bottom-sheet-handle {
+	width: 36px;
+	height: 5px;
+	border-radius: 3px;
+	background-color: rgba(118, 118, 128, 0.4);
+}
+
+.ruvo-bottom-sheet-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+}
+
+.ruvo-bottom-sheet-content {
+	flex-shrink: 0;
+	padding: 0 16px max(16px, env(safe-area-inset-bottom), env(keyboard-inset-height));
+}
+
+/* SDK の部品(packages/ruvo/src/components/swipe-actions.ts)が付けるクラス。 */
+.ruvo-swipe {
+	position: relative;
+	overflow: hidden;
+}
+
+.ruvo-swipe-content {
+	position: relative;
+}
+
+.ruvo-swipe-cover {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+}
+
+.ruvo-swipe-side {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	flex-direction: row;
+	overflow: hidden;
+}
+
+.ruvo-swipe-leading {
+	left: 0;
+}
+
+.ruvo-swipe-trailing {
+	right: 0;
+}
+
+.ruvo-swipe-moving {
+	transition: width 0.25s ease-out, transform 0.25s ease-out;
+}
+
+.ruvo-swipe-action {
+	flex: 1 1 0;
+	min-width: 0;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	color: #ffffff;
+	background-color: #8e8e93;
+}
+
+/* 開閉の途中は押せないが、薄くは見せない。 */
+.ruvo-swipe-action:disabled {
+	opacity: 1;
+}
+
+.ruvo-swipe-destructive {
+	background-color: #dc2626;
+}
+
+.ruvo-swipe-label {
+	font-size: 14px;
+	white-space: nowrap;
+}
+
+/* SDK の部品(packages/ruvo/src/components/popover.ts と context-menu.ts)が付けるクラス。 */
+.ruvo-menu-anchor {
+	align-items: flex-start;
+}
+
+.ruvo-popover {
+	position: absolute;
+	border-radius: 12px;
+	box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+	animation: ruvo-fade-in 0.15s ease-out;
+}
+
+.ruvo-tooltip {
+	position: fixed;
+	z-index: 1100;
+	-ruvo-top-layer: auto;
+	padding: 6px 10px;
+	border-radius: 6px;
+	color: #ffffff;
+	background-color: rgba(17, 24, 39, 0.92);
+	font-size: 13px;
+	pointer-events: none;
+	animation: ruvo-fade-in 0.15s ease-out;
+}
+
+/* SDK の部品(packages/ruvo/src/components/pager.ts)が付けるクラス。 */
+.ruvo-pager {
+	gap: 8px;
+}
+
+.ruvo-pager-pages {
+	flex: 1 1 auto;
+}
+
+.ruvo-page {
+	flex-shrink: 0;
+}
+
+/* SDK の部品(packages/ruvo/src/components/display.ts)が付けるクラス。 */
+.ruvo-avatar {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	border-radius: 9999px;
+	overflow: hidden;
+	color: #ffffff;
+	font-weight: 600;
+}
+
+.ruvo-avatar-image {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.ruvo-badge-anchor {
+	position: relative;
+	align-self: flex-start;
+}
+
+.ruvo-badge-inline {
+	align-self: flex-start;
+}
+
+.ruvo-badge {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 9px;
+	color: #ffffff;
+	background-color: #dc2626;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+}
+
+.ruvo-badge-dot {
+	min-width: 8px;
+	width: 8px;
+	height: 8px;
+	padding: 0;
+	border-radius: 4px;
+}
+
+.ruvo-badge-anchor > .ruvo-badge {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+}
+
+.ruvo-badge-anchor > .ruvo-badge-dot {
+	top: -2px;
+	right: -2px;
+}
+
+.ruvo-chip {
+	flex-direction: row;
+	align-self: flex-start;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 12px;
+	border: 1px solid #d1d5db;
+	border-radius: 9999px;
+	font-size: 14px;
+	transition: color 0.15s ease-out, border-color 0.15s ease-out, background-color 0.15s ease-out;
+}
+
+.ruvo-chip.ruvo-checked {
+	border-color: #2563eb;
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.ruvo-chip-remove {
+	flex-shrink: 0;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: none;
+	border-radius: 10px;
+	color: inherit;
+	background-color: rgba(118, 118, 128, 0.24);
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.ruvo-card {
+	padding: 16px;
+	border-radius: 12px;
+	background-color: #ffffff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+
+.ruvo-accordion-header {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 44px;
+	cursor: pointer;
+}
+
+.ruvo-accordion-title {
+	flex: 1 1 0;
+	font-weight: 600;
+}
+
+/* 右と下の線だけの四角を回して、山形にする。 */
+.ruvo-accordion-mark {
+	box-sizing: border-box;
+	width: 10px;
+	height: 10px;
+	margin-right: 6px;
+	border-right: 2px solid #8e8e93;
+	border-bottom: 2px solid #8e8e93;
+	transform: rotate(45deg);
+	transition: transform 0.2s ease-out;
+}
+
+.ruvo-accordion-mark.ruvo-checked {
+	transform: rotate(-135deg);
+}
+
+.ruvo-accordion-body {
+	padding-bottom: 12px;
+	animation: ruvo-fade-in 0.2s ease-out;
+}
+
+.ruvo-fab {
+	position: fixed;
+	bottom: calc(16px + env(safe-area-inset-bottom));
+	z-index: 900;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-width: 56px;
+	height: 56px;
+	padding: 0 16px;
+	border: none;
+	border-radius: 16px;
+	color: #ffffff;
+	background-color: #2563eb;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.ruvo-fab-bottom-right {
+	right: calc(16px + env(safe-area-inset-right));
+}
+
+.ruvo-fab-bottom-left {
+	left: calc(16px + env(safe-area-inset-left));
+}
+
+.ruvo-fab-bottom-center {
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.ruvo-search {
+	flex-direction: row;
+	align-items: center;
+	align-self: stretch;
+	gap: 8px;
+}
+
+.ruvo-search-box {
+	flex: 1 1 0;
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 8px;
+	border-radius: 10px;
+	background-color: rgba(118, 118, 128, 0.14);
+}
+
+.ruvo-search-lens {
+	flex-shrink: 0;
+	color: #8e8e93;
+}
+
+.ruvo-search-input {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 0;
+	border: none;
+	background-color: transparent;
+}
+
+/* 入力の枠は欄全体に出し、中の入力欄には重ねて出さない。 */
+.ruvo-search-input:focus {
+	outline: none;
+}
+
+.ruvo-search-box:focus-within {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-search-cancel {
+	padding: 0 4px;
+	border: none;
+	color: #2563eb;
+	background-color: transparent;
+}
+
+/* SDK の部品(packages/ruvo/src/components/refresh.ts)が付けるクラス。中身が少なくても引けるようにする。 */
+.ruvo-refresh-content {
+	flex-shrink: 0;
+	min-height: calc(100% + 1px);
+}
+
+/* SDK の部品(packages/ruvo/src/markdown/markdown.ts)が付けるクラス。文字の色は周りから継ぐ。 */
+.ruvo-md,
+.ruvo-md-quote,
+.ruvo-md-list,
+.ruvo-md-item-body,
+.ruvo-md-details,
+.ruvo-md-details-body,
+.ruvo-md-footnotes {
+	gap: 12px;
+}
+
+.ruvo-md-item-tight,
+.ruvo-md-tight {
+	gap: 4px;
+}
+
+.ruvo-md-p {
+	line-height: 1.7;
+}
+
+.ruvo-md-h {
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.ruvo-md-h1 {
+	font-size: 28px;
+}
+
+.ruvo-md-h2 {
+	font-size: 22px;
+}
+
+.ruvo-md-h3 {
+	font-size: 18px;
+}
+
+.ruvo-md-h6 {
+	opacity: 0.7;
+}
+
+.ruvo-md-strong {
+	font-weight: 700;
+}
+
+.ruvo-md-em {
+	font-style: italic;
+}
+
+.ruvo-md-del {
+	text-decoration: line-through;
+}
+
+.ruvo-md-code {
+	font-family: monospace;
+	font-size: 0.9em;
+}
+
+.ruvo-md-link {
+	color: #2563eb;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.ruvo-md-ref,
+.ruvo-md-alt {
+	font-size: 0.85em;
+	opacity: 0.7;
+}
+
+.ruvo-md-flow {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.ruvo-md-image {
+	max-width: 100%;
+	object-fit: contain;
+}
+
+.ruvo-md-image-link {
+	max-width: 100%;
+	cursor: pointer;
+}
+
+/* コードは、右から左へ書く文書の中でも左から並べる。 */
+.ruvo-md-pre {
+	direction: ltr;
+	flex-shrink: 0;
+	border-radius: 8px;
+	background-color: #1e1e2e;
+	color: #e6e6f0;
+}
+
+.ruvo-md-pre-head {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 6px 8px 0 16px;
+}
+
+.ruvo-md-lang {
+	font-size: 12px;
+	color: #8f8fa8;
+}
+
+.ruvo-md-copy {
+	padding: 4px 10px;
+	border-radius: 6px;
+	font-size: 12px;
+	color: #c9c9dc;
+	background-color: rgba(255, 255, 255, 0.08);
+}
+
+.ruvo-md-pre-scroll {
+	flex-direction: row;
+	overflow-x: auto;
+}
+
+.ruvo-md-pre-text {
+	flex-shrink: 0;
+	padding: 12px 16px;
+	white-space: pre;
+	font-family: monospace;
+	font-size: 13px;
+	line-height: 1.6;
+}
+
+.ruvo-md-tok-comment {
+	color: #8b8fa8;
+}
+
+.ruvo-md-tok-string {
+	color: #9ee6a0;
+}
+
+.ruvo-md-tok-keyword {
+	color: #ff8fc7;
+}
+
+.ruvo-md-tok-number {
+	color: #ffc46b;
+}
+
+.ruvo-md-tok-function {
+	color: #8ecbff;
+}
+
+.ruvo-md-tok-type {
+	color: #ffe08a;
+}
+
+.ruvo-md-tok-tag {
+	color: #b9a8ff;
+}
+
+.ruvo-md-tok-attr {
+	color: #7fe0d4;
+}
+
+.ruvo-md-tok-punct {
+	color: #a9a5c4;
+}
+
+.ruvo-md-quote {
+	padding: 2px 16px;
+	border-left: 4px solid rgba(127, 127, 127, 0.4);
+	opacity: 0.85;
+}
+
+.ruvo-md-item {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.ruvo-md-marker {
+	flex-shrink: 0;
+	min-width: 18px;
+	line-height: 1.7;
+}
+
+.ruvo-md-item-body {
+	flex: 1;
+	min-width: 0;
+}
+
+.ruvo-md-check {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	margin: 5px 1px 0;
+	border: 1px solid #9ca3af;
+	border-radius: 4px;
+}
+
+.ruvo-md-checked {
+	border-color: #2563eb;
+	background-color: #2563eb;
+}
+
+.ruvo-md-check-mark {
+	font-size: 11px;
+	line-height: 1;
+	color: #ffffff;
+}
+
+.ruvo-md-table {
+	border: 1px solid rgba(127, 127, 127, 0.35);
+	border-radius: 6px;
+}
+
+.ruvo-md-row {
+	flex-direction: row;
+	border-top: 1px solid rgba(127, 127, 127, 0.35);
+}
+
+.ruvo-md-head {
+	border-top-width: 0;
+	background-color: rgba(127, 127, 127, 0.12);
+	font-weight: 700;
+}
+
+.ruvo-md-cell {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 6px 10px;
+}
+
+.ruvo-md-align-center {
+	text-align: center;
+}
+
+.ruvo-md-align-right {
+	text-align: right;
+}
+
+.ruvo-md-hr {
+	height: 1px;
+	background-color: rgba(127, 127, 127, 0.35);
+}
+
+.ruvo-md-summary {
+	cursor: pointer;
+}
+
+.ruvo-md-footnotes {
+	padding-top: 12px;
+	border-top: 1px solid rgba(127, 127, 127, 0.35);
+	font-size: 0.9em;
+}
+
+/*
+ * 画面の構造の部品(packages/ruvo/src/components の label.ts、form-section.ts、toolbar.ts など)が
+ * 付けるクラス。面の色は透ける灰色にして、明るい配色と暗い配色のどちらの文字色でも読めるようにする。
+ */
+.ruvo-label,
+.ruvo-link {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+}
+
+.ruvo-label-icon {
+	flex-shrink: 0;
+}
+
+.ruvo-link {
+	align-self: flex-start;
+	color: #2563eb;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.ruvo-link:disabled {
+	cursor: not-allowed;
+}
+
+.ruvo-section {
+	align-self: stretch;
+	gap: 6px;
+}
+
+.ruvo-section-title,
+.ruvo-section-footer {
+	padding: 0 16px;
+	font-size: 13px;
+	opacity: 0.65;
+}
+
+.ruvo-section-surface {
+	overflow: hidden;
+	border-radius: 12px;
+	background-color: rgba(118, 118, 128, 0.11);
+}
+
+.ruvo-section-row {
+	justify-content: center;
+	min-height: 44px;
+	padding: 8px 16px;
+}
+
+.ruvo-section-row + .ruvo-section-row {
+	border-top: 1px solid rgba(118, 118, 128, 0.24);
+}
+
+.ruvo-labeled {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.ruvo-labeled-label {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.ruvo-labeled-value {
+	flex-direction: row;
+	flex: 0 1 auto;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	min-width: 0;
+	text-align: right;
+}
+
+.ruvo-labeled-value > text {
+	opacity: 0.65;
+}
+
+.ruvo-group-box {
+	align-self: stretch;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid rgba(118, 118, 128, 0.35);
+	border-radius: 10px;
+}
+
+.ruvo-group-box-title {
+	font-weight: 600;
+}
+
+/* Toolbar は親の高さを使い、間の中身だけを伸ばす。 */
+.ruvo-toolbar {
+	align-self: stretch;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.ruvo-toolbar-content {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.ruvo-toolbar-top,
+.ruvo-toolbar-bottom {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 8px;
+	min-height: 48px;
+	padding: 4px 8px;
+}
+
+.ruvo-toolbar-top {
+	border-bottom: 1px solid rgba(118, 118, 128, 0.3);
+}
+
+.ruvo-toolbar-bottom {
+	justify-content: space-around;
+	border-top: 1px solid rgba(118, 118, 128, 0.3);
+}
+
+/* 左右を同じ幅から伸ばして、見出しを中央に置く。 */
+.ruvo-toolbar-leading,
+.ruvo-toolbar-trailing {
+	flex-direction: row;
+	flex: 1 1 0;
+	align-items: center;
+	gap: 8px;
+}
+
+.ruvo-toolbar-trailing {
+	justify-content: flex-end;
+}
+
+.ruvo-toolbar-title {
+	flex: 0 1 auto;
+	align-items: center;
+	min-width: 0;
+}
+
+.ruvo-toolbar-heading {
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.ruvo-control-group {
+	flex-direction: row;
+	align-self: flex-start;
+	overflow: hidden;
+	gap: 1px;
+	border-radius: 8px;
+	background-color: rgba(118, 118, 128, 0.35);
+}
+
+.ruvo-control-group > button {
+	border-radius: 0;
+}
+
+.ruvo-control-group-vertical {
+	flex-direction: column;
+}
+
+.ruvo-empty {
+	align-self: stretch;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 32px 24px;
+	text-align: center;
+}
+
+.ruvo-empty-icon {
+	font-size: 44px;
+	opacity: 0.6;
+}
+
+.ruvo-empty-title {
+	font-size: 20px;
+	font-weight: 600;
+}
+
+.ruvo-empty-description {
+	max-width: 420px;
+	opacity: 0.65;
+}
+
+.ruvo-empty-actions {
+	flex-direction: row;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.ruvo-tree {
+	align-self: stretch;
+}
+
+.ruvo-tree-row {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding-right: 8px;
+	border-radius: 8px;
+	cursor: pointer;
+	user-select: none;
+}
+
+.ruvo-tree-toggle {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 32px;
+}
+
+.ruvo-tree-mark {
+	box-sizing: border-box;
+	width: 8px;
+	height: 8px;
+	border-right: 2px solid #8e8e93;
+	border-bottom: 2px solid #8e8e93;
+	transform: rotate(-45deg);
+	transition: transform 0.15s ease-out;
+}
+
+.ruvo-tree-mark.ruvo-checked {
+	transform: rotate(45deg);
+}
+
+.ruvo-tree-icon {
+	flex-shrink: 0;
+}
+
+.ruvo-tree-label {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.ruvo-tree-row.ruvo-checked,
+.ruvo-table-row.ruvo-checked {
+	background-color: rgba(37, 99, 235, 0.18);
+}
+
+.ruvo-tree-row:focus-visible,
+.ruvo-table-row:focus-visible,
+.ruvo-table-select:focus-visible,
+.ruvo-table-sortable:focus-visible,
+.ruvo-link:focus-visible,
+.ruvo-split-handle:focus-visible,
+.ruvo-reorder-grip:focus-visible,
+.ruvo-chart-plot:focus-visible {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-table {
+	align-self: stretch;
+	min-width: 0;
+}
+
+.ruvo-table-scroll {
+	flex-shrink: 0;
+}
+
+.ruvo-table-content {
+	flex: 1 0 auto;
+}
+
+.ruvo-table-head,
+.ruvo-table-row {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-bottom: 1px solid rgba(118, 118, 128, 0.24);
+}
+
+.ruvo-table-head {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.ruvo-table-row {
+	position: relative;
+	user-select: none;
+}
+
+/* `render` の列がある行の、選ぶボタン。 */
+.ruvo-table-select {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+}
+
+.ruvo-table-cell {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	overflow: hidden;
+	min-width: 0;
+	min-height: 40px;
+	padding: 0 10px;
+}
+
+.ruvo-table-sortable {
+	cursor: pointer;
+}
+
+/* 並べ替えの向きの山形。並べ替えていない列では場所だけを空ける。 */
+.ruvo-table-mark {
+	box-sizing: border-box;
+	flex-shrink: 0;
+	width: 7px;
+	height: 7px;
+}
+
+.ruvo-table-ascending {
+	margin-top: 3px;
+	border-top: 2px solid #8e8e93;
+	border-left: 2px solid #8e8e93;
+	transform: rotate(45deg);
+}
+
+.ruvo-table-descending {
+	margin-bottom: 3px;
+	border-right: 2px solid #8e8e93;
+	border-bottom: 2px solid #8e8e93;
+	transform: rotate(45deg);
+}
+
+.ruvo-split {
+	flex-direction: row;
+	align-self: stretch;
+	flex: 1 1 auto;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ruvo-split-narrow {
+	flex-direction: column;
+}
+
+.ruvo-split-pane {
+	overflow: auto;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ruvo-split-line {
+	flex-shrink: 0;
+	align-self: stretch;
+	width: 1px;
+	background-color: rgba(118, 118, 128, 0.35);
+}
+
+/* 線は細く、引ける範囲は広くする。 */
+.ruvo-split-handle {
+	flex-direction: row;
+	flex-shrink: 0;
+	align-self: stretch;
+	justify-content: center;
+	width: 9px;
+	cursor: col-resize;
+}
+
+.ruvo-split-bar {
+	flex-direction: row;
+	flex-shrink: 0;
+	border-bottom: 1px solid rgba(118, 118, 128, 0.3);
+}
+
+.ruvo-split-back {
+	color: #2563eb;
+	background-color: transparent;
+}
+
+.ruvo-fits {
+	position: relative;
+	align-self: stretch;
+	overflow: hidden;
+	min-width: 0;
+}
+
+.ruvo-fits-horizontal,
+.ruvo-fits-horizontal > * {
+	flex-direction: row;
+}
+
+.ruvo-fits-slot {
+	flex-shrink: 0;
+}
+
+/* 選ばない候補は、場所を取らずに折り返さない大きさのまま測る。 */
+.ruvo-fits-hidden {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: hidden;
+	height: 0;
+	visibility: hidden;
+}
+
+/* 横は幅を 0 にして最小ではなく中身の幅を、縦は枠と同じ幅で高さを測る。 */
+.ruvo-fits-horizontal > .ruvo-fits-hidden {
+	width: 0;
+}
+
+.ruvo-fits-vertical > .ruvo-fits-hidden {
+	right: 0;
+}
+
+.ruvo-fits-item {
+	flex-shrink: 0;
+	align-self: flex-start;
+}
+
+.ruvo-fits-last {
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ruvo-reorder {
+	align-self: stretch;
+}
+
+.ruvo-reorder-row {
+	position: relative;
+	flex-shrink: 0;
+	border-bottom: 1px solid rgba(118, 118, 128, 0.24);
+	user-select: none;
+	transition: transform 0.15s ease-out;
+}
+
+/* 持ち上げた行は指に遅れず、ほかの行より手前に出す。 */
+.ruvo-reorder-lifted {
+	z-index: 1;
+	background-color: rgba(118, 118, 128, 0.22);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+	transition: none;
+}
+
+.ruvo-reorder-body {
+	flex-direction: row;
+	align-items: center;
+}
+
+.ruvo-reorder-content {
+	flex: 1 1 0;
+	justify-content: center;
+	min-width: 0;
+	min-height: 44px;
+	padding: 4px 8px;
+}
+
+.ruvo-reorder-grip {
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	width: 44px;
+	height: 44px;
+	cursor: grab;
+}
+
+.ruvo-reorder-line {
+	width: 16px;
+	height: 2px;
+	border-radius: 1px;
+	background-color: #8e8e93;
+}
+
+.ruvo-chart {
+	align-self: stretch;
+	min-width: 0;
+	gap: 8px;
+}
+
+.ruvo-chart-readout {
+	min-height: 20px;
+	font-size: 13px;
+}
+
+.ruvo-chart-plot {
+	position: relative;
+	user-select: none;
+}
+
+.ruvo-chart-grid,
+.ruvo-chart-layer {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.ruvo-chart-empty {
+	margin: auto;
+	opacity: 0.65;
+}
+
+.ruvo-chart-legend {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	font-size: 13px;
+}
+
+.ruvo-chart-key {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+}
+
+.ruvo-chart-swatch {
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background-color: currentColor;
+}
+
+/* 系列の色。隣どうしを色覚の違いでも見分けやすい順に並べる。 */
+.ruvo-chart-c1 {
+	color: #257de0;
+}
+
+.ruvo-chart-c2 {
+	color: #f47230;
+}
+
+.ruvo-chart-c3 {
+	color: #00b894;
+}
+
+.ruvo-chart-c4 {
+	color: #f2a600;
+}
+
+.ruvo-chart-c5 {
+	color: #ee7fac;
+}
+
+.ruvo-chart-c6 {
+	color: #008a17;
+}
+
+.ruvo-chart-c7 {
+	color: #6a4ce2;
+}
+
+.ruvo-chart-c8 {
+	color: #ec4647;
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-link,
+	.ruvo-split-back {
+		color: #60a5fa;
+	}
+
+	.ruvo-chart-c1 {
+		color: #338ced;
+	}
+
+	.ruvo-chart-c2 {
+		color: #e76624;
+	}
+
+	.ruvo-chart-c3 {
+		color: #00a888;
+	}
+
+	.ruvo-chart-c4 {
+		color: #d28e05;
+	}
+
+	.ruvo-chart-c5 {
+		color: #e24d8b;
+	}
+
+	.ruvo-chart-c6 {
+		color: #0aac23;
+	}
+
+	.ruvo-chart-c7 {
+		color: #9887ef;
+	}
+
+	.ruvo-chart-c8 {
+		color: #eb6263;
+	}
+}
+
+/* SDK の部品(month-grid.ts、date-display.ts)が付けるクラス。 */
+.ruvo-calendar {
+	align-self: stretch;
+	min-width: 260px;
+	max-width: 360px;
+	gap: 2px;
+}
+
+.ruvo-calendar-head,
+.ruvo-calendar-week {
+	flex-direction: row;
+	align-items: center;
+}
+
+.ruvo-calendar-title {
+	flex: 1;
+	text-align: center;
+	font-weight: 600;
+}
+
+.ruvo-calendar-turn {
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	color: #2563eb;
+	background-color: transparent;
+	font-size: 22px;
+}
+
+.ruvo-calendar-weekday {
+	flex: 1 1 0;
+	min-width: 0;
+	text-align: center;
+	opacity: 0.6;
+	font-size: 12px;
+}
+
+.ruvo-calendar-day,
+.ruvo-calendar-blank {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 36px;
+}
+
+.ruvo-calendar-day {
+	padding: 0;
+	border-radius: 18px;
+	color: inherit;
+	background-color: transparent;
+}
+
+.ruvo-calendar-day.ruvo-today {
+	color: #2563eb;
+	font-weight: 700;
+}
+
+.ruvo-calendar-day.ruvo-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.ruvo-date-body {
+	gap: 8px;
+}
+
+.ruvo-date-graphical .ruvo-date-body,
+.ruvo-date-wheel .ruvo-date-body {
+	align-self: stretch;
+}
+
+.ruvo-date-time {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+/* SDK の部品(wheel-picker.ts)が付けるクラス。行の高さは部品の ITEM と合わせる。 */
+.ruvo-wheels {
+	flex-direction: row;
+	align-self: stretch;
+	min-width: 200px;
+	gap: 4px;
+}
+
+.ruvo-wheels > .ruvo-wheel {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.ruvo-wheel {
+	position: relative;
+	min-width: 56px;
+	height: 160px;
+}
+
+.ruvo-wheel:focus-visible {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-wheel-band {
+	position: absolute;
+	top: 64px;
+	right: 0;
+	left: 0;
+	height: 32px;
+	border-radius: 8px;
+	background-color: rgba(118, 118, 128, 0.14);
+}
+
+.ruvo-wheel-list {
+	position: relative;
+	height: 160px;
+	overflow-x: hidden;
+}
+
+.ruvo-wheel-pad {
+	height: 64px;
+}
+
+.ruvo-wheel-item {
+	height: 32px;
+	align-items: center;
+	justify-content: center;
+	opacity: 0.45;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+}
+
+.ruvo-wheel-item.ruvo-checked {
+	opacity: 1;
+	font-weight: 600;
+}
+
+/* SDK の部品(color-picker.ts)が付けるクラス。 */
+.ruvo-color {
+	align-self: flex-start;
+}
+
+.ruvo-color-well {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 2px solid rgba(118, 118, 128, 0.5);
+	border-radius: 16px;
+}
+
+.ruvo-color-panel {
+	width: 240px;
+	gap: 8px;
+}
+
+.ruvo-color-slider .ruvo-slider-track {
+	height: 12px;
+	border-radius: 6px;
+	background-image: var(--ruvo-color-track);
+}
+
+.ruvo-color-slider .ruvo-slider-fill {
+	background-color: transparent;
+}
+
+.ruvo-color-swatches {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ruvo-color-swatch {
+	width: 33px;
+	height: 33px;
+	padding: 0;
+	border: 1px solid rgba(118, 118, 128, 0.4);
+	border-radius: 17px;
+}
+
+.ruvo-color-swatch.ruvo-checked {
+	border: 3px solid #2563eb;
+}
+
+.ruvo-color-hex {
+	width: auto;
+	font-family: monospace;
+}
+
+/* SDK の部品(gauge.ts、controls.ts の円の進行状況)が付けるクラス。 */
+.ruvo-gauge-group {
+	align-self: stretch;
+	min-width: 100px;
+	gap: 4px;
+}
+
+.ruvo-gauge-centered {
+	align-self: flex-start;
+	align-items: center;
+	min-width: 0;
+}
+
+.ruvo-gauge {
+	align-self: stretch;
+	height: 8px;
+	border-radius: 4px;
+	overflow: hidden;
+	background-color: rgba(118, 118, 128, 0.24);
+}
+
+.ruvo-gauge-circular {
+	align-self: center;
+	width: 72px;
+	height: 72px;
+	background-color: transparent;
+}
+
+.ruvo-gauge.ruvo-native-size {
+	height: var(--ruvo-control-height, 8px);
+	background-color: transparent;
+}
+
+.ruvo-gauge-circular.ruvo-native-size {
+	height: var(--ruvo-control-height, 72px);
+}
+
+.ruvo-gauge-fill {
+	height: 100%;
+	transition: width 0.25s ease-out;
+}
+
+.ruvo-gauge-dial {
+	width: 72px;
+	height: 72px;
+}
+
+.ruvo-gauge-label {
+	font-size: 13px;
+	opacity: 0.7;
+}
+
+.ruvo-gauge-value {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.ruvo-ring {
+	flex-shrink: 0;
+	align-self: flex-start;
+	width: var(--ruvo-control-width, 36px);
+	height: var(--ruvo-control-height, 36px);
+}
+
+.ruvo-ring-canvas {
+	width: 36px;
+	height: 36px;
+}
+
+.ruvo-ring-indeterminate {
+	animation: ruvo-spin 0.9s linear infinite;
+}
+
+/* SDK の部品(rating.ts)が付けるクラス。 */
+.ruvo-rating {
+	flex-direction: row;
+	align-self: flex-start;
+	gap: 4px;
+}
+
+.ruvo-rating.ruvo-native-size {
+	gap: 0;
+}
+
+.ruvo-rating:focus-visible {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-rating-star {
+	width: 24px;
+	height: 24px;
+}
+
+.ruvo-rating-canvas {
+	width: 24px;
+	height: 24px;
+	pointer-events: none;
+}
+
+/* SDK の部品(combo-box.ts)が付けるクラス。 */
+.ruvo-combo {
+	align-self: stretch;
+}
+
+.ruvo-combo-input {
+	width: auto;
+}
+
+.ruvo-combo-list {
+	position: fixed;
+	z-index: 1100;
+	-ruvo-top-layer: auto;
+	box-sizing: border-box;
+	min-width: 160px;
+	overflow: auto;
+	padding: 4px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	color: #111827;
+	background-color: #ffffff;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.ruvo-combo-option {
+	flex-shrink: 0;
+	padding: 8px 12px;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.ruvo-combo-option.ruvo-checked {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+/* SDK の部品(system-button.ts、paste-button.ts)が付けるクラス。 */
+.ruvo-system-button,
+.ruvo-paste-button {
+	align-self: flex-start;
+}
+
+.ruvo-system-plain {
+	color: #2563eb;
+	background-color: transparent;
+}
+
+.ruvo-system-bordered {
+	color: #2563eb;
+	background-color: rgba(118, 118, 128, 0.14);
+}
+
+.ruvo-system-prominent {
+	color: #ffffff;
+	background-color: #2563eb;
+}
+
+.ruvo-system-destructive {
+	color: #dc2626;
+}
+
+.ruvo-system-prominent.ruvo-system-destructive {
+	color: #ffffff;
+	background-color: #dc2626;
+}
+
+/* SDK の部品(popover.ts)の矢印。色は面の背景に合わせる。 */
+.ruvo-popover-arrow {
+	position: absolute;
+	color: #ffffff;
+	animation: ruvo-fade-in 0.15s ease-out;
+}
+
+/* ガラスの面は、面の既定の塗りより透かす。 */
+.ruvo-popover.ruvo-glass {
+	border-radius: 16px;
+	background-color: rgba(255, 255, 255, 0.55);
+}
+
+.ruvo-popover.ruvo-glass-clear {
+	background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* SDK の部品が開く面は、文字と面の色をそろえる。 */
+.ruvo-popover.ruvo-picker-panel {
+	color: #111827;
+	background-color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-wheel-band,
+	.ruvo-gauge,
+	.ruvo-system-bordered {
+		background-color: rgba(118, 118, 128, 0.32);
+	}
+
+	.ruvo-gauge-circular,
+	.ruvo-gauge.ruvo-native-size {
+		background-color: transparent;
+	}
+
+	.ruvo-popover.ruvo-glass {
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+
+	.ruvo-popover.ruvo-glass-clear {
+		background-color: rgba(30, 30, 32, 0.25);
+	}
+
+	/* 既定の Popover と ContextMenu の面。アプリの指定は、いつもこれより優先する。 */
+	.ruvo-popover,
+	.ruvo-menu-panel {
+		color: #f2f2f7;
+		background-color: #2c2c2e;
+	}
+
+	.ruvo-popover-arrow {
+		color: #2c2c2e;
+	}
+
+	.ruvo-menu-panel {
+		border-color: #48484a;
+	}
+
+	.ruvo-menu-item,
+	.ruvo-select-option {
+		color: #f2f2f7;
+	}
+
+	.ruvo-menu-item.ruvo-menu-destructive {
+		color: #f87171;
+	}
+
+	.ruvo-menu-title {
+		color: #98989f;
+	}
+
+	.ruvo-popover.ruvo-picker-panel {
+		color: #f2f2f7;
+		background-color: #2c2c2e;
+	}
+
+	.ruvo-popover-arrow.ruvo-picker-panel {
+		color: #2c2c2e;
+	}
+
+	.ruvo-combo-list {
+		border-color: #48484a;
+		color: #f2f2f7;
+		background-color: #2c2c2e;
+	}
+
+	.ruvo-calendar-turn,
+	.ruvo-calendar-day.ruvo-today,
+	.ruvo-system-plain,
+	.ruvo-system-bordered {
+		color: #60a5fa;
+	}
+
+	.ruvo-calendar-day.ruvo-checked {
+		color: #ffffff;
+	}
+
+	.ruvo-system-destructive {
+		color: #f87171;
+	}
+
+	.ruvo-system-prominent.ruvo-system-destructive {
+		color: #ffffff;
+	}
+}
+
+/* OS の部品を使う要素。大きさは SDK が変数に入れる。 */
+.ruvo-native-size {
+	box-sizing: border-box;
+	flex-shrink: 0;
+	width: var(--ruvo-control-width, auto);
+	height: var(--ruvo-control-height, auto);
+	overflow: hidden;
+}

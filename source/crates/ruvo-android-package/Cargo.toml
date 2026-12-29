@@ -1,0 +1,10 @@
+[package]
+name = "ruvo-android-package"
+description = "Android SDK と NDK を探し、ホストの共有ライブラリを APK にまとめる"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tempfile = "3"

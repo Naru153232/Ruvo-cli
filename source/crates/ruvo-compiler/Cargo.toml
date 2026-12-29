@@ -1,0 +1,20 @@
+[package]
+name = "ruvo-compiler"
+description = "Incremental TypeScript/TSX/CSS compiler for Ruvo apps"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+# oxc 0.155 needs 1.97.
+rust-version = "1.97"
+
+[dependencies]
+ruvo-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+oxc = { version = "0.155.0", features = ["transformer", "codegen", "semantic", "ast_visit"] }
+oxc_codegen = { version = "0.155.0", features = ["sourcemap"] }
+oxc_sourcemap = "9.0.0"
+lightningcss = { version = "1.0.0-alpha.72", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"

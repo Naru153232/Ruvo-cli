@@ -1,0 +1,84 @@
+[package]
+name = "ruvo-shell-macos"
+description = "Ruvo を AppKit 上で動かす macOS 用のホスト"
+version.workspace = true
+edition.workspace = true
+# Parley 0.14 が必要とする版。
+rust-version = "1.96"
+publish.workspace = true
+
+[features]
+default = ["development"]
+development = ["svg", "storage", "files", "haptics", "notifications", "location", "camera", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "mac", "audio", "video", "ruvo-services-apple/development", "dep:ruvo-dev-client", "dep:dispatch2"]
+packaged = []
+# SVG の素材を含むアプリだけに入れる。
+svg = ["dep:ruvo-svg"]
+camera = ["dep:objc2-av-foundation", "dep:dispatch2"]
+notifications = ["dep:ruvo-notifications-apple"]
+location = ["dep:ruvo-location-apple"]
+network = ["services", "ruvo-services-apple/network"]
+websocket = ["services", "ruvo-services-apple/websocket"]
+secrets = ["services", "ruvo-services-apple/secrets"]
+biometrics = ["services", "ruvo-services-apple/biometrics"]
+share = ["services"]
+haptics = []
+picker = ["services", "ruvo-services-apple/picker"]
+clipboard = ["services"]
+# アプリの Swift のコードと、バックグラウンド処理。中身は CLI がアプリに入れるライブラリ。
+native = ["services", "dep:ruvo-native-apple"]
+# macOS だけの機能 (Dock、メニューバーの項目、ツールバーなど)。
+mac = ["native", "dep:serde_json"]
+# 上の4つに共通する依頼の受け渡し。直接は選ばない。
+services = ["dep:ruvo-services-apple"]
+audio = ["media"]
+video = ["media", "ruvo-media-apple/video"]
+# 音声と動画で共用する再生処理。直接は指定しない。
+media = ["dep:ruvo-media-apple"]
+# 同梱版だけが使う。開発版は全アプリで共用するため含めない。
+widgets = ["dep:ruvo-widgets-apple"]
+storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
+files = ["dep:ruvo-storage", "ruvo-storage/files"]
+
+[dependencies]
+ruvo-engine.workspace = true
+ruvo-platform.workspace = true
+ruvo-protocol.workspace = true
+
+# AppKit との接続。macOS 以外では使わない。
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = { version = "0.3", optional = true }
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-av-foundation = { optional = true, version = "0.3", default-features = false, features = [
+	"std",
+	"block2",
+	"objc2-quartz-core",
+	"AVAnimation",
+	"AVCaptureDevice",
+	"AVCaptureInput",
+	"AVCaptureOutputBase",
+	"AVCapturePhotoOutput",
+	"AVCaptureSession",
+	"AVCaptureVideoPreviewLayer",
+	"AVMediaFormat",
+] }
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-foundation = "0.3"
+objc2-image-io = "0.3"
+objc2-quartz-core = "0.3"
+ruvo-dev-client = { workspace = true, optional = true }
+ruvo-js-jsc.workspace = true
+ruvo-render-cpu.workspace = true
+ruvo-render-apple.workspace = true
+ruvo-native-apple = { workspace = true, optional = true }
+ruvo-notifications-apple = { workspace = true, optional = true }
+ruvo-location-apple = { workspace = true, optional = true }
+ruvo-media-apple = { workspace = true, optional = true }
+ruvo-services-apple = { workspace = true, optional = true }
+ruvo-svg = { workspace = true, optional = true }
+ruvo-widgets-apple = { workspace = true, optional = true }
+ruvo-text-parley.workspace = true
+ruvo-storage = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }

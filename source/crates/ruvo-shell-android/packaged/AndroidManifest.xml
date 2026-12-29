@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 同梱ファイルだけで起動するローカル確認版。開発用の権限と識別子を引き継がない。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	package="dev.ruvo.app.local"
+	android:versionCode="1"
+	android:versionName="0.1.0">
+	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+	<!-- 音声、動画、Web のページ、PDF を https から読むアプリだけが通信の権限を持つ。 -->
+	<!-- RUVO_INTERNET -->
+	<!-- RUVO_LOCAL_NOTIFICATIONS -->
+	<!-- RUVO_APPROXIMATE_LOCATION -->
+	<!-- RUVO_NETWORK -->
+	<!-- RUVO_BIOMETRICS -->
+	<!-- RUVO_DEVICE -->
+	<application
+		android:label="Ruvo"
+		android:allowBackup="false"
+		android:debuggable="false"
+		android:enableOnBackInvokedCallback="true"
+		android:extractNativeLibs="false"
+		android:hasCode="true"
+		android:supportsRtl="true"
+		android:usesCleartextTraffic="false"
+		android:theme="@android:style/Theme.Material.Light.NoActionBar">
+		<activity
+			android:name="dev.ruvo.shell.MainActivity"
+			android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:resizeableActivity="true"
+			android:windowSoftInputMode="stateUnspecified|adjustResize">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<!-- RUVO_LINKS -->
+		</activity>
+		<!-- RUVO_CLIPBOARD -->
+		<!-- RUVO_WIDGETS -->
+		<!-- RUVO_NOTIFICATION_RECEIVER -->
+		<!-- RUVO_BACKGROUND -->
+		<!-- 折りたたみ端末の折り目を読む OS の拡張。ない端末でもインストールできる。 -->
+		<uses-library
+			android:name="androidx.window.extensions"
+			android:required="false" />
+	</application>
+</manifest>

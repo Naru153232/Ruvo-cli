@@ -1,0 +1,619 @@
+# CLI messages: English source<TAB>de. Keep `{}` in the same order as the source.
+Ruvo development tools	Ruvo-Entwicklungswerkzeuge
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon muss ein quadratisches PNG mit mindestens {} Pixeln Seitenlänge sein ({} x {})
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor muss als #RRGGBB angegeben werden
+Image {} does not exist	Bild {} existiert nicht
+Images must be files inside the project: {}	Bilder müssen Dateien innerhalb des Projekts sein: {}
+Image {} must be 10 MiB or smaller	Bild {} darf höchstens 10 MiB groß sein
+Image {} is not a PNG	Bild {} ist kein PNG
+A regular folder is required {}	Ein normaler Ordner ist erforderlich {}
+The cache lock file is invalid	Die Sperrdatei des Caches ist ungültig
+There is no place to store the cache	Es gibt keinen Speicherort für den Cache
+The cache is in use. Quit the running Ruvo before cleaning up	Der Cache wird verwendet. Beende das laufende Ruvo, bevor du aufräumst
+The cache is being cleaned up. Retry when it finishes	Der Cache wird gerade aufgeräumt. Versuche es erneut, wenn das abgeschlossen ist
+The size changed while reading	Die Größe hat sich beim Lesen geändert
+Links and special files cannot be cached	Links und spezielle Dateien können nicht zwischengespeichert werden
+File name is not valid UTF-8	Dateiname ist kein gültiges UTF-8
+Cannot run rustc. Install Rust	rustc kann nicht ausgeführt werden. Installiere Rust
+rustc -Vv failed: {}	rustc -Vv ist fehlgeschlagen: {}
+rustc -Vv reported no host	rustc -Vv hat keinen Host gemeldet
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{} enthält kein crates/{}. Gib mit --source oder RUVO_SOURCE den Ruvo-Quellcode an
+Cannot read {}	{} kann nicht gelesen werden
+Links in the build source cannot be cached: {}	Links im Build-Quellcode können nicht zwischengespeichert werden: {}
+The manifest is invalid	Das Manifest ist ungültig
+The manifest has an invalid name	Das Manifest enthält einen ungültigen Namen
+The artifact name is invalid	Der Artefaktname ist ungültig
+The artifact is invalid	Das Artefakt ist ungültig
+The artifact contents changed	Der Inhalt des Artefakts hat sich geändert
+Invalid cache location {} {}	Ungültiger Cache-Speicherort {} {}
+Total size exceeds the limit	Die Gesamtgröße überschreitet das Limit
+{} • {} entries, {} bytes total, {} broken	{} • {} Einträge, {} Bytes insgesamt, {} beschädigt
+The cache is corrupted. Run setup or build again for that target	Der Cache ist beschädigt. Führe setup oder build für dieses Ziel erneut aus
+Cannot verify the storage location	Der Speicherort kann nicht überprüft werden
+Unmanaged artifact	Nicht verwaltetes Artefakt
+There are unmanaged files	Es gibt nicht verwaltete Dateien
+Cannot clean up {} {}	Aufräumen nicht möglich: {} {}
+The host changed during inspection	Der Host hat sich während der Prüfung geändert
+Failed to delete {} {}	Löschen fehlgeschlagen: {} {}
+No cleanup candidates	Keine Kandidaten zum Aufräumen
+Deleted	Gelöscht
+Candidate	Kandidat
+Old version	Alte Version
+Hosts total {} → {} • target {} • keeping the latest {}	Hosts insgesamt {} → {} • Ziel {} • die neuesten {} bleiben erhalten
+{} {} entries, {} ({} B)	{} {} Einträge, {} ({} B)
+Exceeds by {} bytes because the latest hosts are kept	Um {} Bytes überschritten, weil die neuesten Hosts erhalten bleiben
+Nothing was deleted. Add --apply to the same options to delete.	Nichts wurde gelöscht. Füge zum Löschen --apply zu denselben Optionen hinzu.
+Size exceeds the limit	Die Größe überschreitet das Limit
+Cannot measure the size of {}	Die Größe von {} kann nicht ermittelt werden
+{} {}  ({} B) • {} files, {} excluded	{} {}  ({} B) • {} Dateien, {} ausgeschlossen
+{} • total file length {} ({} B)	{} • Gesamtlänge der Dateien {} ({} B)
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	Nur alte Hosts unter engines können aufgeräumt werden. Kandidaten zeigt ruvo cache --prune.
+Cannot check {}	{} kann nicht geprüft werden
+{} must be a regular file	{} muss eine normale Datei sein
+Cannot read {} as UTF-8	{} kann nicht als UTF-8 gelesen werden
+Check the settings in {}	Prüfe die Einstellungen in {}
+name must be 1 to 60 characters, without surrounding spaces or control characters	name muss 1 bis 60 Zeichen lang sein, ohne führende oder folgende Leerzeichen und ohne Steuerzeichen
+version must be three integers such as 1.0.0	version muss aus drei Ganzzahlen bestehen, zum Beispiel 1.0.0
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId muss durch Punkte getrennt und alphanumerisch sein, mit einem Buchstaben beginnen, etwa com.example.myapp, und darf nicht die Entwicklungs-ID sein
+permissions.location requires an appId specific to the app	permissions.location erfordert eine eigene appId der App
+buildNumber must be an integer from 1 to 2100000000	buildNumber muss eine Ganzzahl von 1 bis 2100000000 sein
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	Der Text in permissions.messages muss 1 bis 200 Zeichen lang sein, ohne führende oder folgende Leerzeichen und ohne Steuerzeichen
+links requires an appId specific to the app	links erfordert eine eigene appId der App
+platforms must list at least one target without duplicates	platforms muss mindestens ein Ziel ohne Duplikate enthalten
+platforms in {} does not include {}	platforms in {} enthält {} nicht
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	Schreiben Sie name, title und size von <WidgetElement> als feste Zeichenketten. Sie werden beim Build im Betriebssystem registriert
+<WidgetElement> needs both name and title	<WidgetElement> benötigt sowohl name als auch title
+size of <WidgetElement> must be small, medium or large	size von <WidgetElement> muss small, medium oder large sein
+Write <WidgetElement> at the top level, outside View and other elements	Schreiben Sie <WidgetElement> auf die oberste Ebene, außerhalb von View und anderen Elementen
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	name in widgets darf bis zu 40 Kleinbuchstaben, Ziffern oder Bindestriche enthalten und muss mit einem Kleinbuchstaben beginnen
+Duplicate widgets name: {}	Doppelter name in widgets: {}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	title in widgets muss 1 bis 60 Zeichen lang sein, ohne führende oder folgende Leerzeichen und ohne Steuerzeichen
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	{} kann nicht in infoPlist gesetzt werden. Verwende Einträge wie NSCameraUsageDescription
+infoPlist {} must be a string, a boolean or an array of strings	{} in infoPlist muss ein String, ein Boolean oder ein Array aus Strings sein
+{}\nStarting without native code	{}\nStart ohne nativen Code
+Waiting for the Engine to connect (Ctrl+C to quit)	Warte auf die Verbindung der Engine (Ctrl+C zum Beenden)
+Restart ruvo dev to reload ruvo.config.ts	Starte ruvo dev neu, um ruvo.config.ts neu zu laden
+The app crashed ({})	Die App ist abgestürzt ({})
+{}\nContinuing with the previous native code	{}\nWeiter mit dem vorherigen nativen Code
+Native code changed, restarting the app	Nativer Code geändert, App wird neu gestartet
+Cannot restart {}: {}\nIt will start again the next time native code is saved	{} kann nicht neu gestartet werden: {}\nBeim nächsten Speichern von nativem Code wird erneut gestartet
+Connected: {}	Verbunden: {}
+Disconnected: {}	Getrennt: {}
+The app exited	Die App wurde beendet
+Transform error {}:\n{}	Transformationsfehler {}:\n{}
+Warning: {}	Warnung: {}
+Error ({}) {} {}{}	Fehler ({}) {} {}{}
+Unexpected device list format	Unerwartetes Format der Geräteliste
+Listing iOS devices requires macOS and Xcode	Zum Auflisten von iOS-Geräten sind macOS und Xcode erforderlich
+simctl failed. Check with ruvo doctor ios	simctl ist fehlgeschlagen. Prüfe mit ruvo doctor ios
+Set ANDROID_HOME	Setze ANDROID_HOME
+Android Emulator not found	Android Emulator nicht gefunden
+Cannot list Android virtual devices	Virtuelle Android-Geräte können nicht aufgelistet werden
+devices takes ios or android	devices akzeptiert ios oder android
+No virtual devices. Add one in Xcode or Android Studio.	Keine virtuellen Geräte. Füge eines in Xcode oder Android Studio hinzu.
+ (booting)	 (startet)
+\nSee the terminal for {} more.	\n{} weitere siehe Terminal.
+Check the type of the value you pass and the one that receives it.	Prüfe den Typ des übergebenen und des empfangenden Werts.
+Check the import path and the letter case of file names.	Prüfe den Importpfad und die Groß- und Kleinschreibung der Dateinamen.
+Check for unmatched brackets or missing separators.	Prüfe auf nicht geschlossene Klammern oder fehlende Trennzeichen.
+Includes the types and runtime code the app uses	Enthält die Typen und den Laufzeitcode, den die App verwendet
+Unset RUVO_SOURCE and --source to download it automatically	Entferne RUVO_SOURCE und --source, um ihn automatisch herunterzuladen
+Used to compile the development host	Wird zum Kompilieren des Entwicklungs-Hosts verwendet
+Install the stable Rust toolchain	Installiere die stabile Rust-Toolchain
+Used to build the development host	Wird zum Bauen des Entwicklungs-Hosts verwendet
+Check that Cargo is on PATH	Prüfe, ob Cargo im PATH ist
+Used for type checking in check and build	Wird für die Typprüfung in check und build verwendet
+Run npm install in the app	Führe npm install in der App aus
+Used to compile for Apple operating systems	Wird zum Kompilieren für Apple-Betriebssysteme verwendet
+Install Xcode and the target SDK on a Mac	Installiere Xcode und das Ziel-SDK auf einem Mac
+Compiles for the simulator CPU	Kompiliert für die CPU des Simulators
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	Führe rustup target add im Ruvo-Quellcode aus, um das iOS-Simulator-Ziel für deine Host-CPU hinzuzufügen
+The device where ruvo dev ios launches the app	Das Gerät, auf dem ruvo dev ios die App startet
+Add an iOS simulator in Xcode	Füge in Xcode einen iOS-Simulator hinzu
+Compiles for the virtual device CPU	Kompiliert für die CPU des virtuellen Geräts
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	Führe rustup target add im Ruvo-Quellcode aus, um das Android-Ziel für die CPU deines virtuellen Geräts hinzuzufügen
+The device where ruvo dev android launches the app	Das Gerät, auf dem ruvo dev android die App startet
+Create a virtual device with API 26 or later in Android Studio's Device Manager	Erstelle im Device Manager von Android Studio ein virtuelles Gerät mit API 26 oder neuer
+Used to create and sign the APK	Wird zum Erstellen und Signieren der APK verwendet
+Check the location and version of the JDK, SDK platform, build-tools and NDK	Prüfe Speicherort und Version von JDK, SDK platform, build-tools und NDK
+Compiles the Java code of the Android host	Kompiliert den Java-Code des Android-Hosts
+Install a JDK and set JAVA_HOME	Installiere ein JDK und setze JAVA_HOME
+Used to install and launch on devices	Wird zum Installieren und Starten auf Geräten verwendet
+Set ANDROID_HOME to the Android SDK location	Setze ANDROID_HOME auf den Speicherort des Android SDK
+Links Rust code for Android	Linkt Rust-Code für Android
+Add NDK (Side by side) in SDK Manager	Füge im SDK Manager NDK (Side by side) hinzu
+Displays the ruvo dev web page	Zeigt die Webseite von ruvo dev web an
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	Installiere einen Browser wie Chrome. Falls vorhanden, öffne die von ruvo dev web --no-open ausgegebene URL
+The web host is compiled to WebAssembly	Der Web-Host wird nach WebAssembly kompiliert
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	Führe rustup target add wasm32-unknown-unknown im Ruvo-Quellcode aus
+The Linux host can only be built and run on Linux	Der Linux-Host kann nur unter Linux gebaut und ausgeführt werden
+Not available on this OS. Diagnose on Linux	Auf diesem Betriebssystem nicht verfügbar. Führe die Diagnose unter Linux aus
+ruvo dev linux shows a window	ruvo dev linux zeigt ein Fenster an
+Run from a terminal logged in to a desktop session	Führe es in einem Terminal einer angemeldeten Desktop-Sitzung aus
+C compiler	C-Compiler
+Compiles the QuickJS JavaScript engine	Kompiliert die JavaScript-Engine QuickJS
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	Installiere gcc oder clang. Unter Debian und Ubuntu sind sie in build-essential enthalten
+The Windows host can only be built and run on Windows	Der Windows-Host kann nur unter Windows gebaut und ausgeführt werden
+Not available on this OS. Diagnose on Windows	Auf diesem Betriebssystem nicht verfügbar. Führe die Diagnose unter Windows aus
+MSVC and Windows SDK	MSVC und Windows SDK
+Builds the host and QuickJS with the MSVC linker	Baut den Host und QuickJS mit dem MSVC-Linker
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	Installiere „Desktopentwicklung mit C++“ aus den Visual Studio Build Tools und führe es in einem Entwickler-Terminal aus
+Xcode and Apple SDKs are only available on macOS	Xcode und die Apple-SDKs gibt es nur unter macOS
+Not available on this OS. Diagnose on a Mac	Auf diesem Betriebssystem nicht verfügbar. Führe die Diagnose auf einem Mac aus
+ (optional)	 (optional)
+  Reason: {}	  Grund: {}
+  Fix: {}	  Abhilfe: {}
+Missing development tools • {}	Fehlende Entwicklungswerkzeuge • {}
+Check the missing development tools	Prüfe die fehlenden Entwicklungswerkzeuge
+Using the previous target: {} (give one after ruvo dev to change it)	Vorheriges Ziel wird verwendet: {} (zum Ändern nach ruvo dev eines angeben)
+Could not save the current target ({})	Das aktuelle Ziel konnte nicht gespeichert werden ({})
+There is no place to save	Es gibt keinen Speicherort
+At most {} links are allowed	Höchstens {} Links sind erlaubt
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	links {} kann nicht verwendet werden. Gib ein appeigenes Scheme, das mit einem Kleinbuchstaben beginnt, und einen Host an, etwa myapp://library
+Duplicate links entry {}	Doppelter Eintrag in links {}
+Error: {}	Fehler: {}
+{} does not exist	{} existiert nicht
+Created {} ({} bytes) {}	{} erstellt ({} Bytes) {}
+Ready: {}	Bereit: {}
+Saved: {}	Gespeichert: {}
+No cache. Run ruvo setup {}	Kein Cache. Führe ruvo setup {} aus
+Preparing the engine for {}	Engine für {} wird vorbereitet
+Launching on {}	Start auf {}
+The C++ file path is not valid UTF-8	Der Pfad der C++-Datei ist kein gültiges UTF-8
+The library has no name	Die Bibliothek hat keinen Namen
+Cannot create {}	{} kann nicht erstellt werden
+Install "Desktop development with C++" from Visual Studio Build Tools	Installiere „Desktopentwicklung mit C++“ aus den Visual Studio Build Tools
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	Installiere g++ oder clang++ (unter Ubuntu: sudo apt install g++)
+cl.exe not found. {}	cl.exe nicht gefunden. {}
+There are two native code files named {}. Use a different file name	Es gibt zwei Dateien mit nativem Code namens {}. Verwende einen anderen Dateinamen
+Compiling native code for {}	Nativer Code für {} wird kompiliert
+Cannot run {}. {}	{} kann nicht ausgeführt werden. {}
+Cannot compile native code ({})\n{}{}	Nativer Code kann nicht kompiliert werden ({})\n{}{}
+The output must be a relative path inside the project	Die Ausgabe muss ein relativer Pfad innerhalb des Projekts sein
+Invalid output name	Ungültiger Ausgabename
+The output is empty	Die Ausgabe ist leer
+Links cannot be used in the parents of the output	In den übergeordneten Ordnern der Ausgabe dürfen keine Links verwendet werden
+Invalid lock file	Ungültige Sperrdatei
+Another build is writing to the same place	Ein anderer Build schreibt an dieselbe Stelle
+Cannot verify the output record. Choose another output	Der Ausgabevermerk kann nicht überprüft werden. Wähle eine andere Ausgabe
+{} has unmanaged or modified files. Choose another --out-dir	{} enthält nicht verwaltete oder geänderte Dateien. Wähle ein anderes --out-dir
+There is no output	Es gibt keine Ausgabe
+To delete: {}	Zu löschen: {}
+Cannot restore the output. Check the backup at {}	Die Ausgabe kann nicht wiederhergestellt werden. Prüfe die Sicherung unter {}
+Deleted {}	{} gelöscht
+The output directory is missing	Das Ausgabeverzeichnis fehlt
+Cannot restore the output. Check the backup at {}. {}	Die Ausgabe kann nicht wiederhergestellt werden. Prüfe die Sicherung unter {}. {}
+Release builds for {} are not supported yet	Release-Builds für {} werden noch nicht unterstützt
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	Widgets und Live Activities benötigen ein Profil für {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE oder signing.ios.widgetProvisioningProfile
+No build to delete	Kein Build zum Löschen
+{} does not exist. Check ruvo doctor android	{} existiert nicht. Prüfe mit ruvo doctor android
+Android CPU {} is not supported. Use arm64-v8a or x86_64	Die Android-CPU {} wird nicht unterstützt. Verwende arm64-v8a oder x86_64
+Cannot start adb	adb kann nicht gestartet werden
+adb devices failed	adb devices ist fehlgeschlagen
+adb {} failed. {}	adb {} ist fehlgeschlagen. {}
+Android did not finish booting in time	Android wurde nicht rechtzeitig fertig gestartet
+Android 8.0 (API 26) or later is required	Android 8.0 (API 26) oder neuer ist erforderlich
+Android virtual device {} • API {} • {}	Virtuelles Android-Gerät {} • API {} • {}
+No usable virtual device. Check with ruvo devices android	Kein nutzbares virtuelles Gerät. Prüfe mit ruvo devices android
+Starting Android virtual device {}	Virtuelles Android-Gerät {} wird gestartet
+The emulator exited while booting ({})	Der Emulator wurde beim Starten beendet ({})
+The virtual device did not connect in time	Das virtuelle Gerät hat sich nicht rechtzeitig verbunden
+The APK for {} is signed with a local test key	Die APK für {} wird mit einem lokalen Testschlüssel signiert
+Specify an Android virtual device	Gib ein virtuelles Android-Gerät an
+Invalid development URL	Ungültige Entwicklungs-URL
+The destination is not local	Das Ziel ist nicht lokal
+Cannot install the APK. {} {}	Die APK kann nicht installiert werden. {} {}
+Failed to launch on Android. {}	Start auf Android fehlgeschlagen. {}
+adb has no standard input	adb hat keine Standardeingabe
+Could not send the connection settings to the virtual device	Die Verbindungseinstellungen konnten nicht an das virtuelle Gerät gesendet werden
+Cannot write the connection settings to the development APK	Die Verbindungseinstellungen können nicht in die Entwicklungs-APK geschrieben werden
+The Android app exited or the device disconnected	Die Android-App wurde beendet oder das Gerät getrennt
+There is no built executable	Es gibt keine gebaute ausführbare Datei
+Cannot run codesign	codesign kann nicht ausgeführt werden
+codesign failed. {}	codesign ist fehlgeschlagen. {}
+Cannot run plutil	plutil kann nicht ausgeführt werden
+Cannot set CFBundleURLTypes in Info.plist	CFBundleURLTypes kann nicht in Info.plist gesetzt werden
+Cannot set {} in Info.plist	{} kann nicht in Info.plist gesetzt werden
+Cannot remove {} from Info.plist	{} kann nicht aus Info.plist entfernt werden
+Cannot create the launch screen assets	Die Assets für den Startbildschirm können nicht erstellt werden
+icon is missing	icon fehlt
+The iOS --release icon must be a PNG without transparency	Das Symbol für iOS --release muss ein PNG ohne Transparenz sein
+Cannot create the icon assets	Die Symbol-Assets können nicht erstellt werden
+Cannot run {}	{} kann nicht ausgeführt werden
+{} failed. {}{}	{} ist fehlgeschlagen. {}{}
+Install Xcode	Installiere Xcode
+Cannot run {}. Install Xcode	{} kann nicht ausgeführt werden. Installiere Xcode
+Could not build the library for OS features ({}): {}	Die Bibliothek für Systemfunktionen konnte nicht gebaut werden ({}): {}
+Failed to create the widget ({}): {}	Das Widget konnte nicht erstellt werden ({}): {}
+Distribution is not supported for this environment	Die Verteilung wird in dieser Umgebung nicht unterstützt
+Cannot start {}	{} kann nicht gestartet werden
+The host executable has no name	Die ausführbare Datei des Hosts hat keinen Namen
+Cannot open port {}	Port {} kann nicht geöffnet werden
+The cache path is not valid UTF-8	Der Cache-Pfad ist kein gültiges UTF-8
+Cannot launch the app	Die App kann nicht gestartet werden
+Open the simulator screen with Device Hub or Simulator in Xcode	Öffne den Simulatorbildschirm mit Device Hub oder Simulator in Xcode
+Cannot run xcrun. Install Xcode	xcrun kann nicht ausgeführt werden. Installiere Xcode
+xcrun {} failed: {}	xcrun {} ist fehlgeschlagen: {}
+"{}" not found. Check with ruvo devices ios	„{}“ nicht gefunden. Prüfe mit ruvo devices ios
+No iPhone simulator. Add one in Xcode	Kein iPhone-Simulator. Füge einen in Xcode hinzu
+The extension profile is missing	Das Profil der Erweiterung fehlt
+Widgets need the same App Group in both the app and extension profiles	Widgets benötigen dieselbe App Group im Profil der App und der Erweiterung
+The provisioning profile is not for appId ({})	Das Provisioning-Profil gehört nicht zur appId ({})
+Warning: this is a development profile. The App Store needs a distribution profile	Warnung: Dies ist ein Entwicklungsprofil. Der App Store benötigt ein Verteilungsprofil
+Cannot read the Xcode version	Die Xcode-Version kann nicht gelesen werden
+Cannot read the Xcode build number	Die Xcode-Build-Nummer kann nicht gelesen werden
+{} failed. {}	{} ist fehlgeschlagen. {}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	Zum Ausführen und Bauen von macOS-Apps ist ein Mac mit Xcode erforderlich. Führe diesen Befehl auf einem Mac aus
+linux can only run on Linux	linux kann nur unter Linux ausgeführt werden
+windows can only run on Windows	windows kann nur unter Windows ausgeführt werden
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	Zum Ausführen und Bauen von iOS-Apps ist ein Mac mit Xcode erforderlich. Führe diesen Befehl auf einem Mac aus
+There is no built wasm	Es gibt kein gebautes wasm
+The web host file {} is missing	Die Web-Host-Datei {} fehlt
+The web host media.js is missing	media.js des Web-Hosts fehlt
+Open in your browser: {}	Im Browser öffnen: {}
+Cannot open the browser ({}). Open it manually: {}	Der Browser kann nicht geöffnet werden ({}). Öffne manuell: {}
+Opened the browser: http://{}/	Browser geöffnet: http://{}/
+Put only regular files and directories in the web root	Lege im Web-Stammverzeichnis nur normale Dateien und Verzeichnisse ab
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	Projektnamen verwenden Buchstaben, Ziffern, - und _, beginnen mit Buchstabe oder Ziffer (bis zu 100) und dürfen nicht reserviert sein
+Cannot create {}. Avoid existing files and check the parent directory	{} kann nicht erstellt werden. Vermeide vorhandene Dateien und prüfe das übergeordnete Verzeichnis
+Specify an existing directory	Gib ein vorhandenes Verzeichnis an
+Specify a directory	Gib ein Verzeichnis an
+{} already exists. Existing files are not overwritten	{} existiert bereits. Vorhandene Dateien werden nicht überschrieben
+Created {}.	{} erstellt.
+Next steps:	Nächste Schritte:
+Documentation: https://ruvodev.com	Dokumentation: https://ruvodev.com
+Specify the app directory	Gib das App-Verzeichnis an
+{} does not exist. Point --root to the app	{} existiert nicht. Zeige mit --root auf die App
+Cannot start TypeScript. Check Node.js and npm install	TypeScript kann nicht gestartet werden. Prüfe Node.js und npm install
+Check passed • {} modules, {} CSS files	Prüfung bestanden • {} Module, {} CSS-Dateien
+This project has no SDK record. Use a project made with ruvo init	Dieses Projekt hat keinen SDK-Vermerk. Verwende ein mit ruvo init erstelltes Projekt
+Updated types/ruvo to SDK {}	types/ruvo auf SDK {} aktualisiert
+Install TypeScript with npm install	Installiere TypeScript mit npm install
+Cannot start Node.js	Node.js kann nicht gestartet werden
+Check the formatting result	Prüfe das Ergebnis der Formatierung
+TypeScript type check failed. Fix the places shown above	Die TypeScript-Typprüfung ist fehlgeschlagen. Behebe die oben angezeigten Stellen
+Cannot start the development server	Der Entwicklungsserver kann nicht gestartet werden
+Cannot generate random numbers: {}	Zufallszahlen können nicht erzeugt werden: {}
+Connection refused (protocol {} or the token differs)	Verbindung abgelehnt (Protokoll {} oder das Token stimmt nicht überein)
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	Die Signierung ist nicht konfiguriert. Setze die Umgebungsvariable {} oder {} in ruvo.config.ts
+Cannot open {}	{} kann nicht geöffnet werden
+--release requires an appId specific to the app	--release erfordert eine eigene appId der App
+--release does not allow optimize debug	--release erlaubt kein optimize debug
+Set the keystore password in the environment variable {}	Setze das Keystore-Passwort in der Umgebungsvariable {}
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release erfordert icon (PNG mit 1024 Pixeln ohne Transparenz)
+--release supports only ios and android	--release unterstützt nur ios und android
+Fix the spelling or replace it with a supported property.	Korrigiere die Schreibweise oder ersetze sie durch eine unterstützte Eigenschaft.
+Unsupported value	Nicht unterstützter Wert
+Replace it with a supported value or unit.	Ersetze ihn durch einen unterstützten Wert oder eine unterstützte Einheit.
+Unsupported selector	Nicht unterstützter Selektor
+Use a class or a supported pseudo-class.	Verwende eine Klasse oder eine unterstützte Pseudoklasse.
+Unsupported rule	Nicht unterstützte Regel
+Unsupported condition	Nicht unterstützte Bedingung
+Replace it with a supported at-rule and condition.	Ersetze sie durch eine unterstützte At-Regel und Bedingung.
+Check for missing parentheses, colons or semicolons.	Prüfe auf fehlende Klammern, Doppelpunkte oder Semikolons.
+Warning {}:{} {} {}	Warnung {}:{} {} {}
+\n  Did you mean this property: {}	\n  Meintest du diese Eigenschaft: {}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Behebung: {} („CSS warnings“ in docs/cli.md)
+Type check failed. {}	Typprüfung fehlgeschlagen. {}
+Cannot initialize TypeScript	TypeScript kann nicht initialisiert werden
+Cannot open the type check input	Die Eingabe der Typprüfung kann nicht geöffnet werden
+Cannot open the type check output	Die Ausgabe der Typprüfung kann nicht geöffnet werden
+No response from TypeScript	Keine Antwort von TypeScript
+Cannot read TypeScript diagnostics	TypeScript-Diagnosen können nicht gelesen werden
+The output must be a .png file	Die Ausgabe muss eine .png-Datei sein
+{} already exists	{} existiert bereits
+Cannot run the headless host	Der headless-Host kann nicht ausgeführt werden
+The screen test failed	Der Bildschirmtest ist fehlgeschlagen
+The screen was not drawn	Der Bildschirm wurde nicht gezeichnet
+The screen is blank	Der Bildschirm ist leer
+Image saved {}	Bild gespeichert {}
+Test passed • {} actions, {} expectations	Test bestanden • {} Aktionen, {} Erwartungen
+Entry {} • release JS {} bytes	Einstieg {} • Release-JS {} Bytes
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	Native Funktionen • Einstellungen {} • Dateien {} • Haptik {} • Mitteilungen {} • Kamera {} • ungefährer Standort {} • Netzwerk {} • Geheimnisse {} • Biometrie {} • Teilen {} • Widgets {} • Audio {} • Video {}
+{} lazily evaluated • {}	{} verzögert ausgewertet • {}
+Cannot determine lazy evaluation targets	Ziele der verzögerten Auswertung können nicht bestimmt werden
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {} • statisch {} (Blätter {}) • dynamisch {}
+Each transformed file before compression	Jede transformierte Datei vor der Komprimierung
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{}  {} Läufe  Mittelwert {} ms  Median {} ms  p95 {} ms
+Cannot start file watching	Die Dateiüberwachung kann nicht gestartet werden
+Cannot watch {}	{} kann nicht überwacht werden
+File watching stopped	Die Dateiüberwachung wurde beendet
+require in CommonJS cannot load plain CSS. Use an import statement	require in CommonJS kann kein einfaches CSS laden. Verwende eine import-Anweisung
+The config file must be 64 KiB or smaller	Die Konfigurationsdatei darf höchstens 64 KiB groß sein
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	Verwende defineConfig aus ruvo/config und schreibe export default defineConfig({ ... })
+The configuration must be an object	Die Konfiguration muss ein Objekt sein
+The configuration is nested too deeply	Die Konfiguration ist zu tief verschachtelt
+Invalid string	Ungültiger String
+Specify each array value directly	Gib jeden Array-Wert direkt an
+Specify setting names and values directly	Gib Namen und Werte der Einstellungen direkt an
+A setting name is not allowed or duplicated	Ein Einstellungsname ist nicht erlaubt oder doppelt
+Setting values must be strings, booleans, arrays or objects	Einstellungswerte müssen Strings, Booleans, Arrays oder Objekte sein
+{}") cannot be loaded. Use a path relative to the CSS file	{}") kann nicht geladen werden. Verwende einen Pfad relativ zur CSS-Datei
+Escapes in url("{}") are not supported. Write the file name as is	Escapes in url("{}") werden nicht unterstützt. Schreibe den Dateinamen unverändert
+url("{}") can only load images, fonts, audio and video ("{}")	url("{}") kann nur Bilder, Schriften, Audio und Video laden ("{}")
+No default export of a function returning the screen. Write `export default function App() { … }`	Kein Standardexport einer Funktion, die den Bildschirm zurückgibt. Schreibe `export default function App() { … }`
+The default export is a class. Default export a function returning the screen	Der Standardexport ist eine Klasse. Exportiere standardmäßig eine Funktion, die den Bildschirm zurückgibt
+A leading #! line is not supported. Remove it	Eine führende #!-Zeile wird nicht unterstützt. Entferne sie
+for await at the module top level is not supported. Put it inside an async function	for await auf oberster Modulebene wird nicht unterstützt. Setze es in eine async-Funktion
+Decorators are not supported	Decorators werden nicht unterstützt
+The entry must be a .ts / .tsx / .js / .jsx file	Der Einstieg muss eine .ts / .tsx / .js / .jsx-Datei sein
+cannot read the @import conditions: {}	Die Bedingungen von @import sind nicht lesbar: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	Dateinamen von nativem Code müssen alphanumerisch und als Klassenname verwendbar sein, höchstens {} Zeichen
+There are two {}. Give functions called from TS different names	Es gibt zwei {}. Gib von TS aufgerufenen Funktionen unterschiedliche Namen
+Make the number of arguments of {} match the implementations in other languages	Die Anzahl der Argumente von {} muss zu den Implementierungen in anderen Sprachen passen
+Cannot write type declarations: {}	Typdeklarationen können nicht geschrieben werden: {}
+public func hello() -> String {{ ... }} inside or outside class {}	public func hello() -> String {{ ... }} innerhalb oder außerhalb der Klasse {}
+fun hello(): String {{ ... }} inside or outside class {}	fun hello(): String {{ ... }} innerhalb oder außerhalb der Klasse {}
+public String hello() {{ ... }} inside public class {}	public String hello() {{ ... }} innerhalb von public class {}
+No function callable from TS. Write it like {}	Keine von TS aufrufbare Funktion. Schreibe sie wie {}
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	{} kann nicht von TS aufgerufen werden. Verwende einen alphanumerischen Namen, der mit einem Buchstaben beginnt
+{} collides with a name used in TS. Use a different name	{} kollidiert mit einem in TS verwendeten Namen. Verwende einen anderen Namen
+suspend functions cannot be called. A normal function runs on a thread other than the screen	suspend-Funktionen können nicht aufgerufen werden. Eine normale Funktion läuft in einem anderen Thread als der Bildschirm
+Functions with type parameters cannot be called from TS	Funktionen mit Typparametern können nicht von TS aufgerufen werden
+Cannot read the function arguments	Die Funktionsargumente können nicht gelesen werden
+Extension functions and functions with type parameters cannot be called from TS	Erweiterungsfunktionen und Funktionen mit Typparametern können nicht von TS aufgerufen werden
+Cannot read the type of argument {}	Der Typ des Arguments {} kann nicht gelesen werden
+Variadic argument {} cannot be used. Use an array	Das variadische Argument {} kann nicht verwendet werden. Verwende ein Array
+Methods with type parameters cannot be called from TS	Methoden mit Typparametern können nicht von TS aufgerufen werden
+Cannot read argument {}	Argument {} kann nicht gelesen werden
+Put RUVO_EXPORT on functions outside classes and namespaces	Setze RUVO_EXPORT auf Funktionen außerhalb von Klassen und Namespaces
+Cannot read the return type and name of the function	Rückgabetyp und Name der Funktion können nicht gelesen werden
+Give argument {} a type and a name	Gib dem Argument {} einen Typ und einen Namen
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{} kann nicht mit TS ausgetauscht werden. Verwende Zahlen, Strings, Booleans, Arrays oder Dictionaries
+Import native code "{}" without an extension	Importiere nativen Code „{}“ ohne Dateiendung
+Specify a relative path inside the project	Gib einen relativen Pfad innerhalb des Projekts an
+Files whose names start with a dot cannot be imported	Dateien, deren Name mit einem Punkt beginnt, können nicht importiert werden
+Cannot check the file ({})	Die Datei kann nicht geprüft werden ({})
+Files and directories outside the project cannot be loaded	Dateien und Verzeichnisse außerhalb des Projekts können nicht geladen werden
+Cannot resolve a CommonJS dependency: {}	Eine CommonJS-Abhängigkeit kann nicht aufgelöst werden: {}
+Root directory of the app	Stammverzeichnis der App
+The first file to run	Die zuerst auszuführende Datei
+Press buttons whose label or aria-label matches, in order (repeatable)	Drückt nacheinander die Schaltflächen, deren label oder aria-label passt (wiederholbar)
+Check that the screen after the actions contains this exact text or label (repeatable)	Prüft, ob der Bildschirm nach den Aktionen genau diesen Text oder diese Beschriftung enthält (wiederholbar)
+Logical screen size	Logische Bildschirmgröße
+Tap x,y coordinates in order (after --press)	Tippt nacheinander auf die x,y-Koordinaten (nach --press)
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	Zieht die Maus von x1,y1 nach x2,y2, hält 1 Sekunde und lässt los (nach --press)
+Check that the last selected text matches	Prüft, ob der zuletzt ausgewählte Text übereinstimmt
+Save the screen after the actions to a new PNG	Speichert den Bildschirm nach den Aktionen als neues PNG
+Use only a headless host already set up	Verwendet nur einen bereits eingerichteten headless-Host
+Output results and diagnostics as JSON	Gibt Ergebnisse und Diagnosen als JSON aus
+Location of the Ruvo source (default: where this ruvo was built)	Speicherort des Ruvo-Quellcodes (Standard: wo dieses ruvo gebaut wurde)
+Create a Hello Ruvo project; without a name, use the current folder	Erstellt ein Hello-Ruvo-Projekt; ohne Namen wird der aktuelle Ordner verwendet
+Folder to create; if it exists, initialize inside it	Zu erstellender Ordner; existiert er, wird darin initialisiert
+After type checking, render the screen without a window and test buttons and text	Zeichnet nach der Typprüfung den Bildschirm ohne Fenster und testet Schaltflächen und Text
+Show the size of transformed files and release JavaScript	Zeigt die Größe der transformierten Dateien und des Release-JavaScripts
+Measure app transform time, excluding type check and rendering	Misst die Transformationszeit der App, ohne Typprüfung und Rendering
+Delete files in the default dist that are unchanged since generation	Löscht Dateien im Standard-dist, die seit der Erzeugung unverändert sind
+Show targets without deleting	Zeigt an, was gelöscht würde, ohne etwas zu löschen
+List cached hosts, usage, or old generations to clean up	Listet zwischengespeicherte Hosts, Speicherbelegung oder alte Generationen zum Aufräumen auf
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	Formatiert TS / JS in src und ruvo.config.ts mit dem TypeScript-Sprachdienst
+Check whether formatting is needed without changing files	Prüft, ob eine Formatierung nötig ist, ohne Dateien zu ändern
+Update types/ruvo of a generated project to this CLI's SDK	Aktualisiert types/ruvo eines erzeugten Projekts auf das SDK dieses CLI
+Type check TypeScript including unused declarations and missing returns	Prüft TypeScript-Typen einschließlich ungenutzter Deklarationen und fehlender Rückgaben
+Show names and identifiers of available virtual devices	Zeigt Namen und Kennungen der verfügbaren virtuellen Geräte
+Diagnose development tools and SDKs	Diagnostiziert Entwicklungswerkzeuge und SDKs
+Check TypeScript types, TSX and CSS, and dependencies	Prüft TypeScript-Typen, TSX und CSS sowie Abhängigkeiten
+Build an app that does not connect to the development server	Baut eine App, die sich nicht mit dem Entwicklungsserver verbindet
+Output directory inside the project (default: dist/<platform>)	Ausgabeverzeichnis innerhalb des Projekts (Standard: dist/<platform>)
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	Ausgabeformat (apk für Android, app für macOS und iOS Simulator, html für das Web)
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	Erstellt das Format für die Store-Einreichung (AAB für Android, IPA für iOS), signiert mit dem angegebenen Schlüssel
+Show the CLI version	Zeigt die CLI-Version
+Precompile the engine and save it to the cache	Kompiliert die Engine vorab und speichert sie im Cache
+Launch the cached engine and update the screen on every save	Startet die zwischengespeicherte Engine und aktualisiert den Bildschirm bei jedem Speichern
+Give several to apply each save to all of them	Bei mehreren Angaben wird jedes Speichern auf alle angewendet
+The app project	Das App-Projekt
+The first file to run (relative to the project)	Die zuerst auszuführende Datei (relativ zum Projekt)
+Forbid a first build and use only artifacts already set up	Verbietet einen ersten Build und verwendet nur bereits eingerichtete Artefakte
+No screen (for checking behavior).	Ohne Bildschirm (zum Prüfen des Verhaltens).
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	Name oder UDID des iOS-Simulators oder Android-AVD-Name bzw. Emulator-ID (ohne Wert: aus einer Liste wählen)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	Zur Auswahl aus einer Liste entweder ios oder android in einem interaktiven Terminal angeben. Die Namen zeigt ruvo devices
+Choose a device	Gerät wählen
+No device was chosen	Es wurde kein Gerät gewählt
+The device chosen with `--device` last time, kept per target.	Das zuletzt mit `--device` gewählte Gerät, je Ziel gespeichert.
+web: port to serve on (default: any free port)	web: Port für den Server (Standard: beliebiger freier Port)
+Start without opening the web browser or the iOS simulator screen	Startet, ohne den Webbrowser oder den iOS-Simulatorbildschirm zu öffnen
+Disable only the automatic browser launch in the settings.	Deaktiviert nur das in den Einstellungen festgelegte automatische Öffnen des Browsers.
+Storage scope name the CLI derives from the real project location.	Name des Speicherbereichs, den das CLI aus dem tatsächlichen Projektpfad ableitet.
+web: browser to open (chrome, safari, firefox, edge)	web: zu öffnender Browser (chrome, safari, firefox, edge)
+Limit listing and cleanup of hosts to one target	Beschränkt Auflisten und Aufräumen von Hosts auf ein Ziel
+Verify artifacts against the hashes recorded when saved	Prüft Artefakte anhand der beim Speichern erfassten Hashes
+Total the file lengths of all hosts and Cargo intermediates	Summiert die Dateilängen aller Hosts und Cargo-Zwischendateien
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	Behält von jeder Build-Art den neuesten und listet ältere als Kandidaten auf (Standard 1024 MiB)
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	Angestrebte Gesamtgröße der Hosts nach dem Aufräumen. Auch bei 0 bleibt von jeder Art der neueste erhalten
+Recompute candidates and actually delete old hosts that pass verification	Berechnet die Kandidaten neu und löscht tatsächlich alte Hosts, die die Prüfung bestehen
+Output check results in a machine-readable form	Gibt Prüfergebnisse maschinenlesbar aus
+Approve installing missing tools without asking	Genehmigt die Installation fehlender Werkzeuge ohne Nachfrage
+Used for type checking and npm packages	Wird für die Typprüfung und npm-Pakete verwendet
+Install Node.js 22 or later	Installiere Node.js 22 oder neuer
+  Install: {}	  Installieren: {}
+  Download: {}	  Herunterladen: {}
+These commands will run:	Diese Befehle werden ausgeführt:
+Run them? [y/N]	Ausführen? [y/N]
+Skipped. To install it yourself see {}	Übersprungen. Zur eigenen Installation siehe {}
+Installation failed: {}	Installation fehlgeschlagen: {}
+Installed. If it is not picked up, reopen the terminal	Installiert. Wird es nicht erkannt, öffne das Terminal neu
+\nRun ruvo doctor to install what is missing, with your permission	\nFühre ruvo doctor aus, um Fehlendes mit deiner Erlaubnis zu installieren
+\nChecked again after installing	\nNach der Installation erneut geprüft
+Add ruvo and other tools to the terminal PATH, with your permission	Fügt ruvo und andere Werkzeuge mit deiner Erlaubnis zum PATH des Terminals hinzu
+Adding to PATH: {}	Wird zum PATH hinzugefügt: {}
+  The following line will be appended to {}	  Die folgende Zeile wird an {} angehängt
+Add it? [y/N]	Hinzufügen? [y/N]
+Added. Reopen the terminal to use it	Hinzugefügt. Öffne das Terminal neu, um es zu verwenden
+Could not add to PATH: {}	Konnte nicht zum PATH hinzugefügt werden: {}
+a single classes.dex	eine einzelne classes.dex
+Check the host Java sources.	Prüfe die Java-Quellen des Hosts.
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool (setze RUVO_BUNDLETOOL auf den Speicherort des jar)
+the Kotlin compiler	der Kotlin-Compiler
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	Installiere Android Studio, füge kotlinc zum PATH hinzu oder setze KOTLIN_HOME auf seinen Speicherort.
+Not an Android shared library	Keine gemeinsam genutzte Android-Bibliothek
+Not a library for {}	Keine Bibliothek für {}
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	16-KB-Seiten werden nicht unterstützt (Ausrichtung ist {} Bytes). Übergib -Wl,-z,max-page-size=16384 an den Linker
+Could not find {}. {}	{} wurde nicht gefunden. {}
+{} failed:\n{}	{} ist fehlgeschlagen:\n{}
+the home directory	das Home-Verzeichnis
+Set HOME.	Setze HOME.
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	Verwendung: ruvo-android-package <arm64-v8a|x86_64> <output.apk>
+The CPU must be arm64-v8a or x86_64	Die CPU muss arm64-v8a oder x86_64 sein
+Could not build the host	Der Host konnte nicht gebaut werden
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	Installiere das SDK mit Android Studio oder setze ANDROID_HOME auf seinen Speicherort.
+Android SDK build-tools (35 or later)	Android SDK build-tools (35 oder neuer)
+Android SDK platform (35 or later)	Android SDK platform (35 oder neuer)
+Android NDK clang	clang des Android NDK
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	Installiere es mit dem SDK Manager von Android Studio oder mit `sdkmanager \"{}\"`.
+Cannot run: {}	Kann nicht ausgeführt werden: {}
+dependencies.android entries must look like com.example:library:1.0.0	Einträge in dependencies.android müssen die Form com.example:library:1.0.0 haben
+dependencies.windows entries need a package name and a version	Einträge in dependencies.windows benötigen einen Paketnamen und eine Version
+Error ({}) {}	Fehler ({}) {}
+\nThe following commands will install them:	\nDie folgenden Befehle installieren sie:
+\n# Added by Ruvo\n{}\n	\n# Von Ruvo hinzugefügt\n{}\n
+\nAdding to PATH: {}	\nWird zum PATH hinzugefügt: {}
+There is no place to put the library	Es gibt keinen Ablageort für die Bibliothek
+Cannot check the compiler version. {}	Die Compiler-Version kann nicht geprüft werden. {}
+{} failed.\n{}{}	{} ist fehlgeschlagen.\n{}{}
+The aar has no name	Das aar hat keinen Namen
+Install a JDK	Installiere ein JDK
+{} has resources or native libraries ({}), so it cannot be used yet	{} enthält Ressourcen oder native Bibliotheken ({}) und kann daher noch nicht verwendet werden
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	dependencies.android in ruvo.json benötigt Gradle. Füge es zum PATH hinzu
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{} enthält eine dll und kann daher noch nicht verwendet werden. Verwende eine statische Bibliothek oder ein reines Header-Paket
+dependencies.windows does not support {}	dependencies.windows unterstützt {} nicht
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	dependencies.windows in ruvo.json benötigt nuget.exe. Füge es zum PATH hinzu
+Cannot locate the CLI	Das CLI kann nicht gefunden werden
+Reusing the previously built native code ({})	Zuvor gebauter nativer Code wird wiederverwendet ({})
+{} has no distribution host	{} hat keinen Verteilungs-Host
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	Verwende --format {} für lokale {}-Builds. AAB/IPA-Ausgabe für Stores und das Signieren mit Verteilungszertifikat werden hier nicht unterstützt
+--release produces aab for Android and ipa for iOS	--release erzeugt aab für Android und ipa für iOS
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	tsconfig.json fehlt. Zeige auf ein mit ruvo init erstelltes Projekt. Um das CLI selbst zu aktualisieren, führe ruvo upgrade aus
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json hängt nicht von ruvo ab. Zeige auf ein mit ruvo init erstelltes Projekt
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	Native Funktionen • Einstellungen {} • Dateien {} • Haptik {} • Mitteilungen {} • Kamera {} • grober Standort {} • Netzwerk {} • sicherer Speicher {} • Biometrie {} • Teilen {} • Widgets {} • Audio {} • Video {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	Konfigurationswerte müssen Strings, Zahlen, Booleans, Arrays oder Objekte sein
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{}\") kann nicht geladen werden. Schreibe einen Pfad relativ zur CSS-Datei
+accessor fields are not supported. Write get and set	accessor-Felder werden nicht unterstützt. Schreibe get und set
+using declarations are not supported. Clean up with try and finally	using-Deklarationen werden nicht unterstützt. Räume mit try und finally auf
+{} must be a UI component in every language, or functions in every language	{} muss in jeder Sprache eine UI-Komponente sein oder in jeder Sprache eine Funktion
+The callback of {} can receive only one value. Group them in a struct	Der Callback von {} kann nur einen Wert empfangen. Fasse sie in einem Struct zusammen
+Update the ruvo SDK of a generated project to the latest version	Aktualisiert das ruvo-SDK eines erzeugten Projekts auf die neueste Version
+Device language	Gerätesprache
+Use your device's language for Ruvo?	Die Sprache deines Geräts für Ruvo verwenden?
+Yes	Ja
+No, choose a language	Nein, eine Sprache wählen
+Choose the display language	Wähle die Anzeigesprache
+Display language: {}	Anzeigesprache: {}
+Run ruvo language <{}> to change it	Zum Ändern ruvo language <{}> ausführen
+Cannot save the language setting	Die Spracheinstellung kann nicht gespeichert werden
+Choose the display language of this CLI	Wählt die Anzeigesprache dieses CLI
+The language (omit to choose with the arrow keys)	Die Sprache (weglassen, um mit den Pfeiltasten zu wählen)
+Cannot load the font: {}: {}	Die Schrift kann nicht geladen werden: {}: {}
+This format is not supported	Dieses Format wird nicht unterstützt
+The file has not arrived	Die Datei ist nicht angekommen
+Cannot load the image: {}: {}	Das Bild kann nicht geladen werden: {}: {}
+Showing without unsupported SVG features: {}: {}	Anzeige ohne nicht unterstützte SVG-Funktionen: {}: {}
+Cannot load the temporary image	Das temporäre Bild kann nicht geladen werden
+Cannot read the Canvas commands: {}	Die Canvas-Befehle können nicht gelesen werden: {}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas akzeptiert bis zu {} Befehle. Die übrigen werden nicht gezeichnet
+Cannot draw Canvas command {}: {}	Canvas-Befehl {} kann nicht gezeichnet werden: {}
+opacity is not a number	opacity ist keine Zahl
+points needs at least 2 points	points benötigt mindestens 2 Punkte
+Coordinates must be between -{} and {}	Koordinaten müssen zwischen -{} und {} liegen
+{} must be between 0 and {}	{} muss zwischen 0 und {} liegen
+dash accepts up to {} lengths	dash akzeptiert bis zu {} Längen
+The dash total must be {} or more	Die Summe von dash muss mindestens {} sein
+Cannot read the gradient: {}	Der Verlauf kann nicht gelesen werden: {}
+A gradient needs 2 to {} colors	Ein Verlauf benötigt 2 bis {} Farben
+Gradient offsets must ascend from 0 to 1	Die Positionen des Verlaufs müssen von 0 bis 1 aufsteigen
+Cannot read the color: {}	Die Farbe kann nicht gelesen werden: {}
+Unsupported condition: @media {}	Nicht unterstützte Bedingung: @media {}
+Cannot read a name: @layer {}	Name kann nicht gelesen werden: @layer {}
+Unsupported condition, cannot read: @supports {}	Nicht unterstützte Bedingung, nicht lesbar: @supports {}
+Unsupported condition: @container {}	Nicht unterstützte Bedingung: @container {}
+Unsupported rule: @{}	Nicht unterstützte Regel: @{}
+Malformed rule: {}	Fehlerhafte Regel: {}
+Unsupported selector: {}	Nicht unterstützter Selektor: {}
+Cannot read the declaration: {}	Die Deklaration kann nicht gelesen werden: {}
+Unsupported value: {}	Nicht unterstützter Wert: {}
+Unsupported property: {}	Nicht unterstützte Eigenschaft: {}
+@keyframes {} is malformed	@keyframes {} ist fehlerhaft
+Cannot read a position in @keyframes {}	Eine Position in @keyframes {} kann nicht gelesen werden
+Cannot open resources.json. {}	resources.json kann nicht geöffnet werden. {}
+The app failed to start	Die App konnte nicht gestartet werden
+Too many logs; some were omitted	Zu viele Protokolleinträge; einige wurden ausgelassen
+Cannot start the download	Der Download kann nicht gestartet werden
+Cannot download	Herunterladen nicht möglich
+Cannot read the JS result: {}	Das JS-Ergebnis kann nicht gelesen werden: {}
+style inside svg is not supported: {}: {}	style innerhalb von svg wird nicht unterstützt: {}: {}
+Cannot draw the svg element: {}	Das svg-Element kann nicht gezeichnet werden: {}
+svg elements cannot be drawn in this environment	svg-Elemente können in dieser Umgebung nicht gezeichnet werden
+Showing without unsupported svg element features: {}	Anzeige ohne nicht unterstützte Funktionen von svg-Elementen: {}
+Elements are nested more than {} levels, so deeper ones are not shown	Elemente sind mehr als {} Ebenen tief verschachtelt, tiefere werden daher nicht angezeigt
+The command letter is missing	Der Befehlsbuchstabe fehlt
+A path can have up to {} segments	Ein path kann bis zu {} Segmente haben
+The first command must be M	Der erste Befehl muss M sein
+Unknown command	Unbekannter Befehl
+A number is missing	Eine Zahl fehlt
+Cannot read a number	Eine Zahl kann nicht gelesen werden
+The coordinate is too large	Die Koordinate ist zu groß
+Expected 0 or 1	0 oder 1 erwartet
+Path character {}: {}	path-Zeichen {}: {}
+Widget {} cannot apply these settings: {}	Widget {} kann diese Einstellungen nicht anwenden: {}
+percentage width and height	prozentuale width und height
+size limits such as min-width	Größenbeschränkungen wie min-width
+Missing separator	Trennzeichen fehlt
+Ended in the middle of {}	Mitten in {} abgebrochen
+There is extra data	Es gibt überschüssige Daten
+Installing the dependencies of the app with {}	Abhängigkeiten der App werden mit {} installiert
+Cannot start {}. Install it, or choose another tool with --package-manager	{name} kann nicht gestartet werden. Installieren Sie es oder wählen Sie mit --package-manager ein anderes Werkzeug
+{} failed. Check the messages above	{} ist fehlgeschlagen. Prüfe die Meldungen oben
+Downloading the Ruvo SDK {}	Ruvo-SDK {} wird heruntergeladen
+Could not install the dependencies: {}	Die Abhängigkeiten konnten nicht installiert werden: {}
+Updating the ruvo SDK of the app	Das ruvo-SDK der App wird aktualisiert
+Could not update the SDK: {}	Das SDK konnte nicht aktualisiert werden: {}
+Could not download everything. The first build needs a network connection	Nicht alles konnte heruntergeladen werden. Der erste Build benötigt eine Netzwerkverbindung
+Update the ruvo CLI itself to the latest version	Aktualisiert das ruvo-CLI selbst auf die neueste Version
+Another ruvo comes first on PATH, so the version you run does not change	Ein anderes ruvo steht im PATH weiter vorne, daher ändert sich die ausgeführte Version nicht
+Remove the ones you do not use, then open a new terminal	Entferne die nicht benötigten und öffne dann ein neues Terminal
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Aktualisiere so, wie du installiert hast: npm install -g, bun add -g, pnpm add -g oder yarn global add, mit @ruvodev/cli@latest
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Der Ruvo-Quellcode, aus dem dieses ruvo gebaut wurde, ist nicht mehr vorhanden. Führe cargo uninstall ruvo-cli und dann npm install -g @ruvodev/cli aus
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Führe in {} aus: git pull, dann cargo install --locked --path crates/ruvo-cli
+{} is not UTF-8	{} ist kein UTF-8
+The file changed while formatting {}	Die Datei hat sich beim Formatieren von {} geändert
+A src directory is required	Ein src-Verzeichnis ist erforderlich
+Checked {} files, {} differ	{} Dateien geprüft, {} weichen ab
+Checked {} files, {} formatted	{} Dateien geprüft, {} formatiert
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Namen in publicEnv müssen mit RUVO_PUBLIC_ beginnen und dürfen nur A-Z, 0-9 oder _ enthalten
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} sieht wie der Name eines Geheimnisses aus. Jeder, der die App hat, kann die Werte in publicEnv lesen
+publicEnv lists {} twice	publicEnv enthält {} zweimal
+{} has no value. Set it in .env or the environment	{} hat keinen Wert. Legen Sie ihn in .env oder in der Umgebung fest
+{} is not listed in publicEnv in ruvo.config.ts	{} steht nicht in publicEnv in ruvo.config.ts
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Nur die direkte Schreibweise import.meta.env.RUVO_PUBLIC_NAME wird unterstützt
+The value of {} is not UTF-8	Der Wert von {} ist nicht UTF-8
+The value of {} must be one line of at most 8 KiB	Der Wert von {} muss eine Zeile mit höchstens 8 KiB sein
+{} must be a regular file of at most 64 KiB	{} muss eine normale Datei mit höchstens 64 KiB sein
+{} line {} is not NAME=value	{}: Zeile {} hat nicht die Form NAME=value
+{} line {} has a quote that does not close	{}: Zeile {} hat ein nicht geschlossenes Anführungszeichen
+{} line {} sets a name that an earlier line already set	{}: Zeile {} setzt einen Namen, den eine frühere Zeile schon gesetzt hat
+Restart ruvo dev to reload .env	Starten Sie ruvo dev neu, um .env neu zu lesen
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	ruvo {}, das zu dieser CLI passende SDK, konnte nicht installiert werden. Prüfen Sie das Netzwerk und versuchen Sie es erneut, oder installieren Sie eine veröffentlichte CLI mit npm install -g @ruvodev/cli@latest
+The SDK in the Ruvo source is not version {}	Das SDK im Ruvo-Quellcode hat nicht die Version {}
+Updated ruvo to SDK {}	ruvo wurde auf SDK {} aktualisiert
+{} is not valid JSON	{} ist kein gültiges JSON
+Could not update the lock file: {}	Die Sperrdatei konnte nicht aktualisiert werden: {}
+Cannot read package.json	package.json kann nicht gelesen werden
+Private folder inside the project for the JS source map and the file digests of this build	Privater Ordner im Projekt für die JS-Source-Map und die Datei-Prüfsummen dieses Builds
+Choose a --symbols folder outside the output so it is not distributed	Wähle für --symbols einen Ordner außerhalb der Ausgabe, damit er nicht verteilt wird
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r lädt neu, R startet die App neu, c kompiliert neu, h zeigt die Hilfe, q beendet
+r: reload the screen from the start	r: Bildschirm von Anfang an neu laden
+R: restart the app	R: App neu starten
+c: recompile everything and reload	c: alles neu kompilieren und neu laden
+q: quit	q: beenden
+Reloading	Wird neu geladen
+Restarting the app	Die App wird neu gestartet
+Recompiling everything	Alles wird neu kompiliert
+Recompiled in {:.0} ms	In {} ms neu kompiliert
+No Engine is connected	Keine Engine ist verbunden
+Nothing to reload yet. Fix the error first	Noch nichts zum Neuladen vorhanden. Beheben Sie zuerst den Fehler
+Press R to try again	Drücken Sie R, um es erneut zu versuchen
+Press c to reload .env	Drücken Sie c, um .env neu zu laden
+No permission to write {}. Check the permissions, or close programs that use it	Keine Schreibberechtigung für {list}. Prüfen Sie die Berechtigungen oder schließen Sie Programme, die darauf zugreifen
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	Keine Schreibberechtigung für {list}. Das passiert oft nach der Verwendung von sudo. Zum Beheben ausführen: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	Paketmanager für die Abhängigkeiten der App (Standard: anhand von package.json und Lockdateien)
+Preparing the Yarn PnP packages for Ruvo	Die Yarn-PnP-Pakete werden für Ruvo vorbereitet
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Die Yarn-PnP-Pakete können nicht vorbereitet werden. Führen Sie yarn install aus und versuchen Sie es erneut

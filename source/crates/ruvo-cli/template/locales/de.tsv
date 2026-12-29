@@ -1,0 +1,18 @@
+# Template text of `ruvo init`: English<TAB>de
+The first screen, which shows Hello Ruvo.	Der erste Bildschirm, der Hello Ruvo anzeigt.
+The web page the button opens. Replace it with the URL of your own site.	Die Webseite, die der Button öffnet. Ersetze sie durch die URL deiner eigenen Website.
+The names of the supported platforms, listed at the bottom of the screen.	Die Namen der unterstützten Plattformen, unten auf dem Bildschirm aufgelistet.
+Opens the web page in the system browser. Where it cannot, only a log is left.	Öffnet die Webseite im Systembrowser. Ist das nicht möglich, wird nur ein Protokolleintrag geschrieben.
+Builds the screen.	Baut den Bildschirm auf.
+Could not open the web page	Die Webseite konnte nicht geöffnet werden
+Beautiful apps for every device, from one TSX and CSS.	Schöne Apps für jedes Gerät, aus einem TSX und CSS.
+Open the website	Website öffnen
+Edit src/App.tsx to build your own screen.	Bearbeite src/App.tsx, um deinen eigenen Bildschirm zu bauen.
+Styles of the first screen, for both light and dark color schemes.	Stile des ersten Bildschirms für helles und dunkles Farbschema.
+On a short landscape screen, reduce the vertical sizes.	Auf einem niedrigen Querformat-Bildschirm werden die vertikalen Maße verkleinert.
+On a short screen, make the mascot and the spacing smaller.	Auf einem niedrigen Bildschirm werden Maskottchen und Abstände verkleinert.
+App settings. Every item is optional.	App-Einstellungen. Alle Einträge sind optional.
+App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	App-ID für iOS, Android, Windows und macOS. Passe sie vor der Veröffentlichung an deine eigene Domain an.
+Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Signierung für die Verteilung. Ohne sie werden nur lokale Test-Builds signiert. Passwörter werden über Umgebungsvariablen übergeben.
+The first file to run. It shows the screen written in App.tsx.	Die erste Datei, die ausgeführt wird. Sie zeigt den in App.tsx geschriebenen Bildschirm.
+The first file to run. Without it, src/App.tsx is used.	Die erste Datei, die ausgeführt wird. Ohne Angabe wird src/App.tsx verwendet.

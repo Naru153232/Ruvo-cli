@@ -1,0 +1,619 @@
+# CLI messages: English source<TAB>ko. Keep `{}` in the same order as the source.
+Ruvo development tools	Ruvo 개발 도구
+icon must be a square PNG at least {} pixels on a side ({} x {})	icon은 한 변이 최소 {}픽셀인 정사각형 PNG여야 합니다 ({} x {})
+splash.backgroundColor must be given as #RRGGBB	splash.backgroundColor는 #RRGGBB 형식으로 지정해야 합니다
+Image {} does not exist	이미지 {}이(가) 없습니다
+Images must be files inside the project: {}	이미지는 프로젝트 안의 파일이어야 합니다: {}
+Image {} must be 10 MiB or smaller	이미지 {}은(는) 10 MiB 이하여야 합니다
+Image {} is not a PNG	이미지 {}은(는) PNG가 아닙니다
+A regular folder is required {}	일반 폴더가 필요합니다 {}
+The cache lock file is invalid	캐시 잠금 파일이 잘못되었습니다
+There is no place to store the cache	캐시를 저장할 위치가 없습니다
+The cache is in use. Quit the running Ruvo before cleaning up	캐시를 사용 중입니다. 실행 중인 Ruvo를 종료한 뒤 정리하세요
+The cache is being cleaned up. Retry when it finishes	캐시를 정리하는 중입니다. 끝나면 다시 시도하세요
+The size changed while reading	읽는 동안 크기가 바뀌었습니다
+Links and special files cannot be cached	링크와 특수 파일은 캐시할 수 없습니다
+File name is not valid UTF-8	파일 이름이 올바른 UTF-8이 아닙니다
+Cannot run rustc. Install Rust	rustc를 실행할 수 없습니다. Rust를 설치하세요
+rustc -Vv failed: {}	rustc -Vv 실패: {}
+rustc -Vv reported no host	rustc -Vv가 host를 알려 주지 않았습니다
+{} has no crates/{}. Point --source or RUVO_SOURCE to the Ruvo source	{}에 crates/{}이(가) 없습니다. --source 또는 RUVO_SOURCE로 Ruvo 소스를 지정하세요
+Cannot read {}	{}을(를) 읽을 수 없습니다
+Links in the build source cannot be cached: {}	빌드 소스의 링크는 캐시할 수 없습니다: {}
+The manifest is invalid	매니페스트가 잘못되었습니다
+The manifest has an invalid name	매니페스트에 잘못된 이름이 있습니다
+The artifact name is invalid	결과물 이름이 잘못되었습니다
+The artifact is invalid	결과물이 잘못되었습니다
+The artifact contents changed	결과물 내용이 바뀌었습니다
+Invalid cache location {} {}	잘못된 캐시 위치 {} {}
+Total size exceeds the limit	전체 크기가 한도를 넘었습니다
+{} • {} entries, {} bytes total, {} broken	{} • 항목 {}개, 총 {}바이트, 손상 {}개
+The cache is corrupted. Run setup or build again for that target	캐시가 손상되었습니다. 해당 대상에 대해 setup 또는 build를 다시 실행하세요
+Cannot verify the storage location	저장 위치를 확인할 수 없습니다
+Unmanaged artifact	관리되지 않는 결과물
+There are unmanaged files	관리되지 않는 파일이 있습니다
+Cannot clean up {} {}	{}을(를) 정리할 수 없습니다 {}
+The host changed during inspection	검사하는 동안 호스트가 바뀌었습니다
+Failed to delete {} {}	{} 삭제에 실패했습니다 {}
+No cleanup candidates	정리할 후보가 없습니다
+Deleted	삭제됨
+Candidate	후보
+Old version	이전 버전
+Hosts total {} → {} • target {} • keeping the latest {}	호스트 합계 {} → {} • 목표 {} • 최신 {}개 유지
+{} {} entries, {} ({} B)	{} 항목 {}개, {} ({} B)
+Exceeds by {} bytes because the latest hosts are kept	최신 호스트를 유지하므로 {}바이트를 초과합니다
+Nothing was deleted. Add --apply to the same options to delete.	아무것도 삭제하지 않았습니다. 삭제하려면 같은 옵션에 --apply를 추가하세요.
+Size exceeds the limit	크기가 한도를 넘었습니다
+Cannot measure the size of {}	{}의 크기를 잴 수 없습니다
+{} {}  ({} B) • {} files, {} excluded	{} {}  ({} B) • 파일 {}개, {}개 제외
+{} • total file length {} ({} B)	{} • 파일 총 길이 {} ({} B)
+Only old hosts under engines can be cleaned up. Use ruvo cache --prune to see candidates.	engines 아래의 오래된 호스트만 정리할 수 있습니다. 후보는 ruvo cache --prune으로 확인하세요.
+Cannot check {}	{}을(를) 확인할 수 없습니다
+{} must be a regular file	{}은(는) 일반 파일이어야 합니다
+Cannot read {} as UTF-8	{}을(를) UTF-8로 읽을 수 없습니다
+Check the settings in {}	{}의 설정을 확인하세요
+name must be 1 to 60 characters, without surrounding spaces or control characters	name은 앞뒤 공백이나 제어 문자 없이 1~60자여야 합니다
+version must be three integers such as 1.0.0	version은 1.0.0처럼 정수 세 개여야 합니다
+appId must be dot-separated alphanumerics starting with a letter, such as com.example.myapp, and not the development ID	appId는 com.example.myapp처럼 영문자로 시작하고 점으로 구분한 영숫자여야 하며, 개발용 ID는 쓸 수 없습니다
+permissions.location requires an appId specific to the app	permissions.location에는 앱 전용 appId가 필요합니다
+buildNumber must be an integer from 1 to 2100000000	buildNumber는 1에서 2100000000 사이의 정수여야 합니다
+permissions.messages text must be 1 to 200 characters, without surrounding spaces or control characters	permissions.messages의 문구는 앞뒤 공백이나 제어 문자 없이 1~200자여야 합니다
+links requires an appId specific to the app	links에는 앱 전용 appId가 필요합니다
+platforms must list at least one target without duplicates	platforms에는 중복 없이 대상을 하나 이상 적어야 합니다
+platforms in {} does not include {}	{}의 platforms에 {}이(가) 없습니다
+Write name, title and size of <WidgetElement> as plain strings. They are registered with the OS at build time	<WidgetElement>의 name, title, size는 고정된 문자열로 작성하세요. 빌드할 때 OS에 등록됩니다
+<WidgetElement> needs both name and title	<WidgetElement>에는 name과 title이 모두 필요합니다
+size of <WidgetElement> must be small, medium or large	<WidgetElement>의 size는 small, medium, large 중 하나여야 합니다
+Write <WidgetElement> at the top level, outside View and other elements	<WidgetElement>은 View 등의 요소 안이 아니라 최상위에 작성하세요
+widgets name must be up to 40 lowercase letters, digits or hyphens, starting with a lowercase letter	widgets의 name은 영문 소문자로 시작하고, 소문자·숫자·하이픈으로 40자 이내여야 합니다
+Duplicate widgets name: {}	widgets의 name이 중복됩니다: {}
+widgets title must be 1 to 60 characters, without surrounding spaces or control characters	widgets의 title은 앞뒤 공백이나 제어 문자 없이 1~60자여야 합니다
+{} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription	{}은(는) infoPlist에 설정할 수 없습니다. NSCameraUsageDescription 같은 항목을 사용하세요
+infoPlist {} must be a string, a boolean or an array of strings	infoPlist의 {}은(는) 문자열, 불리언 또는 문자열 배열이어야 합니다
+{}\nStarting without native code	{}\n네이티브 코드 없이 시작합니다
+Waiting for the Engine to connect (Ctrl+C to quit)	Engine 연결을 기다리는 중 (Ctrl+C로 종료)
+Restart ruvo dev to reload ruvo.config.ts	ruvo.config.ts를 다시 읽으려면 ruvo dev를 다시 시작하세요
+The app crashed ({})	앱이 비정상 종료되었습니다 ({})
+{}\nContinuing with the previous native code	{}\n이전 네이티브 코드를 계속 사용합니다
+Native code changed, restarting the app	네이티브 코드가 바뀌어 앱을 다시 시작합니다
+Cannot restart {}: {}\nIt will start again the next time native code is saved	{}을(를) 다시 시작할 수 없습니다: {}\n다음에 네이티브 코드를 저장하면 다시 시작됩니다
+Connected: {}	연결됨: {}
+Disconnected: {}	연결 끊김: {}
+The app exited	앱이 종료되었습니다
+Transform error {}:\n{}	변환 오류 {}:\n{}
+Warning: {}	경고: {}
+Error ({}) {} {}{}	오류 ({}) {} {}{}
+Unexpected device list format	예상하지 못한 기기 목록 형식입니다
+Listing iOS devices requires macOS and Xcode	iOS 기기 목록에는 macOS와 Xcode가 필요합니다
+simctl failed. Check with ruvo doctor ios	simctl이 실패했습니다. ruvo doctor ios로 확인하세요
+Set ANDROID_HOME	ANDROID_HOME을 설정하세요
+Android Emulator not found	Android Emulator를 찾을 수 없습니다
+Cannot list Android virtual devices	Android 가상 기기 목록을 가져올 수 없습니다
+devices takes ios or android	devices에는 ios 또는 android를 지정합니다
+No virtual devices. Add one in Xcode or Android Studio.	가상 기기가 없습니다. Xcode 또는 Android Studio에서 추가하세요.
+ (booting)	 (부팅 중)
+\nSee the terminal for {} more.	\n나머지 {}건은 터미널을 확인하세요.
+Check the type of the value you pass and the one that receives it.	넘기는 값의 타입과 받는 쪽의 타입을 확인하세요.
+Check the import path and the letter case of file names.	import 경로와 파일 이름의 대소문자를 확인하세요.
+Check for unmatched brackets or missing separators.	짝이 맞지 않는 괄호나 빠진 구분 기호가 없는지 확인하세요.
+Includes the types and runtime code the app uses	앱이 사용하는 타입과 런타임 코드를 포함합니다
+Unset RUVO_SOURCE and --source to download it automatically	RUVO_SOURCE와 --source를 지정하지 않으면 자동으로 내려받습니다
+Used to compile the development host	개발용 호스트를 컴파일하는 데 사용합니다
+Install the stable Rust toolchain	안정 버전 Rust 툴체인을 설치하세요
+Used to build the development host	개발용 호스트를 빌드하는 데 사용합니다
+Check that Cargo is on PATH	Cargo가 PATH에 있는지 확인하세요
+Used for type checking in check and build	check와 build의 타입 검사에 사용합니다
+Run npm install in the app	앱에서 npm install을 실행하세요
+Used to compile for Apple operating systems	Apple 운영체제용 컴파일에 사용합니다
+Install Xcode and the target SDK on a Mac	Mac에 Xcode와 대상 SDK를 설치하세요
+Compiles for the simulator CPU	시뮬레이터 CPU용으로 컴파일합니다
+Run rustup target add in the Ruvo source to add the iOS simulator target for your host CPU	Ruvo 소스에서 rustup target add를 실행해 호스트 CPU용 iOS 시뮬레이터 대상을 추가하세요
+The device where ruvo dev ios launches the app	ruvo dev ios가 앱을 실행하는 기기
+Add an iOS simulator in Xcode	Xcode에서 iOS 시뮬레이터를 추가하세요
+Compiles for the virtual device CPU	가상 기기 CPU용으로 컴파일합니다
+Run rustup target add in the Ruvo source to add the Android target for your virtual device CPU	Ruvo 소스에서 rustup target add를 실행해 가상 기기 CPU용 Android 대상을 추가하세요
+The device where ruvo dev android launches the app	ruvo dev android가 앱을 실행하는 기기
+Create a virtual device with API 26 or later in Android Studio's Device Manager	Android Studio의 Device Manager에서 API 26 이상의 가상 기기를 만드세요
+Used to create and sign the APK	APK 생성과 서명에 사용합니다
+Check the location and version of the JDK, SDK platform, build-tools and NDK	JDK, SDK platform, build-tools, NDK의 위치와 버전을 확인하세요
+Compiles the Java code of the Android host	Android 호스트의 Java 코드를 컴파일합니다
+Install a JDK and set JAVA_HOME	JDK를 설치하고 JAVA_HOME을 설정하세요
+Used to install and launch on devices	기기에 설치하고 실행하는 데 사용합니다
+Set ANDROID_HOME to the Android SDK location	ANDROID_HOME을 Android SDK 위치로 설정하세요
+Links Rust code for Android	Android용 Rust 코드를 링크합니다
+Add NDK (Side by side) in SDK Manager	SDK Manager에서 NDK (Side by side)를 추가하세요
+Displays the ruvo dev web page	ruvo dev web 페이지를 표시합니다
+Install a browser such as Chrome. If you have one, open the URL from ruvo dev web --no-open	Chrome 같은 브라우저를 설치하세요. 이미 있다면 ruvo dev web --no-open에 나오는 URL을 여세요
+The web host is compiled to WebAssembly	웹 호스트는 WebAssembly로 컴파일됩니다
+Run rustup target add wasm32-unknown-unknown in the Ruvo source	Ruvo 소스에서 rustup target add wasm32-unknown-unknown을 실행하세요
+The Linux host can only be built and run on Linux	Linux 호스트는 Linux에서만 빌드하고 실행할 수 있습니다
+Not available on this OS. Diagnose on Linux	이 OS에서는 사용할 수 없습니다. Linux에서 진단하세요
+ruvo dev linux shows a window	ruvo dev linux는 창을 띄웁니다
+Run from a terminal logged in to a desktop session	데스크톱 세션에 로그인한 터미널에서 실행하세요
+C compiler	C 컴파일러
+Compiles the QuickJS JavaScript engine	QuickJS JavaScript 엔진을 컴파일합니다
+Install gcc or clang. On Debian and Ubuntu they are in build-essential	gcc 또는 clang을 설치하세요. Debian과 Ubuntu에서는 build-essential에 포함되어 있습니다
+The Windows host can only be built and run on Windows	Windows 호스트는 Windows에서만 빌드하고 실행할 수 있습니다
+Not available on this OS. Diagnose on Windows	이 OS에서는 사용할 수 없습니다. Windows에서 진단하세요
+MSVC and Windows SDK	MSVC와 Windows SDK
+Builds the host and QuickJS with the MSVC linker	MSVC 링커로 호스트와 QuickJS를 빌드합니다
+Install "Desktop development with C++" from Visual Studio Build Tools and run from a developer terminal	Visual Studio Build Tools에서 "C++를 사용한 데스크톱 개발"을 설치하고 개발자 터미널에서 실행하세요
+Xcode and Apple SDKs are only available on macOS	Xcode와 Apple SDK는 macOS에서만 사용할 수 있습니다
+Not available on this OS. Diagnose on a Mac	이 OS에서는 사용할 수 없습니다. Mac에서 진단하세요
+ (optional)	 (선택)
+  Reason: {}	  이유: {}
+  Fix: {}	  해결 방법: {}
+Missing development tools • {}	누락된 개발 도구 • {}
+Check the missing development tools	누락된 개발 도구를 확인하세요
+Using the previous target: {} (give one after ruvo dev to change it)	이전 대상을 사용합니다: {} (바꾸려면 ruvo dev 뒤에 대상을 지정하세요)
+Could not save the current target ({})	이번 대상을 저장할 수 없습니다 ({})
+There is no place to save	저장할 위치가 없습니다
+At most {} links are allowed	links는 최대 {}개까지 허용됩니다
+links {} cannot be used. Give an app-specific scheme starting with a lowercase letter and a host, such as myapp://library	links {}은(는) 사용할 수 없습니다. myapp://library처럼 소문자로 시작하는 앱 전용 scheme과 host를 지정하세요
+Duplicate links entry {}	links 항목이 중복됩니다 {}
+Error: {}	오류: {}
+{} does not exist	{}이(가) 없습니다
+Created {} ({} bytes) {}	{} 생성 완료 ({}바이트) {}
+Ready: {}	준비됨: {}
+Saved: {}	저장됨: {}
+No cache. Run ruvo setup {}	캐시가 없습니다. ruvo setup {}을(를) 실행하세요
+Preparing the engine for {}	{}용 엔진을 준비하는 중
+Launching on {}	{}에서 실행하는 중
+The C++ file path is not valid UTF-8	C++ 파일 경로가 올바른 UTF-8이 아닙니다
+The library has no name	라이브러리에 이름이 없습니다
+Cannot create {}	{}을(를) 만들 수 없습니다
+Install "Desktop development with C++" from Visual Studio Build Tools	Visual Studio Build Tools에서 "C++를 사용한 데스크톱 개발"을 설치하세요
+Install g++ or clang++ (on Ubuntu: sudo apt install g++)	g++ 또는 clang++를 설치하세요 (Ubuntu: sudo apt install g++)
+cl.exe not found. {}	cl.exe를 찾을 수 없습니다. {}
+There are two native code files named {}. Use a different file name	이름이 {}인 네이티브 코드 파일이 두 개 있습니다. 다른 파일 이름을 사용하세요
+Compiling native code for {}	{}용 네이티브 코드를 컴파일하는 중
+Cannot run {}. {}	{}을(를) 실행할 수 없습니다. {}
+Cannot compile native code ({})\n{}{}	네이티브 코드를 컴파일할 수 없습니다 ({})\n{}{}
+The output must be a relative path inside the project	출력은 프로젝트 안의 상대 경로여야 합니다
+Invalid output name	잘못된 출력 이름
+The output is empty	출력이 비어 있습니다
+Links cannot be used in the parents of the output	출력의 상위 폴더에는 링크를 사용할 수 없습니다
+Invalid lock file	잘못된 잠금 파일
+Another build is writing to the same place	다른 빌드가 같은 위치에 쓰고 있습니다
+Cannot verify the output record. Choose another output	출력 기록을 확인할 수 없습니다. 다른 출력 위치를 선택하세요
+{} has unmanaged or modified files. Choose another --out-dir	{}에 관리되지 않거나 수정된 파일이 있습니다. 다른 --out-dir을 선택하세요
+There is no output	출력이 없습니다
+To delete: {}	삭제 대상: {}
+Cannot restore the output. Check the backup at {}	출력을 복원할 수 없습니다. {}의 백업을 확인하세요
+Deleted {}	{} 삭제 완료
+The output directory is missing	출력 디렉터리가 없습니다
+Cannot restore the output. Check the backup at {}. {}	출력을 복원할 수 없습니다. {}의 백업을 확인하세요. {}
+Release builds for {} are not supported yet	{}용 릴리스 빌드는 아직 지원하지 않습니다
+Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile	위젯과 Live Activities에는 {}.widgets용 프로파일이 필요합니다. RUVO_IOS_WIDGET_PROVISIONING_PROFILE 또는 signing.ios.widgetProvisioningProfile에 설정하세요
+No build to delete	삭제할 빌드가 없습니다
+{} does not exist. Check ruvo doctor android	{}이(가) 없습니다. ruvo doctor android를 확인하세요
+Android CPU {} is not supported. Use arm64-v8a or x86_64	Android CPU {}은(는) 지원하지 않습니다. arm64-v8a 또는 x86_64를 사용하세요
+Cannot start adb	adb를 시작할 수 없습니다
+adb devices failed	adb devices가 실패했습니다
+adb {} failed. {}	adb {} 실패. {}
+Android did not finish booting in time	Android 부팅이 시간 안에 끝나지 않았습니다
+Android 8.0 (API 26) or later is required	Android 8.0 (API 26) 이상이 필요합니다
+Android virtual device {} • API {} • {}	Android 가상 기기 {} • API {} • {}
+No usable virtual device. Check with ruvo devices android	사용할 수 있는 가상 기기가 없습니다. ruvo devices android로 확인하세요
+Starting Android virtual device {}	Android 가상 기기 {}을(를) 시작하는 중
+The emulator exited while booting ({})	부팅 중에 에뮬레이터가 종료되었습니다 ({})
+The virtual device did not connect in time	가상 기기가 시간 안에 연결되지 않았습니다
+The APK for {} is signed with a local test key	{}용 APK는 로컬 테스트 키로 서명됩니다
+Specify an Android virtual device	Android 가상 기기를 지정하세요
+Invalid development URL	잘못된 개발 URL
+The destination is not local	연결 대상이 로컬이 아닙니다
+Cannot install the APK. {} {}	APK를 설치할 수 없습니다. {} {}
+Failed to launch on Android. {}	Android에서 실행하지 못했습니다. {}
+adb has no standard input	adb에 표준 입력이 없습니다
+Could not send the connection settings to the virtual device	연결 설정을 가상 기기로 보낼 수 없습니다
+Cannot write the connection settings to the development APK	개발용 APK에 연결 설정을 쓸 수 없습니다
+The Android app exited or the device disconnected	Android 앱이 종료되었거나 기기 연결이 끊겼습니다
+There is no built executable	빌드된 실행 파일이 없습니다
+Cannot run codesign	codesign을 실행할 수 없습니다
+codesign failed. {}	codesign이 실패했습니다. {}
+Cannot run plutil	plutil을 실행할 수 없습니다
+Cannot set CFBundleURLTypes in Info.plist	Info.plist에 CFBundleURLTypes를 설정할 수 없습니다
+Cannot set {} in Info.plist	Info.plist에 {}을(를) 설정할 수 없습니다
+Cannot remove {} from Info.plist	Info.plist에서 {}을(를) 제거할 수 없습니다
+Cannot create the launch screen assets	시작 화면 에셋을 만들 수 없습니다
+icon is missing	icon이 없습니다
+The iOS --release icon must be a PNG without transparency	iOS --release 아이콘은 투명하지 않은 PNG여야 합니다
+Cannot create the icon assets	아이콘 에셋을 만들 수 없습니다
+Cannot run {}	{}을(를) 실행할 수 없습니다
+{} failed. {}{}	{} 실패. {}{}
+Install Xcode	Xcode를 설치하세요
+Cannot run {}. Install Xcode	{}을(를) 실행할 수 없습니다. Xcode를 설치하세요
+Could not build the library for OS features ({}): {}	OS 기능용 라이브러리를 빌드할 수 없습니다 ({}): {}
+Failed to create the widget ({}): {}	위젯을 만들지 못했습니다 ({}): {}
+Distribution is not supported for this environment	이 환경에서는 배포를 지원하지 않습니다
+Cannot start {}	{}을(를) 시작할 수 없습니다
+The host executable has no name	호스트 실행 파일에 이름이 없습니다
+Cannot open port {}	포트 {}을(를) 열 수 없습니다
+The cache path is not valid UTF-8	캐시 경로가 올바른 UTF-8이 아닙니다
+Cannot launch the app	앱을 실행할 수 없습니다
+Open the simulator screen with Device Hub or Simulator in Xcode	Device Hub 또는 Xcode의 Simulator에서 시뮬레이터 화면을 여세요
+Cannot run xcrun. Install Xcode	xcrun을 실행할 수 없습니다. Xcode를 설치하세요
+xcrun {} failed: {}	xcrun {} 실패: {}
+"{}" not found. Check with ruvo devices ios	"{}"을(를) 찾을 수 없습니다. ruvo devices ios로 확인하세요
+No iPhone simulator. Add one in Xcode	iPhone 시뮬레이터가 없습니다. Xcode에서 추가하세요
+The extension profile is missing	확장 프로파일이 없습니다
+Widgets need the same App Group in both the app and extension profiles	위젯을 사용하려면 앱과 확장 프로파일에 같은 App Group이 필요합니다
+The provisioning profile is not for appId ({})	프로비저닝 프로파일이 appId ({})용이 아닙니다
+Warning: this is a development profile. The App Store needs a distribution profile	경고: 개발용 프로파일입니다. App Store에는 배포용 프로파일이 필요합니다
+Cannot read the Xcode version	Xcode 버전을 읽을 수 없습니다
+Cannot read the Xcode build number	Xcode 빌드 번호를 읽을 수 없습니다
+{} failed. {}	{} 실패. {}
+Running and building macOS apps requires a Mac with Xcode. Run this command on a Mac	macOS 앱을 실행하고 빌드하려면 Xcode가 설치된 Mac이 필요합니다. Mac에서 이 명령을 실행하세요
+linux can only run on Linux	linux는 Linux에서만 실행할 수 있습니다
+windows can only run on Windows	windows는 Windows에서만 실행할 수 있습니다
+Running and building iOS apps requires a Mac with Xcode. Run this command on a Mac	iOS 앱을 실행하고 빌드하려면 Xcode가 설치된 Mac이 필요합니다. Mac에서 이 명령을 실행하세요
+There is no built wasm	빌드된 wasm이 없습니다
+The web host file {} is missing	웹 호스트 파일 {}이(가) 없습니다
+The web host media.js is missing	웹 호스트의 media.js가 없습니다
+Open in your browser: {}	브라우저에서 여세요: {}
+Cannot open the browser ({}). Open it manually: {}	브라우저를 열 수 없습니다 ({}). 직접 여세요: {}
+Opened the browser: http://{}/	브라우저를 열었습니다: http://{}/
+Put only regular files and directories in the web root	웹 루트에는 일반 파일과 디렉터리만 두세요
+Project names use letters, digits, - and _ starting with a letter or digit (up to 100), and must not be reserved	프로젝트 이름은 영문자나 숫자로 시작하고 영문자, 숫자, -, _를 사용하며(최대 100자), 예약어가 아니어야 합니다
+Cannot create {}. Avoid existing files and check the parent directory	{}을(를) 만들 수 없습니다. 기존 파일을 피하고 상위 디렉터리를 확인하세요
+Specify an existing directory	존재하는 디렉터리를 지정하세요
+Specify a directory	디렉터리를 지정하세요
+{} already exists. Existing files are not overwritten	{}이(가) 이미 있습니다. 기존 파일은 덮어쓰지 않습니다
+Created {}.	{}을(를) 만들었습니다.
+Next steps:	다음 단계:
+Documentation: https://ruvodev.com	문서: https://ruvodev.com
+Specify the app directory	앱 디렉터리를 지정하세요
+{} does not exist. Point --root to the app	{}이(가) 없습니다. --root로 앱을 지정하세요
+Cannot start TypeScript. Check Node.js and npm install	TypeScript를 시작할 수 없습니다. Node.js와 npm install을 확인하세요
+Check passed • {} modules, {} CSS files	검사 통과 • 모듈 {}개, CSS 파일 {}개
+This project has no SDK record. Use a project made with ruvo init	이 프로젝트에는 SDK 기록이 없습니다. ruvo init으로 만든 프로젝트를 사용하세요
+Updated types/ruvo to SDK {}	types/ruvo를 SDK {}(으)로 업데이트했습니다
+Install TypeScript with npm install	npm install로 TypeScript를 설치하세요
+Cannot start Node.js	Node.js를 시작할 수 없습니다
+Check the formatting result	서식 정리 결과를 확인하세요
+TypeScript type check failed. Fix the places shown above	TypeScript 타입 검사에 실패했습니다. 위에 표시된 곳을 수정하세요
+Cannot start the development server	개발 서버를 시작할 수 없습니다
+Cannot generate random numbers: {}	난수를 생성할 수 없습니다: {}
+Connection refused (protocol {} or the token differs)	연결이 거부되었습니다 (프로토콜 {} 또는 토큰이 다릅니다)
+Signing is not configured. Set the environment variable {} or {} in ruvo.config.ts	서명이 설정되지 않았습니다. 환경 변수 {} 또는 ruvo.config.ts의 {}을(를) 설정하세요
+Cannot open {}	{}을(를) 열 수 없습니다
+--release requires an appId specific to the app	--release에는 앱 전용 appId가 필요합니다
+--release does not allow optimize debug	--release에서는 optimize debug를 사용할 수 없습니다
+Set the keystore password in the environment variable {}	환경 변수 {}에 키 저장소 비밀번호를 설정하세요
+iOS --release requires icon (1024 pixel PNG without transparency)	iOS --release에는 icon(1024픽셀의 투명하지 않은 PNG)이 필요합니다
+--release supports only ios and android	--release는 ios와 android만 지원합니다
+Fix the spelling or replace it with a supported property.	철자를 고치거나 지원하는 속성으로 바꾸세요.
+Unsupported value	지원하지 않는 값
+Replace it with a supported value or unit.	지원하는 값이나 단위로 바꾸세요.
+Unsupported selector	지원하지 않는 선택자
+Use a class or a supported pseudo-class.	클래스 또는 지원하는 가상 클래스를 사용하세요.
+Unsupported rule	지원하지 않는 규칙
+Unsupported condition	지원하지 않는 조건
+Replace it with a supported at-rule and condition.	지원하는 at 규칙과 조건으로 바꾸세요.
+Check for missing parentheses, colons or semicolons.	빠진 괄호, 콜론, 세미콜론이 없는지 확인하세요.
+Warning {}:{} {} {}	경고 {}:{} {} {}
+\n  Did you mean this property: {}	\n  혹시 이 속성인가요: {}
+\n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  해결 방법: {} (docs/cli.md의 "CSS warnings")
+Type check failed. {}	타입 검사에 실패했습니다. {}
+Cannot initialize TypeScript	TypeScript를 초기화할 수 없습니다
+Cannot open the type check input	타입 검사 입력을 열 수 없습니다
+Cannot open the type check output	타입 검사 출력을 열 수 없습니다
+No response from TypeScript	TypeScript의 응답이 없습니다
+Cannot read TypeScript diagnostics	TypeScript 진단을 읽을 수 없습니다
+The output must be a .png file	출력은 .png 파일이어야 합니다
+{} already exists	{}이(가) 이미 있습니다
+Cannot run the headless host	headless 호스트를 실행할 수 없습니다
+The screen test failed	화면 테스트에 실패했습니다
+The screen was not drawn	화면이 그려지지 않았습니다
+The screen is blank	화면이 비어 있습니다
+Image saved {}	이미지 저장됨 {}
+Test passed • {} actions, {} expectations	테스트 통과 • 동작 {}개, 기대값 {}개
+Entry {} • release JS {} bytes	진입점 {} • 릴리스 JS {}바이트
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • approximate location {} • network {} • secrets {} • biometrics {} • share {} • widgets {} • audio {} • video {}	네이티브 기능 • 설정 {} • 파일 {} • 햅틱 {} • 알림 {} • 카메라 {} • 대략적인 위치 {} • 네트워크 {} • 비밀 정보 {} • 생체 인증 {} • 공유 {} • 위젯 {} • 오디오 {} • 비디오 {}
+{} lazily evaluated • {}	지연 평가 {}개 • {}
+Cannot determine lazy evaluation targets	지연 평가 대상을 판단할 수 없습니다
+JSX {} • static {} (leaves {}) • dynamic {}	JSX {} • 정적 {} (말단 {}) • 동적 {}
+Each transformed file before compression	압축 전의 변환된 파일별 크기
+{}  {} runs  mean {} ms  median {} ms  p95 {} ms	{}  {}회 실행  평균 {} ms  중앙값 {} ms  p95 {} ms
+Cannot start file watching	파일 감시를 시작할 수 없습니다
+Cannot watch {}	{}을(를) 감시할 수 없습니다
+File watching stopped	파일 감시가 중지되었습니다
+require in CommonJS cannot load plain CSS. Use an import statement	CommonJS의 require로는 일반 CSS를 불러올 수 없습니다. import 문을 사용하세요
+The config file must be 64 KiB or smaller	설정 파일은 64 KiB 이하여야 합니다
+Use defineConfig from ruvo/config and write export default defineConfig({ ... })	ruvo/config의 defineConfig를 사용해 export default defineConfig({ ... })로 작성하세요
+The configuration must be an object	설정은 객체여야 합니다
+The configuration is nested too deeply	설정이 너무 깊게 중첩되었습니다
+Invalid string	잘못된 문자열
+Specify each array value directly	배열의 각 값을 직접 지정하세요
+Specify setting names and values directly	설정 이름과 값을 직접 지정하세요
+A setting name is not allowed or duplicated	허용되지 않거나 중복된 설정 이름이 있습니다
+Setting values must be strings, booleans, arrays or objects	설정 값은 문자열, 불리언, 배열 또는 객체여야 합니다
+{}") cannot be loaded. Use a path relative to the CSS file	{}")을(를) 불러올 수 없습니다. CSS 파일 기준의 상대 경로를 사용하세요
+Escapes in url("{}") are not supported. Write the file name as is	url("{}")의 이스케이프는 지원하지 않습니다. 파일 이름을 그대로 쓰세요
+url("{}") can only load images, fonts, audio and video ("{}")	url("{}")로는 이미지, 글꼴, 오디오, 비디오만 불러올 수 있습니다 ("{}")
+No default export of a function returning the screen. Write `export default function App() { … }`	화면을 반환하는 함수의 기본 내보내기가 없습니다. `export default function App() { … }`를 작성하세요
+The default export is a class. Default export a function returning the screen	기본 내보내기가 클래스입니다. 화면을 반환하는 함수를 기본 내보내기하세요
+A leading #! line is not supported. Remove it	맨 앞의 #! 줄은 지원하지 않습니다. 삭제하세요
+for await at the module top level is not supported. Put it inside an async function	모듈 최상위의 for await는 지원하지 않습니다. async 함수 안에 넣으세요
+Decorators are not supported	데코레이터는 지원하지 않습니다
+The entry must be a .ts / .tsx / .js / .jsx file	진입 파일은 .ts / .tsx / .js / .jsx 파일이어야 합니다
+cannot read the @import conditions: {}	@import 조건을 읽을 수 없습니다: {}
+Native code file names must be alphanumerics usable as a class name, up to {} characters	네이티브 코드 파일 이름은 클래스 이름으로 쓸 수 있는 영숫자여야 하며, 최대 {}자입니다
+There are two {}. Give functions called from TS different names	{}이(가) 두 개 있습니다. TS에서 호출하는 함수에는 서로 다른 이름을 붙이세요
+Make the number of arguments of {} match the implementations in other languages	{}의 인수 개수를 다른 언어의 구현과 맞추세요
+Cannot write type declarations: {}	타입 선언을 쓸 수 없습니다: {}
+public func hello() -> String {{ ... }} inside or outside class {}	클래스 {} 안이나 밖에 public func hello() -> String {{ ... }}
+fun hello(): String {{ ... }} inside or outside class {}	클래스 {} 안이나 밖에 fun hello(): String {{ ... }}
+public String hello() {{ ... }} inside public class {}	public class {} 안에 public String hello() {{ ... }}
+No function callable from TS. Write it like {}	TS에서 호출할 수 있는 함수가 없습니다. {}처럼 작성하세요
+{} cannot be called from TS. Use an alphanumeric name starting with a letter	{}은(는) TS에서 호출할 수 없습니다. 영문자로 시작하는 영숫자 이름을 사용하세요
+{} collides with a name used in TS. Use a different name	{}이(가) TS에서 쓰는 이름과 겹칩니다. 다른 이름을 사용하세요
+suspend functions cannot be called. A normal function runs on a thread other than the screen	suspend 함수는 호출할 수 없습니다. 일반 함수는 화면이 아닌 스레드에서 실행됩니다
+Functions with type parameters cannot be called from TS	타입 매개변수가 있는 함수는 TS에서 호출할 수 없습니다
+Cannot read the function arguments	함수 인수를 읽을 수 없습니다
+Extension functions and functions with type parameters cannot be called from TS	확장 함수와 타입 매개변수가 있는 함수는 TS에서 호출할 수 없습니다
+Cannot read the type of argument {}	인수 {}의 타입을 읽을 수 없습니다
+Variadic argument {} cannot be used. Use an array	가변 인수 {}은(는) 사용할 수 없습니다. 배열을 사용하세요
+Methods with type parameters cannot be called from TS	타입 매개변수가 있는 메서드는 TS에서 호출할 수 없습니다
+Cannot read argument {}	인수 {}을(를) 읽을 수 없습니다
+Put RUVO_EXPORT on functions outside classes and namespaces	RUVO_EXPORT는 클래스와 네임스페이스 밖의 함수에 붙이세요
+Cannot read the return type and name of the function	함수의 반환 타입과 이름을 읽을 수 없습니다
+Give argument {} a type and a name	인수 {}에 타입과 이름을 지정하세요
+{} cannot be exchanged with TS. Use numbers, strings, booleans, arrays or dictionaries	{}은(는) TS와 주고받을 수 없습니다. 숫자, 문자열, 불리언, 배열 또는 딕셔너리를 사용하세요
+Import native code "{}" without an extension	네이티브 코드 "{}"은(는) 확장자 없이 import하세요
+Specify a relative path inside the project	프로젝트 안의 상대 경로를 지정하세요
+Files whose names start with a dot cannot be imported	이름이 점으로 시작하는 파일은 import할 수 없습니다
+Cannot check the file ({})	파일을 확인할 수 없습니다 ({})
+Files and directories outside the project cannot be loaded	프로젝트 밖의 파일과 디렉터리는 불러올 수 없습니다
+Cannot resolve a CommonJS dependency: {}	CommonJS 의존성을 해석할 수 없습니다: {}
+Root directory of the app	앱의 루트 디렉터리
+The first file to run	처음 실행할 파일
+Press buttons whose label or aria-label matches, in order (repeatable)	label 또는 aria-label이 일치하는 버튼을 순서대로 누름 (반복 지정 가능)
+Check that the screen after the actions contains this exact text or label (repeatable)	동작 후 화면에 이 텍스트나 레이블이 정확히 있는지 확인 (반복 지정 가능)
+Logical screen size	논리 화면 크기
+Tap x,y coordinates in order (after --press)	x,y 좌표를 순서대로 탭 (--press 다음)
+Drag the mouse from x1,y1 to x2,y2, hold 1 second and release (after --press)	마우스를 x1,y1에서 x2,y2까지 끌고 1초 유지한 뒤 놓음 (--press 다음)
+Check that the last selected text matches	마지막으로 선택한 텍스트가 일치하는지 확인
+Save the screen after the actions to a new PNG	동작 후 화면을 새 PNG로 저장
+Use only a headless host already set up	이미 준비된 headless 호스트만 사용
+Output results and diagnostics as JSON	결과와 진단을 JSON으로 출력
+Location of the Ruvo source (default: where this ruvo was built)	Ruvo 소스 위치 (기본값: 이 ruvo를 빌드한 위치)
+Create a Hello Ruvo project; without a name, use the current folder	Hello Ruvo 프로젝트를 만듭니다. 이름을 생략하면 현재 폴더를 사용합니다
+Folder to create; if it exists, initialize inside it	만들 폴더. 이미 있으면 그 안에서 초기화합니다
+After type checking, render the screen without a window and test buttons and text	타입 검사 후 창 없이 화면을 그려 버튼과 표시를 테스트
+Show the size of transformed files and release JavaScript	변환된 파일과 릴리스 JavaScript의 크기를 표시
+Measure app transform time, excluding type check and rendering	타입 검사와 렌더링을 제외한 앱 변환 시간을 측정
+Delete files in the default dist that are unchanged since generation	기본 dist에서 생성 후 바뀌지 않은 파일을 삭제
+Show targets without deleting	삭제하지 않고 대상만 표시
+List cached hosts, usage, or old generations to clean up	캐시된 호스트, 사용량 또는 정리할 이전 세대를 나열
+Format TS / JS in src and ruvo.config.ts with the TypeScript language service	TypeScript 언어 서비스로 src의 TS / JS와 ruvo.config.ts 서식을 정리
+Check whether formatting is needed without changing files	파일을 바꾸지 않고 서식 정리가 필요한지만 확인
+Update types/ruvo of a generated project to this CLI's SDK	생성된 프로젝트의 types/ruvo를 이 CLI의 SDK로 업데이트
+Type check TypeScript including unused declarations and missing returns	사용하지 않는 선언과 누락된 반환까지 포함해 TypeScript 타입 검사
+Show names and identifiers of available virtual devices	사용할 수 있는 가상 기기의 이름과 식별자 표시
+Diagnose development tools and SDKs	개발 도구와 SDK 진단
+Check TypeScript types, TSX and CSS, and dependencies	TypeScript 타입, TSX와 CSS, 의존성 검사
+Build an app that does not connect to the development server	개발 서버에 연결하지 않는 앱을 빌드
+Output directory inside the project (default: dist/<platform>)	프로젝트 안의 출력 디렉터리 (기본값: dist/<platform>)
+Output format (apk for Android, app for macOS and iOS Simulator, html for Web)	출력 형식 (Android는 apk, macOS와 iOS Simulator는 app, Web은 html)
+Create the store submission format (AAB for Android, IPA for iOS), signed with the given key	지정한 키로 서명한 스토어 제출용 형식(Android는 AAB, iOS는 IPA)을 생성
+Show the CLI version	CLI 버전 표시
+Precompile the engine and save it to the cache	엔진을 미리 컴파일해 캐시에 저장
+Launch the cached engine and update the screen on every save	캐시된 엔진을 실행하고 저장할 때마다 화면을 갱신
+Give several to apply each save to all of them	여러 개를 지정하면 저장할 때마다 모두에 반영
+The app project	앱 프로젝트
+The first file to run (relative to the project)	처음 실행할 파일 (프로젝트 기준 상대 경로)
+Forbid a first build and use only artifacts already set up	첫 빌드를 금지하고 이미 준비된 결과물만 사용
+No screen (for checking behavior).	화면 없음 (동작 확인용).
+iOS simulator name or UDID, or Android AVD name or emulator ID (without a value: choose from a list)	iOS 시뮬레이터 이름 또는 UDID, 또는 Android AVD 이름 또는 에뮬레이터 ID (값이 없으면 목록에서 선택)
+To choose from a list, give one of ios or android in an interactive terminal. Check the names with ruvo devices	목록에서 고르려면 대화형 터미널에서 ios 또는 android 중 하나를 지정하세요. 이름은 ruvo devices로 확인할 수 있습니다
+Choose a device	기기를 선택하세요
+No device was chosen	선택한 기기가 없습니다
+The device chosen with `--device` last time, kept per target.	지난번에 `--device`로 고른 기기. 대상별로 기억합니다.
+web: port to serve on (default: any free port)	web: 서비스할 포트 (기본값: 비어 있는 임의의 포트)
+Start without opening the web browser or the iOS simulator screen	웹 브라우저나 iOS 시뮬레이터 화면을 열지 않고 시작
+Disable only the automatic browser launch in the settings.	설정의 브라우저 자동 열기만 끕니다.
+Storage scope name the CLI derives from the real project location.	CLI가 프로젝트의 실제 위치에서 만드는 저장 범위 이름.
+web: browser to open (chrome, safari, firefox, edge)	web: 열 브라우저 (chrome, safari, firefox, edge)
+Limit listing and cleanup of hosts to one target	호스트 목록과 정리를 한 대상으로 제한
+Verify artifacts against the hashes recorded when saved	저장할 때 기록한 해시로 결과물을 검증
+Total the file lengths of all hosts and Cargo intermediates	모든 호스트와 Cargo 중간 파일의 길이를 합산
+Keep the latest of each build type and list older ones as candidates (default 1024 MiB)	빌드 종류별 최신 항목은 남기고 이전 항목을 후보로 표시 (기본값 1024 MiB)
+Target total size of hosts after cleanup. 0 still keeps the latest of each type	정리 후 호스트 전체 크기의 목표. 0이어도 종류별 최신 항목은 남깁니다
+Recompute candidates and actually delete old hosts that pass verification	후보를 다시 계산해 검증을 통과한 이전 호스트를 실제로 삭제
+Output check results in a machine-readable form	검사 결과를 기계가 읽을 수 있는 형식으로 출력
+Approve installing missing tools without asking	묻지 않고 누락된 도구 설치를 승인
+Used for type checking and npm packages	타입 검사와 npm 패키지에 사용합니다
+Install Node.js 22 or later	Node.js 22 이상을 설치하세요
+  Install: {}	  설치: {}
+  Download: {}	  다운로드: {}
+These commands will run:	다음 명령을 실행합니다:
+Run them? [y/N]	실행할까요? [y/N]
+Skipped. To install it yourself see {}	건너뛰었습니다. 직접 설치하려면 {}을(를) 참고하세요
+Installation failed: {}	설치 실패: {}
+Installed. If it is not picked up, reopen the terminal	설치했습니다. 인식되지 않으면 터미널을 다시 여세요
+\nRun ruvo doctor to install what is missing, with your permission	\nruvo doctor를 실행하면 동의를 받아 누락된 도구를 설치합니다
+\nChecked again after installing	\n설치 후 다시 확인했습니다
+Add ruvo and other tools to the terminal PATH, with your permission	동의를 받아 ruvo 등의 도구를 터미널 PATH에 추가
+Adding to PATH: {}	PATH에 추가하는 중: {}
+  The following line will be appended to {}	  다음 줄을 {}에 추가합니다
+Add it? [y/N]	추가할까요? [y/N]
+Added. Reopen the terminal to use it	추가했습니다. 터미널을 다시 열고 사용하세요
+Could not add to PATH: {}	PATH에 추가할 수 없습니다: {}
+a single classes.dex	단일 classes.dex
+Check the host Java sources.	호스트의 Java 소스를 확인하세요.
+bundletool (set RUVO_BUNDLETOOL to the jar location)	bundletool (RUVO_BUNDLETOOL에 jar 위치를 설정)
+the Kotlin compiler	Kotlin 컴파일러
+Install Android Studio, add kotlinc to PATH, or set KOTLIN_HOME to its location.	Android Studio를 설치하거나, kotlinc를 PATH에 추가하거나, KOTLIN_HOME을 해당 위치로 설정하세요.
+Not an Android shared library	Android 공유 라이브러리가 아닙니다
+Not a library for {}	{}용 라이브러리가 아닙니다
+16 KB pages are not supported (alignment is {} bytes). Pass -Wl,-z,max-page-size=16384 to the linker	16 KB 페이지를 지원하지 않습니다 (정렬이 {}바이트). 링커에 -Wl,-z,max-page-size=16384를 전달하세요
+Could not find {}. {}	{}을(를) 찾을 수 없습니다. {}
+{} failed:\n{}	{} 실패:\n{}
+the home directory	홈 디렉터리
+Set HOME.	HOME을 설정하세요.
+Usage: ruvo-android-package <arm64-v8a|x86_64> <output.apk>	사용법: ruvo-android-package <arm64-v8a|x86_64> <output.apk>
+The CPU must be arm64-v8a or x86_64	CPU는 arm64-v8a 또는 x86_64여야 합니다
+Could not build the host	호스트를 빌드할 수 없습니다
+Install the SDK with Android Studio, or set ANDROID_HOME to its location.	Android Studio로 SDK를 설치하거나 ANDROID_HOME을 해당 위치로 설정하세요.
+Android SDK build-tools (35 or later)	Android SDK build-tools (35 이상)
+Android SDK platform (35 or later)	Android SDK platform (35 이상)
+Android NDK clang	Android NDK clang
+Install it with the Android Studio SDK Manager or `sdkmanager \"{}\"`.	Android Studio의 SDK Manager 또는 `sdkmanager \"{}\"`로 설치하세요.
+Cannot run: {}	실행할 수 없습니다: {}
+dependencies.android entries must look like com.example:library:1.0.0	dependencies.android 항목은 com.example:library:1.0.0 형식이어야 합니다
+dependencies.windows entries need a package name and a version	dependencies.windows 항목에는 패키지 이름과 버전이 필요합니다
+Error ({}) {}	오류 ({}) {}
+\nThe following commands will install them:	\n다음 명령으로 설치합니다:
+\n# Added by Ruvo\n{}\n	\n# Ruvo가 추가함\n{}\n
+\nAdding to PATH: {}	\nPATH에 추가하는 중: {}
+There is no place to put the library	라이브러리를 둘 위치가 없습니다
+Cannot check the compiler version. {}	컴파일러 버전을 확인할 수 없습니다. {}
+{} failed.\n{}{}	{} 실패.\n{}{}
+The aar has no name	aar에 이름이 없습니다
+Install a JDK	JDK를 설치하세요
+{} has resources or native libraries ({}), so it cannot be used yet	{}에는 리소스나 네이티브 라이브러리({})가 있어 아직 사용할 수 없습니다
+dependencies.android in ruvo.json needs Gradle. Add it to PATH	ruvo.json의 dependencies.android에는 Gradle이 필요합니다. PATH에 추가하세요
+{} contains a dll, so it cannot be used yet. Use a static library or header-only package	{}에는 dll이 포함되어 있어 아직 사용할 수 없습니다. 정적 라이브러리나 헤더 전용 패키지를 사용하세요
+dependencies.windows does not support {}	dependencies.windows는 {}을(를) 지원하지 않습니다
+dependencies.windows in ruvo.json needs nuget.exe. Add it to PATH	ruvo.json의 dependencies.windows에는 nuget.exe가 필요합니다. PATH에 추가하세요
+Cannot locate the CLI	CLI 위치를 찾을 수 없습니다
+Reusing the previously built native code ({})	이전에 빌드한 네이티브 코드를 다시 사용합니다 ({})
+{} has no distribution host	{}용 배포 호스트가 없습니다
+Use --format {} for local {} builds. Store AAB/IPA output and distribution certificate signing are not supported here	--format {}을(를) 사용해 로컬 {} 빌드를 만드세요. 스토어용 AAB/IPA 출력과 배포 인증서 서명은 여기서 지원하지 않습니다
+--release produces aab for Android and ipa for iOS	--release는 Android에서는 aab, iOS에서는 ipa를 만듭니다
+tsconfig.json is missing. Point to a project created with ruvo init. To update the CLI itself, run ruvo upgrade	tsconfig.json이 없습니다. ruvo init으로 만든 프로젝트를 지정하세요. CLI 자체를 업데이트하려면 ruvo upgrade를 실행하세요
+package.json does not depend on ruvo. Point to a project created with ruvo init	package.json이 ruvo에 의존하지 않습니다. ruvo init으로 만든 프로젝트를 지정하세요
+Native features • settings {} • files {} • haptics {} • notifications {} • camera {} • coarse location {} • network {} • secure storage {} • biometrics {} • share {} • widgets {} • audio {} • video {} • SVG {} • WebSocket {}	네이티브 기능 • 설정 {} • 파일 {} • 햅틱 {} • 알림 {} • 카메라 {} • 대략적인 위치 {} • 네트워크 {} • 보안 저장소 {} • 생체 인증 {} • 공유 {} • 위젯 {} • 오디오 {} • 비디오 {} • SVG {} • WebSocket {}
+Config values must be strings, numbers, booleans, arrays or objects	설정 값은 문자열, 숫자, 불리언, 배열 또는 객체여야 합니다
+url(\"{}\") cannot be loaded. Write a path relative to the CSS file	url(\"{}\")을(를) 불러올 수 없습니다. CSS 파일 기준의 상대 경로를 쓰세요
+accessor fields are not supported. Write get and set	accessor 필드는 지원하지 않습니다. get과 set을 작성하세요
+using declarations are not supported. Clean up with try and finally	using 선언은 지원하지 않습니다. try와 finally로 정리하세요
+{} must be a UI component in every language, or functions in every language	{}은(는) 모든 언어에서 UI 컴포넌트이거나, 모든 언어에서 함수여야 합니다
+The callback of {} can receive only one value. Group them in a struct	{}의 콜백은 값을 하나만 받을 수 있습니다. 구조체로 묶으세요
+Update the ruvo SDK of a generated project to the latest version	생성된 프로젝트의 ruvo SDK를 최신 버전으로 업데이트
+Device language	기기 언어
+Use your device's language for Ruvo?	Ruvo를 기기 언어로 표시할까요?
+Yes	예
+No, choose a language	아니요, 언어를 선택합니다
+Choose the display language	표시 언어를 선택하세요
+Display language: {}	표시 언어: {}
+Run ruvo language <{}> to change it	바꾸려면 ruvo language <{}>를 실행하세요
+Cannot save the language setting	언어 설정을 저장할 수 없습니다
+Choose the display language of this CLI	이 CLI의 표시 언어를 선택
+The language (omit to choose with the arrow keys)	언어 (생략하면 화살표 키로 선택)
+Cannot load the font: {}: {}	글꼴을 불러올 수 없습니다: {}: {}
+This format is not supported	지원하지 않는 형식입니다
+The file has not arrived	파일이 도착하지 않았습니다
+Cannot load the image: {}: {}	이미지를 불러올 수 없습니다: {}: {}
+Showing without unsupported SVG features: {}: {}	지원하지 않는 SVG 기능을 제외하고 표시합니다: {}: {}
+Cannot load the temporary image	임시 이미지를 불러올 수 없습니다
+Cannot read the Canvas commands: {}	Canvas 명령을 읽을 수 없습니다: {}
+Canvas accepts up to {} commands. The rest are not drawn	Canvas는 명령을 최대 {}개까지 받습니다. 나머지는 그리지 않습니다
+Cannot draw Canvas command {}: {}	Canvas 명령 {}을(를) 그릴 수 없습니다: {}
+opacity is not a number	opacity가 숫자가 아닙니다
+points needs at least 2 points	points에는 점이 2개 이상 필요합니다
+Coordinates must be between -{} and {}	좌표는 -{}에서 {} 사이여야 합니다
+{} must be between 0 and {}	{}은(는) 0에서 {} 사이여야 합니다
+dash accepts up to {} lengths	dash는 길이를 최대 {}개까지 받습니다
+The dash total must be {} or more	dash의 합계는 {} 이상이어야 합니다
+Cannot read the gradient: {}	그라데이션을 읽을 수 없습니다: {}
+A gradient needs 2 to {} colors	그라데이션에는 색이 2~{}개 필요합니다
+Gradient offsets must ascend from 0 to 1	그라데이션 offset은 0부터 1까지 오름차순이어야 합니다
+Cannot read the color: {}	색을 읽을 수 없습니다: {}
+Unsupported condition: @media {}	지원하지 않는 조건: @media {}
+Cannot read a name: @layer {}	이름을 읽을 수 없음: @layer {}
+Unsupported condition, cannot read: @supports {}	지원하지 않는 조건, 읽을 수 없음: @supports {}
+Unsupported condition: @container {}	지원하지 않는 조건: @container {}
+Unsupported rule: @{}	지원하지 않는 규칙: @{}
+Malformed rule: {}	잘못된 형식의 규칙: {}
+Unsupported selector: {}	지원하지 않는 선택자: {}
+Cannot read the declaration: {}	선언을 읽을 수 없습니다: {}
+Unsupported value: {}	지원하지 않는 값: {}
+Unsupported property: {}	지원하지 않는 속성: {}
+@keyframes {} is malformed	@keyframes {}의 형식이 잘못되었습니다
+Cannot read a position in @keyframes {}	@keyframes {}의 위치를 읽을 수 없습니다
+Cannot open resources.json. {}	resources.json을 열 수 없습니다. {}
+The app failed to start	앱을 시작하지 못했습니다
+Too many logs; some were omitted	로그가 너무 많아 일부를 생략했습니다
+Cannot start the download	다운로드를 시작할 수 없습니다
+Cannot download	다운로드할 수 없습니다
+Cannot read the JS result: {}	JS 결과를 읽을 수 없습니다: {}
+style inside svg is not supported: {}: {}	svg 안의 style은 지원하지 않습니다: {}: {}
+Cannot draw the svg element: {}	svg 요소를 그릴 수 없습니다: {}
+svg elements cannot be drawn in this environment	이 환경에서는 svg 요소를 그릴 수 없습니다
+Showing without unsupported svg element features: {}	지원하지 않는 svg 요소 기능을 제외하고 표시합니다: {}
+Elements are nested more than {} levels, so deeper ones are not shown	요소가 {}단계 넘게 중첩되어 더 깊은 요소는 표시하지 않습니다
+The command letter is missing	명령 문자가 없습니다
+A path can have up to {} segments	path는 세그먼트를 최대 {}개까지 가질 수 있습니다
+The first command must be M	첫 명령은 M이어야 합니다
+Unknown command	알 수 없는 명령
+A number is missing	숫자가 빠졌습니다
+Cannot read a number	숫자를 읽을 수 없습니다
+The coordinate is too large	좌표가 너무 큽니다
+Expected 0 or 1	0 또는 1이어야 합니다
+Path character {}: {}	path의 {}번째 문자: {}
+Widget {} cannot apply these settings: {}	위젯 {}에는 다음 설정을 적용할 수 없습니다: {}
+percentage width and height	백분율 width와 height
+size limits such as min-width	min-width 같은 크기 제한
+Missing separator	구분 기호가 없습니다
+Ended in the middle of {}	{} 중간에 끝났습니다
+There is extra data	남는 데이터가 있습니다
+Installing the dependencies of the app with {}	{}(으)로 앱의 의존성을 설치하는 중
+Cannot start {}. Install it, or choose another tool with --package-manager	{name}을(를) 시작할 수 없습니다. 설치하거나 --package-manager로 다른 도구를 지정하세요
+{} failed. Check the messages above	{} 실패. 위의 메시지를 확인하세요
+Downloading the Ruvo SDK {}	Ruvo SDK {} 다운로드 중
+Could not install the dependencies: {}	의존성을 설치할 수 없습니다: {}
+Updating the ruvo SDK of the app	앱의 ruvo SDK를 업데이트하는 중
+Could not update the SDK: {}	SDK를 업데이트할 수 없습니다: {}
+Could not download everything. The first build needs a network connection	모두 다운로드하지 못했습니다. 첫 빌드에는 네트워크 연결이 필요합니다
+Update the ruvo CLI itself to the latest version	ruvo CLI 자체를 최신 버전으로 업데이트
+Another ruvo comes first on PATH, so the version you run does not change	PATH에 다른 ruvo가 먼저 있어 실행되는 버전이 바뀌지 않습니다
+Remove the ones you do not use, then open a new terminal	사용하지 않는 것을 삭제한 뒤 새 터미널을 여세요
+Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	설치했던 방법으로 업데이트하세요: npm install -g, bun add -g, pnpm add -g 또는 yarn global add에 @ruvodev/cli@latest를 지정
+The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	이 ruvo를 빌드한 Ruvo 소스가 없습니다. cargo uninstall ruvo-cli를 실행한 뒤 npm install -g @ruvodev/cli를 실행하세요
+Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{}에서 다음을 실행하세요: git pull, 그다음 cargo install --locked --path crates/ruvo-cli
+{} is not UTF-8	{}은(는) UTF-8이 아닙니다
+The file changed while formatting {}	서식을 정리하는 동안 파일이 바뀌었습니다 {}
+A src directory is required	src 디렉터리가 필요합니다
+Checked {} files, {} differ	파일 {}개 확인, {}개가 다릅니다
+Checked {} files, {} formatted	파일 {}개 확인, {}개 서식 정리
+publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicEnv의 이름은 RUVO_PUBLIC_로 시작하고 A-Z, 0-9, _만 사용해야 합니다
+{} looks like the name of a secret. Anyone who has the app can read publicEnv values	{}은(는) 비밀 값의 이름처럼 보입니다. 앱을 가진 사람은 누구나 publicEnv 값을 읽을 수 있습니다
+publicEnv lists {} twice	publicEnv에 {}이(가) 두 번 있습니다
+{} has no value. Set it in .env or the environment	{}에 값이 없습니다. .env 또는 환경 변수에 설정하세요
+{} is not listed in publicEnv in ruvo.config.ts	{}은(는) ruvo.config.ts의 publicEnv에 등록되어 있지 않습니다
+Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	import.meta.env.RUVO_PUBLIC_NAME처럼 직접 쓰는 형식만 지원합니다
+The value of {} is not UTF-8	{}의 값이 UTF-8이 아닙니다
+The value of {} must be one line of at most 8 KiB	{}의 값은 8 KiB 이하의 한 줄이어야 합니다
+{} must be a regular file of at most 64 KiB	{}은(는) 64 KiB 이하의 일반 파일이어야 합니다
+{} line {} is not NAME=value	{}의 {}번째 줄이 NAME=value 형식이 아닙니다
+{} line {} has a quote that does not close	{}의 {}번째 줄에 닫히지 않은 따옴표가 있습니다
+{} line {} sets a name that an earlier line already set	{}의 {}번째 줄이 앞 줄에서 설정한 이름을 다시 설정합니다
+Restart ruvo dev to reload .env	.env를 다시 읽으려면 ruvo dev를 다시 시작하세요
+Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	이 CLI에 맞는 SDK인 ruvo {}을(를) 설치할 수 없습니다. 네트워크를 확인하고 다시 시도하거나 npm install -g @ruvodev/cli@latest로 게시된 CLI를 설치하세요
+The SDK in the Ruvo source is not version {}	Ruvo 소스의 SDK 버전이 {}이(가) 아닙니다
+Updated ruvo to SDK {}	ruvo를 SDK {}(으)로 업데이트했습니다
+{} is not valid JSON	{}이(가) 올바른 JSON이 아닙니다
+Could not update the lock file: {}	잠금 파일을 업데이트할 수 없습니다: {}
+Cannot read package.json	package.json을 읽을 수 없습니다
+Private folder inside the project for the JS source map and the file digests of this build	이 빌드의 JS 소스 맵과 파일 해시를 두는, 배포하지 않는 프로젝트 내 폴더
+Choose a --symbols folder outside the output so it is not distributed	배포되지 않도록 --symbols에는 출력 위치 밖의 폴더를 선택하세요
+Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r 다시 불러오기, R 앱 다시 시작, c 다시 컴파일, h 도움말, q 종료
+r: reload the screen from the start	r: 화면을 처음부터 다시 불러오기
+R: restart the app	R: 앱 다시 시작
+c: recompile everything and reload	c: 전부 다시 컴파일하고 불러오기
+q: quit	q: 종료
+Reloading	다시 불러오는 중
+Restarting the app	앱을 다시 시작하는 중
+Recompiling everything	전부 다시 컴파일하는 중
+Recompiled in {:.0} ms	{} ms 만에 다시 컴파일했습니다
+No Engine is connected	연결된 Engine이 없습니다
+Nothing to reload yet. Fix the error first	아직 다시 불러올 내용이 없습니다. 먼저 오류를 고치세요
+Press R to try again	다시 시도하려면 R을 누르세요
+Press c to reload .env	.env를 다시 읽으려면 c를 누르세요
+No permission to write {}. Check the permissions, or close programs that use it	{list}에 쓸 권한이 없습니다. 권한을 확인하거나 사용 중인 프로그램을 종료하세요
+No permission to write {}. This often happens after using sudo. To fix it, run: sudo chown -R "$(whoami)" {} && chmod -R u+w {}	{list}에 쓸 권한이 없습니다. sudo를 사용한 뒤에 자주 발생합니다. 다음을 실행하면 해결됩니다: sudo chown -R "$(whoami)" {targets} && chmod -R u+w {targets}
+Package manager for the app dependencies (default: detected from package.json and lock files)	앱 의존성에 사용할 패키지 관리자 (기본값: package.json과 잠금 파일에서 판단)
+Preparing the Yarn PnP packages for Ruvo	Ruvo용 Yarn PnP 패키지를 준비하는 중입니다
+Cannot prepare the Yarn PnP packages. Run yarn install and try again	Yarn PnP 패키지를 준비할 수 없습니다. yarn install을 실행한 뒤 다시 시도하세요

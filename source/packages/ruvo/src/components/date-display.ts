@@ -1,0 +1,243 @@
+// 日付と時刻の `display` の見せ方。OS の部品がなければ、暦と回す一覧を Ruvo が描く。
+// DatePicker、TimePicker、DateTimePicker が使い、アプリは直接使わない。
+import { withParts } from "ruvo/jsx-runtime";
+import type { Parts as PartProps } from "ruvo/jsx-runtime";
+import { jsx } from "ruvo/jsx-runtime";
+import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
+import { systemLocale } from "ruvo/locale";
+import { addMonths, dayText, isDay, monthLength, MonthGrid } from "ruvo/month-grid";
+import { nativeControl } from "ruvo/native-control";
+import { Popover } from "ruvo/popover";
+import { styleText } from "ruvo/props";
+import { useEffect, useState } from "ruvo/state";
+import { WheelPicker } from "ruvo/wheel-picker";
+
+type ViewProps = Omit<ElementProps["view"], "children" | "onChange">;
+
+/** `compact` は押すと開く欄、`graphical` は暦、`wheel` は回す一覧、`field` は OS の入力欄。 */
+export type PickerDisplay = "compact" | "graphical" | "wheel" | "field";
+
+export type DateDisplayProps = ViewProps & {
+	mode: "date" | "time" | "datetime";
+	display: PickerDisplay;
+	value: string | undefined;
+	/** 日付の範囲。`mode` と同じ形の文字。 */
+	min?: string;
+	max?: string;
+	/** 分の間隔。 */
+	step?: number;
+	minYear?: number;
+	maxYear?: number;
+	disabled?: boolean;
+	native?: boolean;
+	change: (value: string) => void;
+	/** `field` の OS の部品がないときに見せる要素。 */
+	plain?: Child;
+} & PartProps<"head" | "title" | "weekday" | "week" | "day" | "trigger">;
+
+type Parts = { day: string; hour: string; minute: string };
+
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** 値を日と時と分に分ける。欠けている部分は今日と 0 時にする。 */
+function split(mode: DateDisplayProps["mode"], value: string | undefined): Parts {
+	const [first = "", second = ""] = (value ?? "").split("T");
+	const day = mode !== "time" && isDay(first) ? first : dayText(new Date())!;
+	const time = TIME.exec(mode === "time" ? first : second);
+
+	return { day, hour: time?.[1] ?? "00", minute: time?.[2] ?? "00" };
+}
+
+/** `from` から `to` までの整数を、桁をそろえた文字にする。 */
+function numbers(from: number, to: number, width: number, step = 1): string[] {
+	const list: string[] = [];
+
+	for (let number = from; number <= to; number += step) {
+		list.push(String(number).padStart(width, "0"));
+	}
+
+	return list;
+}
+
+/** 年、月、日の回す一覧。 */
+function dateWheels(props: DateDisplayProps, day: string, pick: (day: string) => void): VNode {
+	const { min, max, minYear, maxYear, disabled } = props;
+	const current = new Date().getFullYear();
+	const lowest = min === undefined ? undefined : Number(min.slice(0, 4));
+	const highest = max === undefined ? undefined : Number(max.slice(0, 4));
+	const first = Math.max(minYear ?? lowest ?? current - 100, lowest ?? 1);
+	const last = Math.max(Math.min(maxYear ?? highest ?? current + 10, highest ?? 9999), first);
+	const [year = "", month = "", date = ""] = day.split("-");
+	const wheel = (name: string, options: string[], value: string, set: (value: string) => void) =>
+		jsx(WheelPicker, {
+			options, value, disabled, native: false, onChange: set, "aria-label": name,
+		}, name);
+
+	return jsx("view", {
+		class: "ruvo-wheels",
+		children: [
+			wheel("YYYY", numbers(first, last, 4), year, (next) => {
+				pick(addMonths(day, (Number(next) - Number(year)) * 12));
+			}),
+			wheel("MM", numbers(1, 12, 2), month, (next) => {
+				pick(addMonths(day, Number(next) - Number(month)));
+			}),
+			wheel("DD", numbers(1, monthLength(Number(year), Number(month) - 1), 2), date, (next) => {
+				pick(`${year}-${month}-${next}`);
+			}),
+		],
+	});
+}
+
+/** 時と分の回す一覧。刻みにない今の分も候補にする。 */
+function timeWheels(props: DateDisplayProps, at: Parts, pick: (at: Parts) => void): VNode {
+	const { step = 1, disabled } = props;
+	const unit = Number.isInteger(step) && step > 0 ? step : 1;
+	const minutes = numbers(0, 59, 2, unit);
+
+	if (!minutes.includes(at.minute)) {
+		minutes.push(at.minute);
+		minutes.sort();
+	}
+
+	const wheel = (name: string, options: string[], value: string, set: (value: string) => void) =>
+		jsx(WheelPicker, {
+			options, value, disabled, native: false, onChange: set, "aria-label": name,
+		}, name);
+
+	return jsx("view", {
+		class: "ruvo-wheels",
+		children: [
+			wheel("HH", numbers(0, 23, 2), at.hour, (hour) => pick({ ...at, hour })),
+			wheel("mm", minutes, at.minute, (minute) => pick({ ...at, minute })),
+		],
+	});
+}
+
+/** 暦か回す一覧を、`mode` に合わせて並べる。 */
+function body(props: DateDisplayProps, wheels: boolean): VNode {
+	const { mode, value, min, max, disabled, change } = props;
+	const at = split(mode, value);
+	const emit = (next: Parts): void => {
+		const time = `${next.hour}:${next.minute}`;
+		const text = mode === "date" ? next.day : mode === "time" ? time : `${next.day}T${time}`;
+		const early = min !== undefined && text < min ? min : text;
+
+		change(max !== undefined && early > max ? max : early);
+	};
+	const pickDay = (day: string) => emit({ ...at, day });
+	const calendar = mode === "time" ? null : wheels ? dateWheels(props, at.day, pickDay) : jsx(
+		MonthGrid,
+		{
+			selected: value === undefined ? [] : [at.day],
+			min: min?.slice(0, 10),
+			max: max?.slice(0, 10),
+			disabled,
+			onPick: pickDay,
+		},
+	);
+
+	return jsx("view", {
+		class: "ruvo-date-body",
+		children: [calendar, mode === "date" ? null : timeWheels(props, at, emit)],
+	});
+}
+
+/** 言語に合わせた値の書き方。Intl のない環境では値のまま。 */
+function shown(mode: DateDisplayProps["mode"], value: string): string {
+	const moment = new Date(
+		mode === "time" ? `1970-01-01T${value}Z` : `${value}${mode === "date" ? "T00:00" : ""}Z`,
+	);
+
+	if (typeof Intl === "undefined" || !Intl.DateTimeFormat || Number.isNaN(moment.getTime())) {
+		return value;
+	}
+
+	const options: Intl.DateTimeFormatOptions = mode === "date"
+		? { dateStyle: "medium" }
+		: mode === "time" ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" };
+
+	return new Intl.DateTimeFormat(systemLocale(), {
+		...options, calendar: "gregory", timeZone: "UTC",
+	}).format(moment);
+}
+
+/** 今の値の欄を押すと、要素のそばに暦か回す一覧を開く。 */
+const Compact: Component<DateDisplayProps> = (props) => {
+	const { mode, value, disabled } = props;
+	const [open, setOpen] = useState(false);
+	const hint = mode === "date" ? "YYYY-MM-DD" : mode === "time" ? "HH:mm" : "YYYY-MM-DD HH:mm";
+	const text = value === undefined ? undefined : shown(mode, value);
+
+	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
+	useEffect(() => {
+		if (disabled) {
+			setOpen(false);
+		}
+	}, [disabled]);
+
+	return jsx(Popover, {
+		visible: open && !disabled,
+		onClose: () => setOpen(false),
+		panelClass: "ruvo-picker-panel",
+		content: body(props, mode === "time"),
+		children: jsx("button", {
+			class: "ruvo-select-trigger",
+			"aria-label": props["aria-label"],
+			"aria-valuetext": text,
+			"aria-expanded": open,
+			disabled,
+			onPress: () => setOpen(true),
+			children: text ?? hint,
+		}),
+	});
+};
+
+/** `display` に合わせて OS の部品か Ruvo の描画を見せる。 */
+export const DateDisplay: Component<DateDisplayProps> = (props) => {
+	const {
+		mode, display, value, min, max, step, minYear, maxYear, disabled, native, change, plain,
+		class: given, className, style, ...rest
+	} = props;
+	const system = nativeControl(native, mode, {
+		variant: display,
+		text: value ?? "",
+		min,
+		max,
+		step,
+		disabled: disabled === true,
+	}, (event) => {
+		if (event.text) {
+			change(event.text);
+		}
+	});
+
+	if (display === "field" && !system) {
+		return jsx("view", { ...rest, class: className ?? given, style, children: plain });
+	}
+
+	const child = display === "compact"
+		? jsx(Compact, { ...props, key: undefined })
+		: display === "field" ? plain : body(props, display === "wheel" || mode === "time");
+
+	return jsx("view", {
+		...rest,
+		"aria-label": display === "compact" ? undefined : rest["aria-label"],
+		role: display === "compact" ? undefined : "group",
+		...system?.props,
+		class: [
+			`ruvo-date ruvo-date-${display}`, system && "ruvo-native-size", className ?? given,
+		].filter(Boolean).join(" "),
+		style: system ? [styleText(system.size), styleText(style)].filter(Boolean).join("; ") : style,
+		children: child,
+	});
+};
+
+withParts(DateDisplay, {
+	head: "ruvo-calendar-head",
+	title: "ruvo-calendar-title",
+	weekday: "ruvo-calendar-weekday",
+	week: "ruvo-calendar-week",
+	day: "ruvo-calendar-day",
+	trigger: "ruvo-select-trigger",
+}, true);
