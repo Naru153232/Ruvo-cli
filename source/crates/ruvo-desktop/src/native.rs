@@ -164,7 +164,7 @@ fn load() -> Option<Library> {
 
 /// 画面に重ねる、アプリの UI 部品一つ。作ったスレッドだけで使う。
 pub struct ViewHandle {
-	handle: *mut c_void,
+	handle: std::ptr::NonNull<c_void>,
 	views: Views,
 }
 
@@ -178,14 +178,26 @@ impl ViewHandle {
 		// SAFETY: 文字列は呼び出しの間だけ有効で、呼び出し元が有効なウィンドウを渡す。
 		let handle = unsafe { (views.create)(module.as_ptr(), parent as *mut c_void) };
 
-		(!handle.is_null()).then_some(Self { handle, views })
+		// SAFETY: 同じライブラリの生成結果と操作関数を渡す。ライブラリは閉じない。
+		unsafe { Self::from_raw(handle, views) }
+	}
+
+	/// 生成に成功したときだけ解放の責任を引き取る。
+	///
+	/// # Safety
+	/// handle は null か、views で生成し、このスレッドで一度だけ返す未解放の部品であること。
+	unsafe fn from_raw(handle: *mut c_void, views: Views) -> Option<Self> {
+		Some(Self {
+			handle: std::ptr::NonNull::new(handle)?,
+			views,
+		})
 	}
 
 	/// 属性の JSON を渡す。
 	pub fn update(&self, data: &str) {
 		if let Ok(data) = CString::new(data) {
 			// SAFETY: handle は解放するまで有効で、文字列は呼び出しの間だけ使う。
-			unsafe { (self.views.update)(self.handle, data.as_ptr()) };
+			unsafe { (self.views.update)(self.handle.as_ptr(), data.as_ptr()) };
 		}
 	}
 
@@ -194,7 +206,7 @@ impl ViewHandle {
 		// SAFETY: どちらも 4 要素の配列で、呼び出しの間だけ読まれる。
 		unsafe {
 			(self.views.place)(
-				self.handle,
+				self.handle.as_ptr(),
 				clip.as_ptr(),
 				inner.as_ptr(),
 				c_int::from(visible),
@@ -207,7 +219,7 @@ impl Drop for ViewHandle {
 	/// 作ったスレッドで、一度だけ解放する。
 	fn drop(&mut self) {
 		// SAFETY: handle は create で受け取り、まだ解放していない。
-		unsafe { (self.views.release)(self.handle) };
+		unsafe { (self.views.release)(self.handle.as_ptr()) };
 	}
 }
 
@@ -342,6 +354,44 @@ mod tests {
 	use std::sync::atomic::{AtomicUsize, Ordering};
 
 	use super::*;
+
+	/// 生成に失敗した部品を解放せず、生成した部品を一度だけ返す。
+	#[test]
+	fn only_created_views_are_released() {
+		static RELEASES: AtomicUsize = AtomicUsize::new(0);
+
+		/// 生成はテストで代行する。
+		extern "C" fn create(_: *const c_char, _: *mut c_void) -> *mut c_void {
+			std::ptr::null_mut()
+		}
+
+		/// テストでは属性を変更しない。
+		extern "C" fn update(_: *mut c_void, _: *const c_char) {}
+
+		/// テストでは表示しない。
+		extern "C" fn place(_: *mut c_void, _: *const c_int, _: *const c_int, _: c_int) {}
+
+		/// C++ の代わりに、解放の呼び出し回数だけを数える。
+		extern "C" fn release(_: *mut c_void) {
+			RELEASES.fetch_add(1, Ordering::Relaxed);
+		}
+
+		let views = Views {
+			create,
+			update,
+			place,
+			release,
+		};
+		let mut view = 0_u8;
+
+		// SAFETY: 代役は値を参照せず、view の生存中に所有者を破棄する。
+		unsafe {
+			assert!(ViewHandle::from_raw(std::ptr::null_mut(), views).is_none());
+			assert_eq!(RELEASES.load(Ordering::Relaxed), 0);
+			drop(ViewHandle::from_raw((&raw mut view).cast(), views).unwrap());
+		}
+		assert_eq!(RELEASES.load(Ordering::Relaxed), 1);
+	}
 
 	/// テスト用の JSON の応答かどうか。
 	fn is_json(outcome: &Outcome, id: u64, expected: &str) -> bool {

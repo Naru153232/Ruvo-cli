@@ -78,7 +78,7 @@ pub(super) fn oklab_stops(stops: &[(f32, Color)]) -> Vec<(f32, Color)> {
 }
 
 /// sRGBの色を、明るさ、`a`、`b` を順に入れたOklabの値にする。
-fn to_oklab(color: Color) -> Color {
+pub(super) fn to_oklab(color: Color) -> Color {
 	let [r, g, b] = [color.r, color.g, color.b].map(|value| match value <= 0.040_45 {
 		true => value / 12.92,
 		false => ((value + 0.055) / 1.055).powf(2.4),
@@ -161,7 +161,7 @@ fn polar(chroma: f32, hue: f32) -> (f32, f32) {
 }
 
 /// OklabをsRGBに直す。係数はOklabの定義による。
-fn oklab(lightness: f32, a: f32, b: f32) -> [f32; 3] {
+pub(super) fn oklab(lightness: f32, a: f32, b: f32) -> [f32; 3] {
 	let long = (lightness + 0.396_337_78 * a + 0.215_803_76 * b).powi(3);
 	let medium = (lightness - 0.105_561_346 * a - 0.063_854_17 * b).powi(3);
 	let short = (lightness - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
@@ -175,7 +175,7 @@ fn oklab(lightness: f32, a: f32, b: f32) -> [f32; 3] {
 }
 
 /// CIE Lab(白の基準はD50)をsRGBに直す。
-fn lab(lightness: f32, a: f32, b: f32) -> [f32; 3] {
+pub(super) fn lab(lightness: f32, a: f32, b: f32) -> [f32; 3] {
 	/// D50の白のXとZ。
 	const WHITE: [f32; 2] = [0.964_295_7, 0.825_104_6];
 	const EPSILON: f32 = 216.0 / 24389.0;
@@ -199,7 +199,7 @@ fn lab(lightness: f32, a: f32, b: f32) -> [f32; 3] {
 }
 
 /// 色相に、白と黒を混ぜる。
-fn hwb(hue: f32, white: f32, black: f32) -> [f32; 3] {
+pub(super) fn hwb(hue: f32, white: f32, black: f32) -> [f32; 3] {
 	let (white, black) = (white.max(0.0) / 100.0, black.max(0.0) / 100.0);
 
 	if white + black >= 1.0 {
@@ -216,7 +216,7 @@ fn hwb(hue: f32, white: f32, black: f32) -> [f32; 3] {
 }
 
 /// 光の強さに比例する値を、sRGBの値に直す。
-fn encode(value: f32) -> f32 {
+pub(super) fn encode(value: f32) -> f32 {
 	match value <= 0.003_130_8 {
 		true => value * 12.92,
 		false => 1.055 * value.powf(1.0 / 2.4) - 0.055,

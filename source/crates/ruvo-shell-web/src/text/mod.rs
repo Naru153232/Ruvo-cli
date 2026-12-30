@@ -8,6 +8,7 @@
 //!
 //! 字形はブラウザが選ぶ。右から左へ書く文字は、向きが同じまとまりに分けて並べる。
 
+mod around;
 mod bidi;
 mod boxes;
 mod font_collection;

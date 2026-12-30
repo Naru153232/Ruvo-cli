@@ -7,9 +7,10 @@
 //!
 //! 証明書の検証は OS に任せる。内容は記録しない。
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use ruvo_platform::{DeviceError, HttpRequest, HttpResponse, ServiceReply};
+use ruvo_platform::{DeviceError, HttpRequest, HttpResponse, SERVICE_IN_FLIGHT, ServiceReply};
 use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::native::{Outcome, deliver};
@@ -17,11 +18,46 @@ use crate::native::{Outcome, deliver};
 /// OS 側の時間切れ（秒）。SDK が指定できる最長の 120 秒より長くし、先に SDK が中止する。
 const LIMIT: u64 = 130;
 
+/// 中止しても同期通信が終わるまではスレッドを追加できないようにする。
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+struct WorkerSlot;
+
+impl WorkerSlot {
+	/// 画像は Engine が別に同時取得数を管理する。通常の HTTP だけをここで数える。
+	fn acquire(image: bool) -> Result<Option<Self>, DeviceError> {
+		if image {
+			return Ok(None);
+		}
+
+		ACTIVE
+			.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+				(n < SERVICE_IN_FLIGHT).then_some(n + 1)
+			})
+			.map(|_| Some(Self))
+			.map_err(|_| DeviceError::Busy)
+	}
+}
+
+impl Drop for WorkerSlot {
+	/// 通信の完了時もスレッドの起動失敗時も一度だけ枠を戻す。
+	fn drop(&mut self) {
+		ACTIVE.fetch_sub(1, Ordering::Relaxed);
+	}
+}
+
 /// 通信を始める。中止した依頼の結果は Engine が捨てる。
 pub(crate) fn start(token: u64, request: HttpRequest) -> Result<(), DeviceError> {
+	let slot = WorkerSlot::acquire(request.binary)?;
+
 	std::thread::Builder::new()
 		.name("ruvo-network".to_owned())
-		.spawn(move || deliver(Outcome::Reply(token, run(request))))
+		.spawn(move || {
+			let reply = run(request);
+
+			drop(slot);
+			deliver(Outcome::Reply(token, reply));
+		})
 		.map(|_| ())
 		.map_err(|_| DeviceError::Io)
 }
@@ -100,6 +136,21 @@ mod tests {
 	use std::net::TcpListener;
 
 	use super::*;
+
+	/// 通信が終わるまで枠が埋まり、画像用の別枠は利用できる。
+	#[test]
+	fn holds_http_slots_until_the_worker_finishes() {
+		let mut slots: Vec<_> = (0..SERVICE_IN_FLIGHT)
+			.map(|_| WorkerSlot::acquire(false).unwrap().unwrap())
+			.collect();
+
+		assert!(matches!(WorkerSlot::acquire(false), Err(DeviceError::Busy)));
+		assert!(WorkerSlot::acquire(true).unwrap().is_none());
+		let slot = slots.pop().unwrap();
+
+		std::thread::spawn(move || drop(slot)).join().unwrap();
+		assert!(WorkerSlot::acquire(false).unwrap().is_some());
+	}
 
 	/// 1回の通信を受け、届いたヘッダーを小文字で返す。
 	fn received(method: &str) -> String {

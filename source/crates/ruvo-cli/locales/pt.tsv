@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	Não f
 Update the ruvo CLI itself to the latest version	Atualiza o próprio CLI do ruvo para a versão mais recente
 Another ruvo comes first on PATH, so the version you run does not change	Outro ruvo vem antes no PATH, então a versão que você executa não muda
 Remove the ones you do not use, then open a new terminal	Remova os que você não usa e abra um novo terminal
+Removed ruvo {} at {}. Using ruvo {} at {}	ruvo {} em {} foi removido. Usando ruvo {} em {}
+Could not remove the old ruvo at {}. Run: {}	Não foi possível remover o ruvo antigo em {}. Execute: {}
+If the old version still runs, open a new terminal	Se a versão antiga ainda for executada, abra um novo terminal
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Atualize da forma como instalou: npm install -g, bun add -g, pnpm add -g ou yarn global add, com @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	O código do Ruvo usado para compilar este ruvo não existe mais. Execute cargo uninstall ruvo-cli e depois npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Execute em {}: git pull e depois cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	Não foi possível atualizar o arquivo de loc
 Cannot read package.json	Não foi possível ler package.json
 Private folder inside the project for the JS source map and the file digests of this build	Pasta privada dentro do projeto para o source map de JS e os hashes dos arquivos desta compilação
 Choose a --symbols folder outside the output so it is not distributed	Escolha para --symbols uma pasta fora da saída para que ela não seja distribuída
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Pressione r para recarregar, R para reiniciar o app, c para recompilar, h para ajuda, q para sair
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	Pressione r para recarregar, R para recompilar e reiniciar o app, c para recompilar, h para ajuda, q para sair
 r: reload the screen from the start	r: recarregar a tela desde o início
-R: restart the app	R: reiniciar o app
+R: recompile everything and restart the app	R: recompilar tudo e reiniciar o app
 c: recompile everything and reload	c: recompilar tudo e recarregar
 q: quit	q: sair
 Reloading	Recarregando
-Restarting the app	Reiniciando o app
+Recompiling everything and restarting the app	Recompilando tudo e reiniciando o app
 Recompiling everything	Recompilando tudo
 Recompiled in {:.0} ms	Recompilado em {} ms
 No Engine is connected	Nenhum Engine está conectado
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Gerenciador de pacotes para as dependências do app (padrão: conforme package.json e arquivos de lock)
 Preparing the Yarn PnP packages for Ruvo	Preparando os pacotes do Yarn PnP para o Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Não foi possível preparar os pacotes do Yarn PnP. Execute yarn install e tente novamente
+Upload the release build to App Store Connect or Google Play	Enviar a versão de publicação ao App Store Connect ou ao Google Play
+Google Play track to upload to	Faixa (track) do Google Play para o envio
+Submitted to the store	Enviado para a loja
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	Uma chave de API do App Store Connect precisa de signing.ios.apiKey, apiKeyId e apiIssuerId
+The Apple team ID must be 10 letters and digits	O ID de equipe da Apple deve ter 10 letras e números
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Entre no Xcode ou defina signing.ios.teamId em ruvo.config.ts
+Enter the email address of your Apple Developer account:	Digite o e-mail da sua conta Apple Developer:
+In Xcode, open Settings > Accounts and sign in. You only do this once	No Xcode, abra Settings > Accounts e entre. Isso é feito só uma vez
+Type ok after signing in:	Digite ok depois de entrar:
+Set signing.ios.teamId in ruvo.config.ts	Defina signing.ios.teamId em ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	Digite seu ID de equipe da Apple (developer.apple.com, Membership details):
+Enter the number of the team to use:	Digite o número da equipe a usar:
+Enter a number from the list	Digite um número da lista
+xcodebuild failed. {}	xcodebuild falhou. {}
+Cannot run xcodebuild. Install Xcode	Não foi possível executar o xcodebuild. Instale o Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	O envio falhou. Primeiro é preciso criar o app no App Store Connect com o mesmo appId
+xcodebuild did not create an IPA	O xcodebuild não criou um IPA
+Cannot run keytool. Install a JDK	Não foi possível executar o keytool. Instale um JDK
+keytool could not create the upload key	O keytool não conseguiu criar a chave de upload
+Created a new upload key. Back up this folder, because updates need the same key:	Uma nova chave de upload foi criada. Faça backup desta pasta, pois as atualizações precisam da mesma chave:
+Enter the keystore password:	Digite a senha do keystore:
+Cannot open the keystore with this password	Não é possível abrir o keystore com esta senha
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Para enviar ao Google Play, defina signing.android.serviceAccount em ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	Digite o caminho do arquivo JSON da conta de serviço do Google Play:
+Cannot run java. Install a JDK	Não foi possível executar o java. Instale um JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	O envio falhou. Primeiro crie o app no Play Console e dê à conta de serviço permissão de publicação
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Defina signing.ios.identity e signing.ios.provisioningProfile, ou nenhum para assinatura automática
+No answer was entered	Nenhuma resposta foi digitada

@@ -17,13 +17,26 @@ use super::os::language;
 const MARGIN: f32 = 12.0;
 const PADDING: f32 = 12.0;
 const FONT_SIZE: f32 = 14.0;
-/// 画面の高さに対する、説明の高さの上限。
+/// 画面の高さに対する、接続の案内の高さの上限。
 const MAX_HEIGHT: f32 = 0.5;
+/// エラーの画面のボタンの高さ。
+const BUTTON_HEIGHT: f32 = 44.0;
+
+/// エラーの画面で押されたボタン。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+	Dismiss,
+	Reload,
+}
 
 /// 表示中の説明。
 #[derive(Default)]
 pub struct Status {
 	message: Option<String>,
+	/// エラーとして、画面全体にボタンと一緒に出すか。
+	error: bool,
+	/// 最後に描いたときの画面の大きさ。論理ピクセル。
+	screen: (f32, f32),
 	/// アプリの画面を一度でも表示したか。
 	shown: bool,
 	/// 説明があるときだけ持つ。フォントの一覧に時間とメモリを使うためである。
@@ -56,12 +69,35 @@ impl Status {
 	pub fn inform(&mut self, message: &str) {
 		if !self.shown {
 			self.message = Some(message.to_owned());
+			self.error = false;
 		}
 	}
 
 	/// 失敗の理由を出す。最後の正常な画面は下に残る。
 	pub fn fail(&mut self, message: &str) {
 		self.message = Some(message.to_owned());
+		self.error = true;
+	}
+
+	/// エラーが画面を覆っているか。覆っている間は、下のアプリに操作を渡さない。
+	pub fn covers(&self) -> bool {
+		self.error && self.message.is_some()
+	}
+
+	/// 押した位置のボタンを返す。左が「閉じる」、右が「再読み込み」。
+	pub fn press(&mut self, x: f32, y: f32) -> Option<Press> {
+		let (width, height) = self.screen;
+
+		if !self.covers() || y < height - BUTTON_HEIGHT - MARGIN || y > height - MARGIN {
+			return None;
+		}
+
+		if x < width / 2.0 {
+			self.message = None;
+			Some(Press::Dismiss)
+		} else {
+			Some(Press::Reload)
+		}
 	}
 
 	/// 更新に成功したので、説明を消す。
@@ -78,7 +114,16 @@ impl Status {
 		};
 		let painter = self.painter.get_or_insert_with(Painter::new);
 
-		painter.draw(message, target);
+		self.screen = (
+			target.width as f32 / target.scale,
+			target.height as f32 / target.scale,
+		);
+
+		if self.error {
+			painter.draw_error(message, target);
+		} else {
+			painter.draw(message, target);
+		}
 	}
 }
 
@@ -95,6 +140,81 @@ impl Painter {
 		Self {
 			text,
 			renderer: CpuRenderer::new(),
+		}
+	}
+
+	/// エラーを画面全体に描き、下の端にボタンを2つ並べる。
+	fn draw_error(&mut self, message: &str, target: Target<'_>) {
+		let screen = Size {
+			width: target.width as f32 / target.scale,
+			height: target.height as f32 / target.scale,
+		};
+		let width = screen.width - MARGIN * 2.0;
+
+		if width <= PADDING * 2.0 || screen.height <= BUTTON_HEIGHT + MARGIN * 3.0 {
+			return;
+		}
+
+		let top = screen.height - BUTTON_HEIGHT - MARGIN;
+		let mut commands = Vec::new();
+
+		self.text.layout(&paragraph(message), Some(width)).draw(
+			Point {
+				x: MARGIN,
+				y: MARGIN,
+			},
+			&mut commands,
+		);
+		let background = Color::from_rgba8(48, 24, 24, 255);
+		let mut scene = Scene {
+			size: screen,
+			scale: target.scale,
+			background,
+			commands,
+		};
+		let frame = self.renderer.draw(&scene);
+		let length = (frame.width as usize).min(target.width) * 4;
+
+		for (to, from) in target
+			.pixels
+			.chunks_exact_mut(target.width * 4)
+			.zip(frame.pixels.chunks_exact(frame.width as usize * 4))
+		{
+			to[..length].copy_from_slice(&from[..length]);
+		}
+
+		// 長い説明がボタンに重ならないよう、ボタンの帯は別の画像で上書きする。
+		let japanese = language().is_some_and(|language| language.starts_with("ja"));
+		let labels = if japanese {
+			["閉じる", "再読み込み"]
+		} else {
+			["Dismiss", "Reload"]
+		};
+
+		scene.commands = Vec::new();
+		scene.size = Size {
+			width: screen.width,
+			height: screen.height - top,
+		};
+
+		for (label, x) in labels.iter().zip([MARGIN, screen.width / 2.0 + MARGIN]) {
+			let button = format!("[ {label} ]");
+
+			self.text
+				.layout(&paragraph(&button), Some(screen.width / 2.0 - MARGIN * 2.0))
+				.draw(Point { x, y: PADDING }, &mut scene.commands);
+		}
+
+		let frame = self.renderer.draw(&scene);
+		let skip = (top * target.scale).round() as usize;
+
+		for (to, from) in target
+			.pixels
+			.chunks_exact_mut(target.width * 4)
+			.skip(skip)
+			.zip(frame.pixels.chunks_exact(frame.width as usize * 4))
+		{
+			to[..length].copy_from_slice(&from[..length]);
 		}
 	}
 

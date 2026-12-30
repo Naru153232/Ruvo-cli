@@ -7,7 +7,8 @@ use parley::{
 };
 use ruvo_platform::{
 	BoxPart, Color, Command, DecoratedText, Decoration, FontData, Glyph, GlyphRun as Glyphs,
-	InlineBox, LinePlace, Point, Rect, Size, TextLayout, TextPosition, TextStep,
+	InlineBox, LinePlace, Point, Rect, ShadowCaster, Size, TextLayout, TextPosition, TextShadow,
+	TextStep,
 };
 
 use crate::inline::Inserts;
@@ -44,6 +45,10 @@ pub struct Arranged {
 	pub owners: Vec<Option<usize>>,
 	/// 書式の番号ごとの飾り線。
 	pub lines: Vec<Vec<Decoration>>,
+	/// 影のある書式だけの、番号と影。番号の順に並べる。
+	pub shadows: Vec<(usize, Vec<TextShadow>)>,
+	/// 影のある段落が、絵文字を含みうるか。
+	pub colored: bool,
 	pub boxes: Vec<InlineBox>,
 }
 
@@ -68,6 +73,18 @@ impl Arranged {
 			.into_iter()
 			.map(|(start, advance)| (self.inserts.original(start), advance))
 			.collect()
+	}
+
+	/// 書式の番号の文字に付ける影を返す。
+	fn shadows_of(&self, style: usize) -> &[TextShadow] {
+		let found = self
+			.shadows
+			.binary_search_by_key(&style, |(index, _)| *index);
+
+		match found {
+			Ok(at) => &self.shadows[at].1,
+			Err(_) => &[],
+		}
 	}
 
 	/// 文中の要素が、外側の要素の中にあるかを返す。自分自身も含む。
@@ -142,12 +159,18 @@ pub struct ParleyLayout {
 	arranged: Arranged,
 	/// 省略した所を、前から順に持つ。配置した文字列は、その分だけ元の文字列と違う。
 	cuts: Vec<Cut>,
+	/// 行の間に空きがあるときの、最後の行の下端。
+	pub bottom: Option<f32>,
 }
 
 impl ParleyLayout {
 	/// 行に分け終えた配置から作る。
 	pub fn new(arranged: Arranged, cuts: Vec<Cut>) -> Self {
-		Self { arranged, cuts }
+		Self {
+			arranged,
+			cuts,
+			bottom: None,
+		}
 	}
 
 	/// 元の文字列の位置を、配置した文字列の位置に直す。文中の要素の余白がある所では、その後にする。
@@ -284,7 +307,7 @@ impl TextLayout for ParleyLayout {
 	fn size(&self) -> Size {
 		Size {
 			width: self.arranged.layout.width(),
-			height: self.arranged.layout.height(),
+			height: (self.bottom).unwrap_or_else(|| self.arranged.layout.height()),
 		}
 	}
 
@@ -295,15 +318,20 @@ impl TextLayout for ParleyLayout {
 
 	/// 字形と下線を描く。
 	fn draw(&self, origin: Point, commands: &mut Vec<Command>) {
+		let mut caster = ShadowCaster::new(self.arranged.colored);
+
 		for line in self.arranged.layout.lines() {
 			for item in line.items() {
 				if let PositionedLayoutItem::GlyphRun(run) = item {
-					let lines = &self.arranged.lines[usize::from(run.style_index())];
+					let style = usize::from(run.style_index());
 
-					draw_run(&run, lines, origin, commands);
+					caster.follow(self.arranged.shadows_of(style), commands);
+					draw_run(&run, &self.arranged.lines[style], origin, commands);
 				}
 			}
 		}
+
+		caster.finish(commands);
 	}
 
 	/// キャレットの矩形を返す。

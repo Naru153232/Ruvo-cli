@@ -20,6 +20,7 @@ use ruvo_platform::{
 	LogLevel, NativeCall, Platform, ScrollStyle, ServiceRequest, ServiceSupport, TextInput, Time,
 };
 use ruvo_protocol::EngineMessage;
+use ruvo_render_cpu::ImageBatch;
 
 use crate::picture::Picture;
 
@@ -93,7 +94,7 @@ pub struct Requests {
 	/// 更新を反映できたか、できなかった理由。
 	pub update: Option<Result<(), String>>,
 	/// 読み込みを頼まれた画像と、その結果。
-	pub(crate) images: Vec<(ImageId, Result<Picture, String>)>,
+	pub(crate) images: ImageBatch,
 	/// 使わなくなった画像。
 	pub(crate) released: Vec<ImageId>,
 	/// OS 固有の機能への呼び出しと、結果を返すときの番号。ホストが処理する。
@@ -412,17 +413,25 @@ impl Platform for DesktopPlatform {
 	fn load_image(&mut self, id: ImageId, _source: &str) {
 		let reason = msg!("image.only_import", self.os.name());
 
-		self.requests.borrow_mut().images.push((id, Err(reason)));
+		self.requests.borrow_mut().images.push(id, Err(reason));
 	}
 
 	/// アプリに含まれる画像を展開する。結果は、Engine の処理が終わってから返す。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		let Some(picture) = self.os.decode(data) else {
-			return false;
-		};
+		self.requests
+			.borrow_mut()
+			.images
+			.decode(id, data, |bytes| self.os.decode(bytes).map(Into::into))
+	}
 
-		self.requests.borrow_mut().images.push((id, Ok(picture)));
-		true
+	/// 同梱素材は Engine と参照を共有し、展開を待つ間もファイル全体を複製しない。
+	fn load_image_asset(&mut self, id: ImageId, data: &ruvo_platform::AssetBytes) -> bool {
+		self.requests
+			.borrow_mut()
+			.images
+			.decode(id, data.clone(), |bytes| {
+				self.os.decode(bytes).map(Into::into)
+			})
 	}
 
 	/// SVG を描画命令に直す。
@@ -436,3 +445,6 @@ impl Platform for DesktopPlatform {
 		self.requests.borrow_mut().released.push(id);
 	}
 }
+
+#[cfg(test)]
+mod tests;

@@ -31,6 +31,7 @@ mod entry;
 mod environment;
 mod expressions;
 mod globals;
+mod images;
 mod json;
 mod keys;
 mod module;
@@ -125,8 +126,10 @@ impl Compiler {
 		self.scripts.clear();
 		self.styles.clear();
 		self.assets.clear();
-		self.prefetch();
-		let state = self.collect()?;
+		let sources = barrel::Sources::new(&self.root);
+
+		self.prefetch(&sources);
+		let state = self.collect(sources)?;
 
 		self.sent = Some(state);
 
@@ -147,7 +150,7 @@ impl Compiler {
 
 		self.invalidate(paths);
 
-		let state = self.collect()?;
+		let state = self.collect(barrel::Sources::new(&self.root))?;
 		let before = self.sent.take().unwrap_or_default();
 		let update = UpdateSet {
 			allow_http: self.allow_http,
@@ -205,8 +208,9 @@ impl Compiler {
 	}
 
 	/// entry から import をたどり、キャッシュにないものを変換する。
-	fn collect(&mut self) -> Result<State, Diagnostics> {
+	fn collect(&mut self, sources: barrel::Sources) -> Result<State, Diagnostics> {
 		let mut walk = Walk {
+			sources,
 			state: State::default(),
 			seen: HashSet::new(),
 			files: HashSet::new(),
@@ -316,7 +320,7 @@ impl Compiler {
 			return;
 		}
 
-		if let Err(errors) = self.prepare_script(id) {
+		if let Err(errors) = self.prepare_script(&walk.sources, id) {
 			return walk.errors.extend(errors);
 		}
 
@@ -559,6 +563,7 @@ impl Sheet {
 }
 
 struct Walk {
+	sources: barrel::Sources,
 	state: State,
 	seen: HashSet<String>,
 	/// 読んだ CSS のファイル。条件を付けて読み込んだものも含む。

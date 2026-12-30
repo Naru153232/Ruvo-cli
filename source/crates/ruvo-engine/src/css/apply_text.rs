@@ -3,9 +3,11 @@
 use ruvo_platform::{Color, Cursor, LineShape, TabSize, TextAlign};
 
 use super::apply::{Applied, Context, color, keyword, single};
+use super::apply_paint::line_style;
 use super::length::Length;
-use super::style::{Line, Style, TextLine, UserSelect, WhiteSpace};
+use super::style::{Line, LineKind, Shadow, Style, TextLine, TextShade, UserSelect, WhiteSpace};
 use super::token::Tok;
+use crate::text_transform::{Case, TextTransform};
 
 const SIZES: &[(&str, f32)] = &[
 	("xx-small", 9.0),
@@ -293,6 +295,8 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		"direction" => {
 			keyword(value, &[("ltr", false), ("rtl", true)]).map(|rtl| style.text.rtl = rtl)
 		}
+		"text-shadow" => text_shadows(style, value, cx).map(|shadows| style.text.shadows = shadows),
+		"text-transform" => text_transform(value).map(|value| style.text.transform = value),
 		"white-space" => keyword(value, WHITE_SPACE).map(|value| style.text.white_space = value),
 		"tab-size" => single(value)
 			.and_then(|token| match cx.units.number(token) {
@@ -339,6 +343,9 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		"-ruvo-placeholder-color" => {
 			auto_color(style, value).map(|color| style.text.placeholder_color = color)
 		}
+		// 1つ目がつまみの色。2つ目の溝は描かないので使わない。
+		"scrollbar-color" if value.len() <= 2 => auto_color(style, &value[..value.len().min(1)])
+			.map(|color| style.text.scrollbar_color = color),
 		"-ruvo-max-font-scale" => single(value)
 			.and_then(|token| match () {
 				_ if token.is("none") => Some(None),
@@ -353,8 +360,12 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			.and_then(|token| cx.line_width(token))
 			.map(|width| style.paint.outline_line.width = width),
 		"outline-style" => single(value)
-			.and_then(outline_visible)
-			.map(|visible| style.paint.outline_line.visible = visible),
+			.and_then(outline_style)
+			.map(|(visible, kind)| {
+				let line = &mut style.paint.outline_line;
+
+				(line.visible, line.kind) = (visible, kind);
+			}),
 		"outline-color" => single(value)
 			.and_then(|token| color(style, token))
 			.map(|color| style.paint.outline_color = Some(color)),
@@ -369,6 +380,82 @@ fn paragraph(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 	}
 
 	Some(done.into())
+}
+
+/// `text-shadow` の一覧を読む。色は、長さの前にも後にも書ける。
+fn text_shadows(style: &Style, value: &[Tok], cx: &Context<'_>) -> Option<Vec<TextShade>> {
+	if single(value).is_some_and(|token| token.is("none")) {
+		return Some(Vec::new());
+	}
+
+	value
+		.split(|token| *token == Tok::Comma)
+		.map(|part| {
+			let is_length = |token: &Tok| cx.units.pixels(token).is_some();
+			let lengths: Vec<f32> = part.iter().filter_map(|t| cx.units.pixels(t)).collect();
+			let mut colors = part.iter().filter(|token| !is_length(token));
+			let written = colors.next();
+			// 長さの間には、色を書けない。
+			let is_joined = part.len() >= 2 && part[1..part.len() - 1].iter().all(is_length);
+			let follows = written.is_none_or(|token| token.is("currentcolor"));
+			let paint = match written {
+				Some(token) => color(style, token)?,
+				None => style.color(),
+			};
+			let (x, y, blur) = match lengths[..] {
+				[x, y] => (x, y, 0.0),
+				[x, y, blur] if blur >= 0.0 => (x, y, blur),
+				_ => return None,
+			};
+
+			(colors.next().is_none() && is_joined).then(|| TextShade {
+				shadow: Shadow {
+					x,
+					y,
+					blur,
+					spread: 0.0,
+					color: paint,
+					wide: written.map_or(style.text.wide_color, |token| {
+						super::apply_paint::is_wide(style, token)
+					}),
+				},
+				follows,
+			})
+		})
+		.collect()
+}
+
+/// `text-transform` を読む。大文字と小文字の変え方、`full-width`、`full-size-kana` は組み合わせられる。
+fn text_transform(value: &[Tok]) -> Option<TextTransform> {
+	let mut transform = TextTransform::default();
+
+	if single(value).is_some_and(|token| token.is("none")) {
+		return Some(transform);
+	}
+
+	for token in value {
+		let is_repeated = match token.ident()? {
+			"full-width" => std::mem::replace(&mut transform.full_width, true),
+			"full-size-kana" => std::mem::replace(&mut transform.full_size_kana, true),
+			name => {
+				let case = match name {
+					"uppercase" => Case::Upper,
+					"lowercase" => Case::Lower,
+					"capitalize" => Case::Capitalize,
+					_ => return None,
+				};
+
+				std::mem::replace(&mut transform.case, case) != Case::Keep
+			}
+		};
+
+		// 同じ種類の語は、1度しか書けない。
+		if is_repeated {
+			return None;
+		}
+	}
+
+	(!value.is_empty()).then_some(transform)
 }
 
 /// `auto` か色を読む。`auto` は `None`。
@@ -398,12 +485,12 @@ fn line_clamp(value: &[Tok], cx: &Context<'_>) -> Option<Option<(u32, bool)>> {
 	(lines >= 1.0 && lines.fract() == 0.0).then_some(Some((lines as u32, ellipsis)))
 }
 
-/// 輪郭の線の種類を、描くかどうかにする。`auto` も実線として描く。
-fn outline_visible(token: &Tok) -> Option<bool> {
+/// 輪郭を描くかどうかと、線の種類を読む。`auto` は実線として描く。
+fn outline_style(token: &Tok) -> Option<(bool, LineKind)> {
 	match token.ident()? {
-		"none" => Some(false),
-		"solid" | "auto" => Some(true),
-		_ => None,
+		"auto" => Some((true, LineKind::Solid)),
+		"hidden" => None,
+		_ => line_style(token),
 	}
 }
 
@@ -412,8 +499,8 @@ fn outline(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 	let (mut line, mut paint) = (Line::default(), None);
 
 	for token in value {
-		if let Some(visible) = outline_visible(token) {
-			line.visible = visible;
+		if let Some(style) = outline_style(token) {
+			(line.visible, line.kind) = style;
 		} else if let Some(width) = cx.line_width(token) {
 			line.width = width;
 		} else {

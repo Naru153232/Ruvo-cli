@@ -1,0 +1,116 @@
+//! OS が長押しで開くメニューの中身を、要素の `ruvoContextMenu` 属性から答える。
+//!
+//! iOS のメニューは OS が長押しを受けて開き、開く前にその場で中身を尋ねる。JS を待てないので、
+//! SDK が中身を属性で先に渡しておく。選んだ項目は、閉じ終えてから要素に伝える。
+
+use serde_json::{Value, json};
+
+use super::input_available;
+use crate::engine::Engine;
+use crate::hit::{hit, shown_rect};
+use crate::paint::paint_subtree;
+use ruvo_platform::{
+	DialogButton, DialogRole, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem,
+};
+
+/// ある位置で開くメニュー。
+pub struct ContextMenu {
+	pub node: NodeId,
+	pub title: String,
+	pub items: Vec<DialogButton>,
+	/// プレビューにする要素の、画面の上の枠。
+	pub rect: Rect,
+}
+
+/// SDK が渡した JSON を読む。空の文字列は、ほかの方法でメニューを出す要素の印。
+fn read(text: &str) -> Option<(String, Vec<DialogButton>)> {
+	let value: Value = serde_json::from_str(text).ok()?;
+	let items: Vec<DialogButton> = value["items"]
+		.as_array()?
+		.iter()
+		.map(|item| DialogButton {
+			label: item["label"].as_str().unwrap_or_default().to_owned(),
+			role: match item["destructive"].as_bool() {
+				Some(true) => DialogRole::Destructive,
+				_ => DialogRole::Normal,
+			},
+			disabled: item["disabled"].as_bool().unwrap_or_default(),
+			checked: item["checked"].as_bool().unwrap_or_default(),
+		})
+		.collect();
+	let title = value["title"].as_str().unwrap_or_default().to_owned();
+
+	(!items.is_empty()).then_some((title, items))
+}
+
+impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// `point` で開くメニューを返す。一番内側の ContextMenu だけを見る。
+	pub fn context_menu_at(&self, point: Point) -> Option<ContextMenu> {
+		let mut at = hit(&self.tree, point);
+
+		while let Some(id) = at {
+			let node = self.tree.get(id)?;
+			let text = node
+				.element()
+				.and_then(|element| element.text("ruvoContextMenu"));
+
+			if let Some(text) = text {
+				if !input_available(&self.tree, id) {
+					return None;
+				}
+
+				let (title, items) = read(text)?;
+
+				return Some(ContextMenu {
+					node: id,
+					title,
+					items,
+					rect: shown_rect(&self.tree, id),
+				});
+			}
+
+			at = node.parent;
+		}
+
+		None
+	}
+
+	/// メニューの要素の中で、`preview` を指定した中身を描く。指定がなければ `None`。
+	pub fn context_menu_preview(&mut self, id: NodeId) -> Option<Scene> {
+		let mut left = self.tree.get(id)?.children.clone();
+
+		while let Some(at) = left.pop() {
+			let node = self.tree.get(at)?;
+
+			if let Some(element) = node.element() {
+				// 中にある別の ContextMenu の中身は使わない。
+				if element.text("ruvoContextMenu").is_some() {
+					continue;
+				}
+
+				if element.flag("ruvoMenuPreview") {
+					let now = self.platform.now();
+					let painter = self.painter(now, Vec::new());
+
+					return paint_subtree(painter, at);
+				}
+			}
+
+			left.extend_from_slice(&node.children);
+		}
+
+		None
+	}
+
+	/// OS のメニューを開いたことを、要素に伝える。
+	pub fn context_menu_opened(&mut self, id: NodeId) {
+		self.deliver(id, "menuopen", json!({}));
+		self.settle();
+	}
+
+	/// OS のメニューを閉じたことと、選んだ項目の番号を要素に伝える。
+	pub fn context_menu_closed(&mut self, id: NodeId, index: Option<usize>) {
+		self.deliver(id, "menuclose", json!({ "index": index }));
+		self.settle();
+	}
+}

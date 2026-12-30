@@ -21,11 +21,15 @@ Ruvo のアプリを Android の1つの Activity で動かす、開発版と同�
 - `development/` と `packaged/`: アプリのコードの入手方法。前者は開発サーバーに接続し、後者は APK の中のファイルを読む。
 - `src/bridge.rs`: `Native.java` に対応する JNI の入口。
 - `src/host.rs`: Engine、QuickJS、文字、CPU 描画、開発サーバーとの接続を組み合わせる。JNI に依存しない。
+- `src/startup.rs`: 同梱版の起動で、画面を待たずに始められる処理を別のスレッドで進める。
 - `src/picture.rs`: 写真に記録された撮影方向の反映。
 - `src/window.rs`: ANativeWindow への転送と logcat。Android だけでコンパイルする。
 - ほかの `src/`: タッチ、キー、IME、画面の大きさの変換。
 
 Engine と JNI は UI スレッドだけで動く。通信用のスレッドは、届いたことを UI スレッドに知らせるだけである。
+例外は同梱版の起動である。`MainActivity` の最初に呼ぶ `AppSource.prepare` が、共有ライブラリの読み込み、JS の評価、
+フォントの検索を別のスレッドで始め、UI スレッドは大きさが決まってからできあがったものを受け取る。最初の画面を描き終える
+まで OS に表示の完了を伝えない点は変えていないので、`am start -W` の `TotalTime` は最初の描画までを含む。
 Rust から Java への依頼は `takeOutput` でまとめて受け取る。Engine の処理中に IME が文字を読み返して、
 処理が重なるのを防ぐためである。
 

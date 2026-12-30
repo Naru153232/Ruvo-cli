@@ -348,8 +348,8 @@ export type GlassContainerProps = ViewProps & {
 };
 
 /**
- * 中の `GlassView` を一まとまりにして、近いものをつなげる。
- * iOS 26 と macOS 26 以降だけがつながり、ほかは別々のガラスのまま表示する。
+ * 中の `GlassView` を一まとまりにして、近いものを 1 つの形につなげる。
+ * iOS 26 と macOS 26 以降は OS の Liquid Glass がつなげ、ほかは Ruvo が輪郭をつないで描く。
  */
 export const GlassContainer: Component<GlassContainerProps> = (props) => {
 	const { spacing = 16, ...rest } = props;

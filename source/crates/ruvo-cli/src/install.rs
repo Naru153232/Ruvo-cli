@@ -17,6 +17,15 @@ use std::sync::OnceLock;
 /// このプロセスが加える前の PATH。利用者の端末で使える場所の判定に使う。
 static ORIGINAL_PATH: OnceLock<OsString> = OnceLock::new();
 
+/// 利用者の端末の PATH。`refresh_path` で足した場所は含まない。
+pub fn original_path() -> OsString {
+	ORIGINAL_PATH
+		.get()
+		.cloned()
+		.or_else(|| env::var_os("PATH"))
+		.unwrap_or_default()
+}
+
 /// 導入の対象。
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tool {

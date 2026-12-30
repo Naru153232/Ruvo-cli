@@ -4,16 +4,19 @@ use std::rc::Rc;
 
 use ruvo_platform::{
 	Color, Cursor, Decoration, Filter, Insets, LinePlace, LineShape, Point, TabSize, Tabs,
-	TextAlign, TextStyle, Transform,
+	TextAlign, TextShadow, TextStyle, Transform,
 };
 
 use super::background::Backgrounds;
-use super::grid::{GridLine, GridStyle};
+use super::clip_path::ClipPath;
+use super::grid::{GridLine, GridStyle, SubgridNames};
+use super::mask::Masks;
 use super::motion_lists::MotionLists;
 use super::token::Vars;
 use super::value::Length;
 use crate::motion::mix_matrix;
 use crate::space::{Space, mix_space};
+use crate::text_transform::TextTransform;
 
 /// 1要素の計算済みのスタイル。
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -77,6 +80,10 @@ pub struct LayoutStyle {
 	pub display: Display,
 	/// 親の中での並び方。flex と grid の子では使わない。
 	pub outer: Outer,
+	/// `flow-root` か。中の浮動要素を外へはみ出させない。
+	pub flow_root: bool,
+	pub float: Float,
+	pub clear: Clear,
 	pub direction: Direction,
 	pub wrap: Wrap,
 	pub justify_content: Justify,
@@ -102,6 +109,9 @@ pub struct LayoutStyle {
 	pub basis_percent: bool,
 	pub row_gap: Length,
 	pub column_gap: Length,
+	/// 間隔を書いたか。書いていない `subgrid` は、親の間隔を使う。
+	pub own_row_gap: bool,
+	pub own_column_gap: bool,
 	pub width: Option<Length>,
 	pub height: Option<Length>,
 	pub min_width: Option<Length>,
@@ -131,6 +141,34 @@ pub struct Line {
 	pub width: f32,
 	/// 線の種類が `none` でないか。
 	pub visible: bool,
+	/// 描くときの線の種類。
+	pub kind: LineKind,
+}
+
+/// 枠線と輪郭の線の種類。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LineKind {
+	#[default]
+	Solid,
+	Dashed,
+	Dotted,
+	Double,
+	Groove,
+	Ridge,
+	Inset,
+	Outset,
+}
+
+impl LineKind {
+	/// 線に沿って途切れる種類かを返す。
+	pub fn is_broken(self) -> bool {
+		matches!(self, Self::Dashed | Self::Dotted)
+	}
+
+	/// 線の間から、下の背景が見えるかを返す。
+	pub fn has_gaps(self) -> bool {
+		self.is_broken() || self == Self::Double
+	}
 }
 
 impl Default for Line {
@@ -139,6 +177,7 @@ impl Default for Line {
 		Self {
 			width: 3.0,
 			visible: false,
+			kind: LineKind::Solid,
 		}
 	}
 }
@@ -169,6 +208,23 @@ pub enum Display {
 	/// 自分の箱を作らず、子を親に直接並べる。
 	Contents,
 	None,
+}
+
+/// 文章を周りに回り込ませて、片側に寄せるか。`inline-start` などは、読むときに左右へ直す。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Float {
+	None,
+	Left,
+	Right,
+}
+
+/// 前にある、どちら側の浮動要素より下に置くか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Clear {
+	None,
+	Left,
+	Right,
+	Both,
 }
 
 /// 要素が親の中でどう並ぶか。
@@ -348,6 +404,10 @@ pub struct InheritedStyle {
 	pub white_space: WhiteSpace,
 	/// `tab-size`。OSの文字の大きさの倍率は掛けていない。
 	pub tab_size: TabSize,
+	/// `text-shadow`。手前から順に並べる。
+	pub shadows: Vec<TextShade>,
+	/// `text-transform`。元の文字は変えず、並べるときにだけ使う。
+	pub transform: TextTransform,
 	/// `text-underline-offset`。割合は文字の大きさが基準。`None` はフォントに任せる。
 	pub underline_offset: Option<Length>,
 	pub cursor: Option<Cursor>,
@@ -365,6 +425,8 @@ pub struct InheritedStyle {
 	pub caret_color: Option<Color>,
 	/// 入力欄の案内の文字の色。`None` は文字の色を薄くする。
 	pub placeholder_color: Option<Color>,
+	/// `scrollbar-color` のつまみの色。`None` は標準の色。
+	pub scrollbar_color: Option<Color>,
 }
 
 /// OSの文字サイズの設定。CSSの長さには影響させず、文字を並べるときにだけ掛ける。
@@ -407,6 +469,7 @@ impl PartialEq for InheritedStyle {
 			&& self.select == other.select
 			&& self.caret_color == other.caret_color
 			&& self.placeholder_color == other.placeholder_color
+			&& self.scrollbar_color == other.scrollbar_color
 			&& (Rc::ptr_eq(&self.vars, &other.vars) || self.vars == other.vars)
 	}
 }
@@ -423,6 +486,8 @@ impl InheritedStyle {
 			white_space,
 			tab_size,
 			scale,
+			shadows,
+			transform,
 			// 線の値は `decorations` に含む。
 			underline_offset: _,
 			cursor: _,
@@ -435,6 +500,7 @@ impl InheritedStyle {
 			selection_color,
 			caret_color: _,
 			placeholder_color: _,
+			scrollbar_color: _,
 		} = self;
 		let TextStyle {
 			family,
@@ -445,6 +511,8 @@ impl InheritedStyle {
 			letter_spacing,
 			color: _,
 			decorations,
+			// 影は、並べるときに `shadows` から作る。
+			shadows: _,
 		} = font;
 
 		*line_height_factor == other.line_height_factor
@@ -454,6 +522,10 @@ impl InheritedStyle {
 			&& *tab_size == other.tab_size
 			&& *scale == other.scale
 			&& *max_scale == other.max_scale
+			&& *transform == other.transform
+			&& *shadows == other.shadows
+			// 影の色が文字の色に従うと、段落の持つ影も変わる。
+			&& (font.color == other.font.color || !shadows.iter().any(|shade| shade.follows))
 			// 段落は、部分ごとの選択の色を作るときに持つ。
 			&& *selection_color == other.selection_color
 			&& *family == other.font.family
@@ -511,6 +583,16 @@ impl InheritedStyle {
 			line.offset = line.offset.map(|length| length * scale);
 		}
 
+		font.shadows = (self.shadows.iter())
+			.map(|shade| shade.resolved(self))
+			.map(|shadow| TextShadow {
+				x: shadow.x * scale,
+				y: shadow.y * scale,
+				blur: shadow.blur * scale,
+				color: shadow.color,
+			})
+			.collect();
+
 		font
 	}
 }
@@ -540,6 +622,10 @@ pub struct PaintStyle {
 	pub background: Color,
 	/// 背景の画像とグラデーション。すべて初期値なら `None`。
 	pub backgrounds: Option<Rc<Backgrounds>>,
+	/// `clip-path`。中身も含めて、この形の内側だけを見せる。
+	pub clip_path: Option<Rc<ClipPath>>,
+	/// `mask` と `mask-*`。すべて初期値なら `None`。
+	pub mask: Option<Rc<Masks>>,
 	pub filter: Vec<Filter>,
 	pub backdrop_filter: Vec<Filter>,
 	/// 上、右、下、左の枠線の色。`None` は文字の色。
@@ -628,6 +714,28 @@ pub struct Shadow {
 	pub wide: bool,
 }
 
+/// `text-shadow` の影の1つ。`spread` は使わない。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextShade {
+	pub shadow: Shadow,
+	/// 影の色が、受け継いだ要素でも、その文字の色に従うか。
+	pub follows: bool,
+}
+
+impl TextShade {
+	/// 要素の文字の色を反映した影を返す。
+	pub fn resolved(&self, text: &InheritedStyle) -> Shadow {
+		match self.follows {
+			true => Shadow {
+				color: text.font.color,
+				wide: text.wide_color,
+				..self.shadow
+			},
+			false => self.shadow,
+		}
+	}
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Outline {
 	pub width: f32,
@@ -709,7 +817,7 @@ pub struct Transition {
 }
 
 /// 開始から終了までの時間と進み方。
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Timing {
 	pub duration: f32,
 	pub delay: f32,
@@ -729,9 +837,11 @@ pub enum Jump {
 	Both,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Easing {
 	Linear,
+	/// `linear()` の、入力の割合の順に並べた (入力, 出力) の点。
+	Points(Rc<[(f32, f32)]>),
 	/// 3次ベジエ曲線の2つの制御点。
 	Bezier(f32, f32, f32, f32),
 	/// 段数と、跳ぶ場所。
@@ -759,6 +869,9 @@ impl Default for LayoutStyle {
 		Self {
 			display: Display::Block,
 			outer: Outer::Block,
+			flow_root: false,
+			float: Float::None,
+			clear: Clear::None,
 			direction: Direction::Row,
 			wrap: Wrap::NoWrap,
 			justify_content: Justify::Stretch,
@@ -778,6 +891,8 @@ impl Default for LayoutStyle {
 			basis_percent: false,
 			row_gap: Length::ZERO,
 			column_gap: Length::ZERO,
+			own_row_gap: false,
+			own_column_gap: false,
 			width: None,
 			height: None,
 			min_width: None,
@@ -806,6 +921,8 @@ impl Default for PaintStyle {
 		Self {
 			background: Color::TRANSPARENT,
 			backgrounds: None,
+			clip_path: None,
+			mask: None,
 			filter: Vec::new(),
 			backdrop_filter: Vec::new(),
 			border_color: [None; 4],
@@ -887,7 +1004,8 @@ impl Style {
 	pub(super) fn settle_decorations(&mut self, parent: &Self) {
 		let layout = &self.layout;
 		let color = self.text.font.color;
-		let inherits = layout.outer != Outer::InlineBox && !layout.is_out_of_flow();
+		let inherits =
+			layout.outer != Outer::InlineBox && !layout.is_out_of_flow() && !layout.is_float();
 
 		if !inherits {
 			self.text.font.decorations.clear();
@@ -965,6 +1083,33 @@ impl LayoutStyle {
 	/// 通常の並びから外れるかを返す。
 	pub fn is_out_of_flow(&self) -> bool {
 		matches!(self.position, Position::Absolute | Position::Fixed)
+	}
+
+	/// 片側に寄せる指定が効くかを返す。親がブロックでなければ使わない。
+	pub fn is_float(&self) -> bool {
+		self.float != Float::None && !self.is_out_of_flow()
+	}
+
+	/// 中と外の浮動要素が、互いに影響しない要素かを返す。
+	pub fn isolates_floats(&self) -> bool {
+		self.flow_root
+			|| self.display != Display::Block
+			|| self.outer == Outer::InlineBox
+			|| self.container != ContainerType::Normal
+			|| self.scrolls()
+			|| self.is_out_of_flow()
+			|| self.is_float()
+	}
+
+	/// `axis` の線を親の Grid と共有する指定があれば返す。0が列、1が行。
+	pub fn subgrid(&self, axis: usize) -> Option<&SubgridNames> {
+		if self.display != Display::Grid || self.container != ContainerType::Normal {
+			return None;
+		}
+
+		let grid = self.grid.as_deref()?;
+
+		[&grid.columns, &grid.rows][axis].subgrid.as_ref()
 	}
 }
 

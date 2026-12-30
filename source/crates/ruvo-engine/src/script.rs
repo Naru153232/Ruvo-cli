@@ -1,6 +1,6 @@
 //! アプリのJSの読み込みと呼び出し。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use ruvo_platform::{JsEngine, NodeId, ScriptError, Time, message};
 use ruvo_protocol::{Module, StackFrame};
@@ -72,6 +72,8 @@ pub struct Scripts {
 	current: HashMap<String, Module>,
 	/// 構文の誤りで読み込めず、次の更新でもう一度試すもの。
 	failed: Vec<Module>,
+	/// 構文の誤りで JS にまだ渡せていない削除。次の差分で復活した ID は除く。
+	deferred_removals: HashSet<String>,
 }
 
 /// 共通の土台を評価する。
@@ -176,14 +178,32 @@ impl Scripts {
 		js: &mut impl JsEngine,
 		entry: &str,
 		modules: Vec<Module>,
-		removed: &[String],
+		removed: Vec<String>,
 		reset_state: bool,
+		full: bool,
 	) -> Result<bool, ScriptError> {
+		let mut removed: HashSet<String> = removed.into_iter().collect();
 		let mut waiting = std::mem::take(&mut self.failed);
 
-		waiting.retain(|old| {
-			!removed.contains(&old.id) && !modules.iter().any(|new| new.id == old.id)
-		});
+		if full {
+			// 切断中の削除は差分の一覧に載らない。現行のモジュールを基準に再計算する。
+			let present: HashSet<_> = modules.iter().map(|module| &module.id).collect();
+
+			removed.extend(
+				self.current
+					.keys()
+					.filter(|id| !present.contains(id))
+					.cloned(),
+			);
+			waiting.clear();
+			self.deferred_removals.clear();
+		} else {
+			let replaced = |id: &str| modules.iter().any(|new| new.id == id);
+
+			removed.extend(self.deferred_removals.drain().filter(|id| !replaced(id)));
+			waiting.retain(|old| !removed.contains(&old.id) && !replaced(&old.id));
+		}
+
 		waiting.extend(modules);
 		let mut first_error = None;
 		let mut changed = false;
@@ -227,6 +247,7 @@ impl Scripts {
 		}
 
 		if let Some(error) = first_error {
+			self.deferred_removals = removed;
 			return Err(error);
 		}
 

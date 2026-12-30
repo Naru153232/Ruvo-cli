@@ -54,11 +54,6 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 		return Ok((*module).to_string());
 	}
 
-	// 再公開をたどって分けた import。保存した変換結果の確認でも、同じ手順でたどり直す。
-	if let Some((from, name)) = specifier.split_once(crate::barrel::MARK) {
-		return crate::barrel::locate(root, importer, from, name).map(|target| target.id);
-	}
-
 	if !(specifier.starts_with("./")
 		|| specifier.starts_with("../")
 		|| specifier == "."

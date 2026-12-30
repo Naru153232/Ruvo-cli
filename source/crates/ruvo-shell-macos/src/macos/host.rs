@@ -76,7 +76,12 @@ impl Host {
 	}
 
 	/// たまった依頼を取り出す。
-	pub fn take_requests(&self) -> Requests {
+	pub fn take_requests(&mut self) -> Requests {
+		// エラーは OS の警告で出す。借用は Engine を呼ぶ前に終える。
+		let update = self.requests.borrow_mut().update.take();
+		let update = self.engine.present_diagnostic(update);
+		self.requests.borrow_mut().update = update;
+
 		self.requests.take()
 	}
 

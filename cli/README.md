@@ -1,6 +1,6 @@
 # @ruvodev/cli
 
-Ruvo の `ruvo` コマンドです。
+The `ruvo` command for Ruvo.
 
 ```sh
 npm install -g @ruvodev/cli
@@ -9,10 +9,12 @@ cd my-app
 ruvo dev web
 ```
 
-CLI の更新は `ruvo upgrade`、アプリの SDK の更新は `ruvo update` です。
+Run `ruvo upgrade` to update the CLI, and `ruvo update` to update your app's SDK.
 
-`ruvo init` は依存のインストールまで済ませるので、その後はオフラインでも使えます。`dev` などを実行すると、新しい版があれば自動で更新します（`RUVO_NO_UPDATE=1` で止められます）。
+`ruvo init` also installs the dependencies, so you can work offline afterwards. When you run commands such as `dev`, the CLI updates itself automatically if a new version is available. Set `RUVO_NO_UPDATE=1` to turn this off.
 
-macOS（Apple Silicon、Intel）、Linux（x64、arm64）、Windows（x64、arm64）で使えます。
-iOS と macOS のアプリは Mac で、Linux と Windows のアプリはそれぞれの OS でビルドします。
-`ruvo dev` と `ruvo build` は Rust（rustup）で手元の PC 向けにビルドします。使うソースは `@ruvodev/source` として一緒に入ります。
+The CLI runs on macOS (Apple silicon and Intel), Linux (x64 and arm64) and Windows (x64 and arm64).
+Build iOS and macOS apps on a Mac, and Linux and Windows apps on their own operating system.
+`ruvo dev` and `ruvo build` use Rust (rustup) to build for your computer. The source they need is installed alongside the CLI as `@ruvodev/source`.
+
+See [ruvodev.com](https://ruvodev.com) for guides.

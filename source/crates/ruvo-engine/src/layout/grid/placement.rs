@@ -62,6 +62,44 @@ impl Span {
 	}
 }
 
+impl Placement {
+	/// 数を増やせない方向で、はみ出した子を最後の `count` 番目までに収める。
+	pub fn confine(&mut self, axis: usize, count: usize) {
+		for area in &mut self.areas {
+			let span = &mut area[axis];
+
+			span.start = span.start.min(count.saturating_sub(1));
+			span.len = span.len.min(count - span.start);
+		}
+
+		self.counts[axis] = count;
+		self.before[axis] = 0;
+	}
+}
+
+/// 数を増やせない方向で、線の番号を `count` 個の列か行の範囲に収める。
+pub fn clamp_edges(edges: [Edge; 2], count: usize) -> [Edge; 2] {
+	let last = count as i32;
+	let len = |edge: Edge| match edge {
+		Edge::Span(len) => len.min(count) as i32,
+		_ => 1,
+	};
+	let (start, end) = match edges {
+		[Edge::Line(a), Edge::Line(b)] => (a.min(b), a.max(b)),
+		[Edge::Line(start), size] => (start, start.saturating_add(len(size))),
+		[size, Edge::Line(end)] => (end.saturating_sub(len(size)), end),
+		edges => {
+			return edges.map(|edge| match edge {
+				Edge::Span(len) => Edge::Span(len.min(count)),
+				edge => edge,
+			});
+		}
+	};
+	let start = start.clamp(0, last - 1);
+
+	[Edge::Line(start), Edge::Line(end.clamp(start + 1, last))]
+}
+
 impl Request {
 	/// 始まりと終わりの線から範囲を作る。
 	fn new(edges: [Edge; 2]) -> Self {

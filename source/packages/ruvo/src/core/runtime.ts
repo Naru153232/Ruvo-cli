@@ -1,7 +1,8 @@
 // SDK 全体で共有する状態と、再描画をまとめる仕組み。
 import { cancelEffects, hasEffects, raise, runAll, runEffects } from "ruvo/reactive";
-import type { Dependencies, Reads, Scope } from "ruvo/reactive";
+import type { Dependencies, Provided, Reads, Scope } from "ruvo/reactive";
 import type { Child, VNode } from "ruvo/jsx-runtime";
+import type { Measurement, RefOwner } from "ruvo/references";
 
 /** Engine が `globalThis` に置くオブジェクト。 */
 export type Engine = {
@@ -27,6 +28,9 @@ export type Engine = {
 			/** 時刻の選択で、分の刻みを指定できる。 */
 			steps?: boolean;
 			color?: boolean;
+			/** 1 つの文字列の UTF-8 バイト数と、キャンセルを含むボタン数の上限。 */
+			maxTextBytes?: number;
+			maxButtons?: number;
 		}>;
 		network?: boolean;
 		websocket?: boolean;
@@ -191,8 +195,9 @@ export type Runtime = {
 	flush?: () => void;
 	/** 描き直しの後に Engine へ送る、要素への操作。 */
 	commands?: unknown[][];
-	/** `ref` の `measure` の答えを待つ関数。 */
-	measuring?: Map<number, (rect: any) => void>;
+	/** 表示中の要素の参照と、`measure` の答えを待つ関数。 */
+	refs?: Map<number, RefOwner>;
+	measuring?: Map<number, Measurement>;
 	/** `measure` に最後に付けた番号。 */
 	measureId?: number;
 };
@@ -229,6 +234,8 @@ export const runtime: Runtime = (host.__ruvoRuntime ??= {
 
 /** 描画の後に行う処理の段階。React と同じく、この順に一段階ずつ終わらせる。 */
 export type Phases = {
+	/** 描画に成功した値と購読関数を、利用者の処理を呼ぶ前に反映する。 */
+	publish: Array<() => void>;
 	/** 前の `ref` を空にする処理と、useLayoutEffect の後片付け。 */
 	detach: Array<() => void>;
 	/** `ref` に要素を渡す処理と、useLayoutEffect。 */
@@ -248,9 +255,11 @@ export type Pass = Phases & {
 	full: boolean;
 	/** 部分の指定が変わった範囲の中では、同じ指定の子も評価し直す。 */
 	restyle?: boolean;
-	/** 開始時に予約されていた範囲と、その祖先。 */
-	stale: ReadonlySet<Scope>;
-	path: ReadonlySet<Scope>;
+	/** 予約された範囲とその祖先。Provider の値が変わったら、その参照先も加える。 */
+	stale: Set<Scope>;
+	path: Set<Scope>;
+	/** この描画で子からだけ見える Provider の新しい値。 */
+	providers: Map<Scope, Provided>;
 	/** 評価中の範囲。 */
 	scope: Scope;
 	evaluated: Array<[Scope, Dependencies, Reads]>;
@@ -296,13 +305,35 @@ function settle(errors: unknown[]): void {
 	sendCommands();
 }
 
+/** 破棄した評価や送信できなかった命令の計測を待たない。 */
+function releaseCommands(commands: unknown[][]): void {
+	for (const [, , name, token] of commands) {
+		if (name === "measure") {
+			runtime.measuring?.get(token as number)?.cancel();
+		}
+	}
+}
+
+/** 失敗した評価中に増えた要素への操作だけを取り消す。 */
+export function discardCommands(start: number): void {
+	if (runtime.commands && runtime.commands.length > start) {
+		releaseCommands(runtime.commands.splice(start));
+	}
+}
+
 /** ためた要素への操作を送る。 */
 function sendCommands(): void {
 	const commands = runtime.commands;
 
 	if (commands?.length) {
 		runtime.commands = [];
-		runtime.engine?.commit(commands);
+
+		try {
+			runtime.engine!.commit(commands);
+		} catch (error) {
+			releaseCommands(commands);
+			throw error;
+		}
 	}
 }
 

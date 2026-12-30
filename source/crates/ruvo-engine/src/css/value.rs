@@ -2,15 +2,18 @@
 
 use ruvo_platform::{Color, Size, Viewport};
 
-use super::color_space;
 pub use super::length::Length;
 use super::token::Tok;
+use super::{color_mix, color_space};
 
 /// 単位をピクセルに直すのに必要な値。
 #[derive(Debug, Clone, Copy)]
 pub struct Units<'a> {
 	pub font_size: f32,
 	pub root_font_size: f32,
+	/// `lh` と `rlh` の基準。`normal` は文字の大きさの1.2倍とみなす。
+	pub line_height: f32,
+	pub root_line_height: f32,
 	pub viewport: &'a Viewport,
 	/// `cqw` などの基準になる、祖先のコンテナの中身の大きさ。
 	pub query: Size,
@@ -76,6 +79,12 @@ impl Units<'_> {
 			"px" => 1.0,
 			"em" => self.font_size,
 			"rem" => self.root_font_size,
+			// 書体の実測値は文字の配置の仕組みから得られないので、CSSの仕様の代わりの値を使う。
+			"ex" | "ch" => self.font_size * 0.5,
+			"cap" => self.font_size * 0.7,
+			"ic" => self.font_size,
+			"lh" => self.line_height,
+			"rlh" => self.root_line_height,
 			"vw" | "dvw" | "svw" | "lvw" => width / 100.0,
 			"vh" | "dvh" | "svh" | "lvh" => height / 100.0,
 			"vmin" => width.min(height) / 100.0,
@@ -267,9 +276,12 @@ pub fn color(token: &Tok, current: Color) -> Option<Color> {
 
 			Some(Color::from_rgba8(r, g, b, 255))
 		}
-		Tok::Func(name, args) => {
-			color_function(name, args).or_else(|| color_space::color(name, args))
+		Tok::Func(name, args) if args.first().is_some_and(|first| first.is("from")) => {
+			color_mix::relative(name, args, current)
 		}
+		Tok::Func(name, args) => color_function(name, args)
+			.or_else(|| color_space::color(name, args))
+			.or_else(|| color_mix::color(name, args, current)),
 		_ => None,
 	}
 }
@@ -325,7 +337,7 @@ fn unit_value(token: &Tok, full: f32) -> Option<f32> {
 }
 
 /// 色相(度)、彩度、明度からRGBを求める。
-fn hsl_to_rgb(hue: f32, saturation: f32, lightness: f32) -> [f32; 3] {
+pub(super) fn hsl_to_rgb(hue: f32, saturation: f32, lightness: f32) -> [f32; 3] {
 	let amount = saturation * lightness.min(1.0 - lightness);
 
 	[0.0, 8.0, 4.0].map(|n| {
@@ -349,6 +361,8 @@ mod tests {
 		let units = Units {
 			font_size: 10.0,
 			root_font_size: 16.0,
+			line_height: 12.0,
+			root_line_height: 19.2,
 			viewport: &viewport,
 			query: Size::default(),
 		};

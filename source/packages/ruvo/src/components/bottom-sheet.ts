@@ -1,8 +1,11 @@
 // 画面の下から出る、指で引いて高さを変えられる面。開閉の状態はアプリが持つ。
-// 中身も Ruvo が描くので、どの OS でも同じに動く。
+// 中身は Ruvo が描く。iOS 16 以降は OS のシートに載せ、ほかは面も Ruvo が描いて動かす。
 import { withParts } from "ruvo/jsx-runtime";
+import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
+import { nativeControl } from "ruvo/native-control";
+import type { ControlEvent, NativeChoice } from "ruvo/native-control";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	ClickEvent, Component, ElementProps, KeyEvent, LayoutEvent, ScrollEvent,
@@ -16,7 +19,7 @@ import { useLingering } from "ruvo/timer";
 /** 止まる高さ。`auto` は中身の高さ、1 以下の数は画面の高さに対する割合、大きい数は px。 */
 export type SheetDetent = "auto" | "half" | "full" | number;
 
-export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick"> & {
+export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick"> & NativeChoice & {
 	visible: boolean;
 	/** 下へ引く、背景を押す、Escape か戻る操作をすると呼ぶ。閉じるのはアプリが行う。 */
 	onClose?: () => void;
@@ -39,7 +42,9 @@ export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick">
 } & Parts<"overlay" | "grip" | "handle" | "body" | "content">;
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-bottom-sheet` と合わせる。 */
-const CLOSING = 250;
+const CLOSING = 200;
+/** OS のシートが閉じ終えるまで、中身を残す時間(ミリ秒)。 */
+const SYSTEM_CLOSING = 500;
 /** 離したときの速さで、この時間(ミリ秒)だけ先の位置を目標にする。 */
 const FLING = 180;
 /** この距離(px)を超えるまでは押す操作とみなす。Engine がスクロールを始める距離と合わせる。 */
@@ -83,10 +88,13 @@ export function settle(
 export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	const {
 		visible, onClose, detents = ["auto"], initialDetent = 0, onDetentChange, handle = true,
-		dismissible = true, backdrop = true, onShow, onDismiss, class: given, className, style, children, ...rest
+		dismissible = true, backdrop = true, native, onShow, onDismiss, class: given, className, style, children, ...rest
 	} = props;
 	const viewport = useViewport();
-	const shown = useLingering(visible, CLOSING);
+	// 後ろを操作できる面は、OS のシートにしない。
+	const isSystem = backdrop
+		&& nativeControl(native, "sheet", {}) !== undefined;
+	const shown = useLingering(visible, isSystem ? SYSTEM_CLOSING : CLOSING);
 	const events = useRef({ onShow, onDismiss });
 
 	events.current = { onShow, onDismiss };
@@ -108,10 +116,14 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	const [chrome, setChrome] = useState(0);
 	/** 中身をスクロールした長さ。上端にあるときだけ、中身の上からも引ける。 */
 	const scrolled = useRef(0);
+	/** OS のシートで、中身が先頭から離れているか。 */
+	const [isScrolled, setScrolled] = useState(false);
+	/** 閉じる操作の回数。アプリが閉じなかったときに、OS のシートを開き直す。 */
+	const [round, setRound] = useState(0);
 
 	const full = Math.max(viewport.height - viewport.safeArea.top - TOP, 0);
 	const heights = (detents.length > 0 ? detents : (["auto"] as const)).map((detent) =>
-		detentHeight(detent, content > 0 ? content + chrome : 0, full));
+		detentHeight(detent, content > 0 ? content + (isSystem ? 0 : chrome) : 0, full));
 	const at = Math.min(Math.max(index, 0), heights.length - 1);
 	const resting = heights[at]!;
 	const tallest = Math.max(...heights);
@@ -122,6 +134,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 			setIndex(initialDetent);
 			setHeld(null);
 			scrolled.current = 0;
+			setScrolled(false);
 		}
 	}, [visible]);
 
@@ -190,6 +203,70 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	}
 
 	const closing = !visible;
+
+	if (isSystem) {
+		const onControl = (event: ControlEvent): void => {
+			if (event.value === 1) {
+				setRound((count) => count + 1);
+				onClose?.();
+			} else if (event.value !== undefined) {
+				setIndex(event.value - 2);
+				onDetentChange?.(event.value - 2);
+			}
+		};
+		// OS は下の安全な範囲を高さに足すので、その分を引いて渡す。
+		const marker = nativeControl(native, "sheet", {
+			items: heights.map((item) =>
+				String(item > 0 ? Math.max(item - viewport.safeArea.bottom, 1) : 0)),
+			value: at,
+			text: closing ? "closing" : `${round}`,
+			min: dismissible ? "" : "fixed",
+			atMin: isScrolled,
+			atMax: handle,
+		}, onControl)!;
+		const size: Record<string, string> = { "max-height": `${full}px` };
+
+		// 面は最も高い位置の大きさで置き、OS が見える高さを変える。
+		if (tallest > 0) {
+			size.height = `${tallest}px`;
+		}
+
+		return jsx("view", {
+			class: "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-system",
+			ruvoBack: closing ? undefined : true,
+			"data-ruvo-modal": closing ? undefined : true,
+			onPress: (event: ClickEvent) => event.stopPropagation(),
+			onKeyDown: (event: KeyEvent) => {
+				if (event.key === "Escape" || event.key === "GoBack") {
+					event.preventDefault();
+					event.stopPropagation();
+
+					if (dismissible) {
+						onClose?.();
+					}
+				}
+			},
+			children: jsx("view", {
+				role: "dialog",
+				...rest,
+				class: ["ruvo-bottom-sheet", className ?? given].filter(Boolean).join(" "),
+				style: [styleText(size), styleText(style)].filter(Boolean).join("; "),
+				children: [
+					jsx("view", { class: "ruvo-bottom-sheet-marker", ...marker.props }),
+					jsx("view", {
+						class: "ruvo-bottom-sheet-body",
+						onScroll: (event: ScrollEvent) => setScrolled(event.top > 0),
+						children: jsx("view", {
+							class: "ruvo-bottom-sheet-content",
+							onLayout: (event: LayoutEvent) => setContent(event.height),
+							children,
+						}),
+					}),
+				],
+			}),
+		});
+	}
+
 	// 閉じるときは、指が残っていても閉じる動きを見せる。
 	const pulled = closing ? null : held;
 	const height = pulled ?? resting;
@@ -259,22 +336,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		class: closing
 			? "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-leaving"
 			: "ruvo-overlay ruvo-bottom-sheet-overlay",
-		// 閉じない場合も、戻る操作は受け取って後ろの画面へ渡さない。
-		ruvoBack: closing ? undefined : true,
-		"data-ruvo-modal": closing ? undefined : true,
-		pointerEvents: closing ? "none" : undefined,
-		onPress: (event: ClickEvent) => {
-			// この面を中に持つ押せる要素が、背景の操作を受け取らないようにする。
-			event.stopPropagation();
-			close();
-		},
-		onKeyDown: (event: KeyEvent) => {
-			if (event.key === "Escape" || event.key === "GoBack") {
-				event.preventDefault();
-				event.stopPropagation();
-				close();
-			}
-		},
+		...modalEvents(closing, close),
 		children: panel,
 	});
 };
@@ -285,4 +347,4 @@ withParts(BottomSheet, {
 	handle: "ruvo-bottom-sheet-handle",
 	body: "ruvo-bottom-sheet-body",
 	content: "ruvo-bottom-sheet-content",
-});
+}, true);

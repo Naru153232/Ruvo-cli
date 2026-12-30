@@ -1,10 +1,13 @@
 //! `canvas` の図形の、塗る色、グラデーション、線の引き方を読む。
 
+use std::rc::Rc;
+
 use ruvo_platform::{Brush, Color, LineCap, LineJoin, Point, Size, Stroke};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::{length, point};
+use crate::css::style::Style;
 use crate::css::{token, value};
 
 /// 線の太さの既定値。
@@ -18,19 +21,27 @@ const MAX_DASHES: usize = 32;
 /// 破線の1回の繰り返しの長さの下限。細かすぎる線で描画が止まらないようにする。
 const MIN_DASH: f32 = 1.0;
 
-/// 1色の塗り。要素の文字の色は、描くときに決まる。
-#[derive(Clone, Copy)]
+/// 1色の塗り。要素の文字の色と CSS の変数は、描くときに決まる。
+#[derive(Clone)]
 pub enum Ink {
 	Current,
 	Fixed(Color),
+	/// `var()` を含む色。アプリの CSS で変えられる。
+	Var(Rc<[token::Tok]>),
 }
 
 impl Ink {
-	/// 使う色を決める。`current` は要素の文字の色。
-	pub fn color(self, current: Color) -> Color {
+	/// 要素のスタイルから使う色を決める。変数の値が色でなければ描かない。
+	pub fn color(&self, style: &Style) -> Color {
 		match self {
-			Self::Current => current,
-			Self::Fixed(color) => color,
+			Self::Current => style.color(),
+			Self::Fixed(color) => *color,
+			Self::Var(tokens) => token::expand_vars(tokens, &style.text.vars)
+				.and_then(|tokens| match &tokens[..] {
+					[token] => value::color(token, style.color()),
+					_ => None,
+				})
+				.unwrap_or(Color::TRANSPARENT),
 		}
 	}
 }
@@ -52,7 +63,7 @@ pub enum Paint {
 
 impl Paint {
 	/// 描画命令の塗り方にする。`origin` は、要素の原点に足す位置。
-	pub fn brush(&self, current: Color, origin: Point) -> Brush {
+	pub fn brush(&self, style: &Style, origin: Point) -> Brush {
 		let moved = |point: Point| Point {
 			x: point.x + origin.x,
 			y: point.y + origin.y,
@@ -60,18 +71,18 @@ impl Paint {
 		let colors = |stops: &[(f32, Ink)]| {
 			stops
 				.iter()
-				.map(|(offset, ink)| (*offset, ink.color(current)))
+				.map(|(offset, ink)| (*offset, ink.color(style)))
 				.collect()
 		};
 		// 長さのないグラデーションは、CSSと同じく最後の色で塗る。
 		let last = |stops: &[(f32, Ink)]| {
-			let color = stops.last().map(|(_, ink)| ink.color(current));
+			let color = stops.last().map(|(_, ink)| ink.color(style));
 
 			Brush::Solid(color.unwrap_or_default())
 		};
 
 		match self {
-			Self::Solid(ink) => Brush::Solid(ink.color(current)),
+			Self::Solid(ink) => Brush::Solid(ink.color(style)),
 			Self::Linear { from, to, stops } if from == to => last(stops),
 			Self::Linear { from, to, stops } => Brush::Linear {
 				from: moved(*from),
@@ -290,7 +301,15 @@ pub fn ink(text: &str) -> Result<Ink, String> {
 		return Ok(Ink::Current);
 	}
 
-	let color = match token::tokenize(text).as_deref() {
+	let tokens = token::tokenize(text);
+
+	if let Some(tokens) = &tokens
+		&& token::has_var(tokens)
+	{
+		return Ok(Ink::Var(tokens.as_slice().into()));
+	}
+
+	let color = match tokens.as_deref() {
 		Some([token]) => value::color(token, Color::BLACK),
 		_ => None,
 	};

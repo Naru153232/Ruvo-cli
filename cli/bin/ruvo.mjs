@@ -230,53 +230,12 @@ function install(tool, version) {
 	return false;
 }
 
-/** PATH にある `ruvo` を、使われる順に返す。 */
-function commandsOnPath() {
-	const names = shell ? ["ruvo.exe", "ruvo.cmd"] : ["ruvo"];
-
-	return (process.env.PATH ?? "")
-		.split(delimiter)
-		.filter(Boolean)
-		.flatMap((directory) => names.map((name) => join(directory, name)))
-		.filter((file) => {
-			try {
-				return statSync(file).isFile();
-			} catch {
-				return false;
-			}
-		});
-}
-
-/** 更新しても、PATH で先にある別の古い `ruvo` が使われる場合は知らせる。 */
-function reportShadow(version) {
-	const found = commandsOnPath();
-
-	if (found.length === 0) {
-		return;
-	}
-
-	const result = spawnSync(shell ? `"${found[0]}"` : found[0], ["version"], {
-		encoding: "utf8",
+/** PATH に別の `ruvo` があれば、新しい本体に1つにまとめてもらう。 */
+function consolidate() {
+	spawnSync(process.execPath, [fileURLToPath(import.meta.url), "consolidate"], {
+		stdio: "inherit",
 		env: { ...process.env, RUVO_NO_UPDATE: "1" },
-		shell,
 	});
-	const first = result.stdout?.match(/\d+\.\d+\.\d+/)?.[0];
-
-	if (!first || first === version) {
-		return;
-	}
-
-	console.error(
-		[
-			japanese()
-				? `注意: ターミナルの ruvo は ${found[0]} (${first}) が使われ、${version} になりません。`
-				: `Note: your terminal runs ${found[0]} (${first}), not ${version}.`,
-			...found.map((file) => `  ${file}`),
-			japanese()
-				? "使わないものを削除してください。cargo で入れたものは cargo uninstall ruvo-cli、npm は npm uninstall -g @ruvodev/cli、bun は bun remove -g @ruvodev/cli です。"
-				: "Remove the ones you do not use: cargo uninstall ruvo-cli, npm uninstall -g @ruvodev/cli, or bun remove -g @ruvodev/cli.",
-		].join("\n"),
-	);
 }
 
 /** `ruvo upgrade`。本体を起動する前に行うので、実行中のファイルは置き換えない。 */
@@ -308,7 +267,7 @@ async function upgrade() {
 		console.error(japanese() ? `ruvo ${current} は最新です` : `ruvo ${current} is up to date`);
 	}
 
-	reportShadow(newer(latest, current) ? latest : current);
+	consolidate();
 	return 0;
 }
 

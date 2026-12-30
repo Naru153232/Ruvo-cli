@@ -1,13 +1,13 @@
 // 横に払ってめくるページ。今のページはアプリが持ち、払った結果だけを知らせる。
 import { PageControl } from "ruvo/choice-controls";
-import { jsx } from "ruvo/jsx-runtime";
+import { jsx, withParts } from "ruvo/jsx-runtime";
 import type {
-	Child, Component, ElementHandle, ElementProps, LayoutEvent, ScrollEvent,
+	Child, Component, ElementHandle, ElementProps, LayoutEvent, Parts, ScrollEvent,
 } from "ruvo/jsx-runtime";
 import { ScrollView } from "ruvo/layout";
 import { useEffect, useRef, useState } from "ruvo/state";
 
-export type PagerProps = ElementProps["view"] & {
+export type PagerProps = ElementProps["view"] & Parts<"pages" | "page"> & {
 	/** 今のページ。0 から数える。 */
 	index: number;
 	/** 利用者がめくったページを受け取る。 */
@@ -136,3 +136,5 @@ export const Pager: Component<PagerProps> = (props) => {
 		],
 	});
 };
+
+withParts(Pager, { pages: "ruvo-pager-pages", page: "ruvo-page" });

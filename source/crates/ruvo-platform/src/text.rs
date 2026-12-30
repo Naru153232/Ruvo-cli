@@ -4,13 +4,27 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::{Color, Command, Decoration, Point, Rect, Size};
+use crate::{
+	Color, Command, Decoration, Exclusion, FontFace, FontFaceSource, Point, Rect, Size, TextShadow,
+};
 
 /// 段落を行に分けて配置する。
 pub trait TextSystem {
 	/// 段落を配置する。`max_width` がなければ、改行文字だけで行を分ける。
 	/// 0を渡したときは、できるだけ細かく改行した幅になる。
 	fn layout(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Rc<dyn TextLayout>;
+
+	/// `width` の幅の段落を、行ごとに `exclusions` を避けて配置する。
+	///
+	/// 最初の単語が収まらない行は、避ける範囲が終わる所まで下げる。横の位置は段落の左端から測る。
+	fn layout_around(
+		&mut self,
+		paragraph: &Paragraph,
+		width: f32,
+		_exclusions: &[Exclusion],
+	) -> Rc<dyn TextLayout> {
+		self.layout(paragraph, Some(width))
+	}
 
 	/// アプリやホストが用意したフォントを加え、含まれていた書体の名前を返す。
 	/// 名前が一致しない文字を表示する候補にもなる。
@@ -24,6 +38,16 @@ pub trait TextSystem {
 		bytes: Arc<Vec<u8>>,
 	) -> Result<Vec<String>, String> {
 		self.register_font(Arc::unwrap_or_clone(bytes))
+	}
+
+	/// `@font-face` の書体を別名で登録する。番号は [`Self::release_font_assets`] で手放す。
+	fn register_font_face(
+		&mut self,
+		_key: u32,
+		_face: &FontFace,
+		_source: FontFaceSource<'_>,
+	) -> Result<(), String> {
+		Err("@font-face is not supported by this host".to_owned())
 	}
 
 	/// 最後の利用元がなくなった素材だけを手放す。ホストが直接登録した書体は残す。
@@ -234,6 +258,8 @@ pub struct TextStyle {
 	pub color: Color,
 	/// 引く線を、奥から順に並べる。
 	pub decorations: Vec<Decoration>,
+	/// 文字の奥に描く影を、手前から順に並べる。
+	pub shadows: Vec<TextShadow>,
 }
 
 impl Default for TextStyle {
@@ -248,6 +274,7 @@ impl Default for TextStyle {
 			letter_spacing: 0.0,
 			color: Color::BLACK,
 			decorations: Vec::new(),
+			shadows: Vec::new(),
 		}
 	}
 }

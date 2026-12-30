@@ -338,6 +338,13 @@ export class TextInput {
 		this.element = this.fallback;
 	}
 
+	/** ホスト停止時はフォーカスを戻さず、専用の入力先も手放す。 */
+	dispose() {
+		this.release();
+		this.fallback.remove?.();
+		this.multilineFallback?.remove();
+	}
+
 	/** 編集中の欄にフォーカスが残っている場合だけ描画面に戻す。 */
 	stop() {
 		const active = this.isEditing && document.activeElement === this.element;

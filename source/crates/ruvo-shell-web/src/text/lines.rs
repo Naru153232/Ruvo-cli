@@ -12,7 +12,7 @@ use super::measure::{CachedMeasure, Measure};
 
 const ELLIPSIS: &str = "…";
 /// 計測の誤差で、測ったとおりの幅に収まらなくなるのを防ぐ。
-const TOLERANCE: f32 = 0.01;
+pub(super) const TOLERANCE: f32 = 0.01;
 
 /// 続けて描く、書式が同じ文字の並び。
 #[derive(Debug, Clone, PartialEq)]
@@ -257,7 +257,7 @@ impl<'a> Source<'a> {
 	}
 
 	/// 範囲の幅を、書式ごとに測って足す。`position` は、行の始まりから範囲の始まりまでの幅。
-	fn width<M: Measure>(
+	pub fn width<M: Measure>(
 		&self,
 		measure: &CachedMeasure<M>,
 		range: Range<usize>,
@@ -370,7 +370,7 @@ fn split<M: Measure>(
 }
 
 /// 改行文字で終わるかを返す。
-fn ends_with_newline(text: &str) -> bool {
+pub(super) fn ends_with_newline(text: &str) -> bool {
 	text.ends_with(is_newline)
 }
 
@@ -383,12 +383,12 @@ fn is_newline(character: char) -> bool {
 }
 
 /// 範囲の終わりを、改行文字の手前にする。
-fn trim_newline(text: &str, range: Range<usize>) -> usize {
+pub(super) fn trim_newline(text: &str, range: Range<usize>) -> usize {
 	range.start + text[range].trim_end_matches(is_newline).len()
 }
 
 /// 1行分の文字と高さを決める。揃えはまだ行わない。
-fn place_line<M: Measure>(
+pub(super) fn place_line<M: Measure>(
 	source: &Source<'_>,
 	measure: &CachedMeasure<M>,
 	full_range: Range<usize>,
@@ -469,7 +469,7 @@ fn line_extent<M: Measure>(
 }
 
 /// 幅に収まらない行の末尾を省略記号に置き換える。`force` は、収まる行にも省略記号を付ける。
-fn truncate<M: Measure>(
+pub(super) fn truncate<M: Measure>(
 	source: &Source<'_>,
 	measure: &CachedMeasure<M>,
 	line: &mut Line,
@@ -539,7 +539,7 @@ fn fitting_prefix(text: &str, room: f32, width: impl Fn(&str) -> f32) -> usize {
 }
 
 /// 行を左右に動かして揃える。幅の指定がなければ、最も長い行を基準にする。
-fn align<M: Measure>(
+pub(super) fn align<M: Measure>(
 	source: &Source<'_>,
 	measure: &CachedMeasure<M>,
 	lines: &mut [Line],

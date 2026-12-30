@@ -1,6 +1,9 @@
 //! QuickJS-NGで [`JsEngine`] を実装する。OSに依存しないので、headless、Android、Linux、
 //! Windowsで使える。
 
+use std::io;
+use std::thread::{Builder, JoinHandle};
+
 use rquickjs::context::EvalOptions;
 use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Function, Object, Runtime};
 use ruvo_platform::{JsEngine, ScriptError};
@@ -34,6 +37,38 @@ impl QuickJsEngine {
 			let _ = self.context.with(|ctx| ctx.drain_jobs());
 		}
 	}
+}
+
+/// 作ったスレッドから、使うスレッドへ丸ごと渡す実行環境。
+pub struct PreparedEngine(QuickJsEngine);
+
+// SAFETY: runtime と context、それらが共有する参照カウントは、すべてこの値の中にだけある。複製を外へ
+// 渡さないので、値を移した後に元のスレッドから触れるものは残らない。QuickJS はスレッド固有の変数を
+// 使わず、スタックの上端は `Context::with` が呼び出しのたびに今のスレッドのものへ直す。
+unsafe impl Send for PreparedEngine {}
+
+impl PreparedEngine {
+	/// 受け取ったスレッドで使い始める。
+	pub fn into_engine(self) -> QuickJsEngine {
+		self.0
+	}
+}
+
+/// 別のスレッドで実行環境を作り、スクリプトを評価しておく。アプリの起動を待たせないために使う。
+pub fn prepare(
+	name: &'static str,
+	source: String,
+) -> io::Result<JoinHandle<Result<PreparedEngine, ScriptError>>> {
+	Builder::new()
+		.name("ruvo-js".to_owned())
+		// JS が使い切っても Rust と C の呼び出しが収まるよう、上限の倍を取る。
+		.stack_size(STACK_SIZE * 2)
+		.spawn(move || {
+			let mut engine = QuickJsEngine::new()?;
+
+			engine.eval(name, &source)?;
+			Ok(PreparedEngine(engine))
+		})
 }
 
 impl JsEngine for QuickJsEngine {

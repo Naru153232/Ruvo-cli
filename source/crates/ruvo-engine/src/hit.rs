@@ -5,9 +5,11 @@ use ruvo_platform::{NodeId, Point, Projection, Rect, Transform, Viewport};
 use crate::containing::ancestors;
 use crate::css::style::{Display, Overflow};
 use crate::paint::boxes::{clip_shape, outer_shape};
+use crate::paint::clip_path::Outline;
 use crate::paint::depth::{self, Plane};
 use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
 use crate::paint::{fixed_origin, stretch};
+use crate::pseudo;
 use crate::selection::TextPoint;
 use crate::text::Run;
 use crate::touch::{PointerEvents, Touch};
@@ -38,7 +40,11 @@ pub fn hit_front(tree: &Tree, point: Point) -> Option<Hit> {
 		screen: point,
 	};
 
-	search.node(tree.root?, point)
+	// 擬似要素の上は、もとの要素を押したことにする。
+	search.node(tree.root?, point).map(|hit| Hit {
+		id: pseudo::origin(hit.id),
+		..hit
+	})
 }
 
 /// 点の下を、描く順の逆に調べる。
@@ -133,6 +139,16 @@ impl Search<'_> {
 			return None;
 		}
 
+		if style.paint.clip_path.is_some() {
+			// 外側で切り抜かれていても、中の一部の要素は見えることがあるので、位置は求め直す。
+			let place = point.or_else(|| self.unclipped(frame, id))?;
+
+			if Outline::new(node, style, own_rect(node)).is_some_and(|shape| !shape.contains(place))
+			{
+				return None;
+			}
+		}
+
 		let events = node.pointer_events();
 
 		if events == PointerEvents::None {
@@ -225,6 +241,29 @@ impl Search<'_> {
 			true => self.within(layer.id, frame, point),
 			false => self.node(layer.id, point?),
 		}
+	}
+
+	/// 外側の切り抜きを無視して、要素の左上からの位置を返す。変形を逆にたどれなければ `None`。
+	fn unclipped(&self, frame: Frame, id: NodeId) -> Option<Point> {
+		let mut point = frame.point;
+
+		for (index, (id, holds)) in self.stacking.chain(frame.root, id).iter().enumerate() {
+			let node = &self.tree.nodes[id];
+
+			if index > 0 {
+				point = shift(point, node.layout.rect.x, node.layout.rect.y);
+			}
+
+			if *holds {
+				let scroll = node.layout.offset();
+
+				point = shift(unstretch(node, point)?, -scroll.x, -scroll.y);
+			}
+		}
+
+		let at = self.tree.nodes[&id].layout.rect;
+
+		Some(shift(point, at.x, at.y))
 	}
 
 	/// 要素の左上からの位置を返す。外側で切り抜かれていれば `None`。

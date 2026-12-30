@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	تعذ
 Update the ruvo CLI itself to the latest version	يحدّث ruvo CLI نفسه إلى أحدث إصدار
 Another ruvo comes first on PATH, so the version you run does not change	يوجد ruvo آخر قبله في PATH، لذا لا يتغير الإصدار الذي تشغّله
 Remove the ones you do not use, then open a new terminal	أزل ما لا تستخدمه، ثم افتح طرفية جديدة
+Removed ruvo {} at {}. Using ruvo {} at {}	تمت إزالة ruvo {} من {}. يتم الآن استخدام ruvo {} من {}
+Could not remove the old ruvo at {}. Run: {}	تعذرت إزالة ruvo القديم من {}. شغّل: {}
+If the old version still runs, open a new terminal	إذا استمر تشغيل الإصدار القديم، فافتح طرفية جديدة
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	حدّثه بالطريقة التي ثبّته بها: npm install -g أو bun add -g أو pnpm add -g أو yarn global add مع @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	مصدر Ruvo الذي بُني منه ruvo هذا لم يعد موجودًا. شغّل cargo uninstall ruvo-cli ثم npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	شغّل في {}: git pull ثم cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	تعذر تحديث ملف القفل: {}
 Cannot read package.json	تعذرت قراءة package.json
 Private folder inside the project for the JS source map and the file digests of this build	مجلد خاص داخل المشروع لخريطة مصدر JS وبصمات ملفات هذا البناء
 Choose a --symbols folder outside the output so it is not distributed	اختر لـ --symbols مجلدًا خارج مجلد الإخراج حتى لا يتم توزيعه
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	اضغط r لإعادة التحميل، وR لإعادة تشغيل التطبيق، وc لإعادة الترجمة البرمجية، وh للمساعدة، وq للخروج
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	اضغط r لإعادة التحميل، وR لإعادة الترجمة البرمجية وإعادة تشغيل التطبيق، وc لإعادة الترجمة البرمجية، وh للمساعدة، وq للخروج
 r: reload the screen from the start	r: إعادة تحميل الشاشة من البداية
-R: restart the app	R: إعادة تشغيل التطبيق
+R: recompile everything and restart the app	R: إعادة ترجمة كل شيء برمجيًا وإعادة تشغيل التطبيق
 c: recompile everything and reload	c: إعادة ترجمة كل شيء وإعادة التحميل
 q: quit	q: خروج
 Reloading	جارٍ إعادة التحميل
-Restarting the app	جارٍ إعادة تشغيل التطبيق
+Recompiling everything and restarting the app	جارٍ إعادة ترجمة كل شيء برمجيًا وإعادة تشغيل التطبيق
 Recompiling everything	جارٍ إعادة ترجمة كل شيء
 Recompiled in {:.0} ms	اكتملت إعادة الترجمة خلال {} ms
 No Engine is connected	لا يوجد Engine متصل
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	مدير الحزم لتبعيات التطبيق (الافتراضي: يُحدد من package.json وملفات القفل)
 Preparing the Yarn PnP packages for Ruvo	يجري تجهيز حزم Yarn PnP من أجل Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	تعذر تجهيز حزم Yarn PnP. نفّذ yarn install ثم حاول مرة أخرى
+Upload the release build to App Store Connect or Google Play	رفع نسخة الإصدار إلى App Store Connect أو Google Play
+Google Play track to upload to	مسار Google Play الذي سيتم الرفع إليه
+Submitted to the store	تم الإرسال إلى المتجر
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	يحتاج مفتاح واجهة App Store Connect إلى signing.ios.apiKey و apiKeyId و apiIssuerId
+The Apple team ID must be 10 letters and digits	يجب أن يتكوّن معرّف فريق Apple من 10 أحرف وأرقام
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	سجّل الدخول إلى Xcode أو عيّن signing.ios.teamId في ruvo.config.ts
+Enter the email address of your Apple Developer account:	أدخل البريد الإلكتروني لحساب Apple Developer:
+In Xcode, open Settings > Accounts and sign in. You only do this once	في Xcode افتح Settings > Accounts وسجّل الدخول. يكفي ذلك مرة واحدة
+Type ok after signing in:	اكتب ok بعد تسجيل الدخول:
+Set signing.ios.teamId in ruvo.config.ts	عيّن signing.ios.teamId في ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	أدخل معرّف فريق Apple (developer.apple.com, Membership details):
+Enter the number of the team to use:	أدخل رقم الفريق المطلوب:
+Enter a number from the list	أدخل رقمًا من القائمة
+xcodebuild failed. {}	فشل xcodebuild. {}
+Cannot run xcodebuild. Install Xcode	تعذّر تشغيل xcodebuild. ثبّت Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	فشل الرفع. يجب أولًا إنشاء التطبيق في App Store Connect بنفس appId
+xcodebuild did not create an IPA	لم ينشئ xcodebuild ملف IPA
+Cannot run keytool. Install a JDK	تعذّر تشغيل keytool. ثبّت JDK
+keytool could not create the upload key	تعذّر على keytool إنشاء مفتاح الرفع
+Created a new upload key. Back up this folder, because updates need the same key:	تم إنشاء مفتاح رفع جديد. انسخ هذا المجلد احتياطيًا لأن التحديثات تحتاج المفتاح نفسه:
+Enter the keystore password:	أدخل كلمة مرور مخزن المفاتيح:
+Cannot open the keystore with this password	لا يمكن فتح مخزن المفاتيح بكلمة المرور هذه
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	للإرسال إلى Google Play عيّن signing.android.serviceAccount في ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	أدخل مسار ملف JSON لحساب خدمة Google Play:
+Cannot run java. Install a JDK	تعذّر تشغيل java. ثبّت JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	فشل الرفع. أنشئ التطبيق أولًا في Play Console وامنح حساب الخدمة إذن النشر
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	عيّن signing.ios.identity و signing.ios.provisioningProfile معًا، أو اتركهما للتوقيع التلقائي
+No answer was entered	لم يتم إدخال أي إجابة

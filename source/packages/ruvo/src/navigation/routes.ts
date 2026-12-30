@@ -1,7 +1,8 @@
 // 画面の宣言を照合し、URL とパラメータを相互変換する。DOM の URL API は使わない。
 import { message } from "ruvo/messages";
 import { Fragment } from "ruvo/jsx-runtime";
-import type { Child, Component } from "ruvo/jsx-runtime";
+import type { Child, Component, Style } from "ruvo/jsx-runtime";
+import { styleText } from "ruvo/props";
 
 export type Path = `/${string}`;
 type Name<S extends string> = S extends `:${infer N}` ? N : never;
@@ -25,21 +26,122 @@ export type Route<P extends string = string> = {
 	readonly canGoBack: boolean;
 };
 
+/** `default.css` に出入りの動きがある名前。向きは、新しい画面が現れる側。 */
+const PRESETS = [
+	"fade",
+	"fade-left",
+	"fade-right",
+	"fade-top",
+	"fade-bottom",
+	"slide-left",
+	"slide-right",
+	"slide-top",
+	"slide-bottom",
+	"push-left",
+	"push-right",
+	"push-top",
+	"push-bottom",
+	"zoom",
+	"zoom-out",
+	"pop",
+	"flip",
+	"flip-up",
+	"rotate",
+] as const;
+
 /**
- * 画面の出し方。名前は React Native の native-stack に合わせる。
- * これ以外の文字列は、アプリの `@keyframes` を使う CSS の `animation` として扱う。
+ * 画面の出し方。React Native の `slide_from_right` などの名前も使える。
+ * ほかの1語はアプリの CSS のクラス名、空白を含む文字列は CSS の `animation` の値として扱う。
  */
 export type ScreenAnimation =
 	| "default"
 	| "none"
-	| "fade"
+	| (typeof PRESETS)[number]
+	| CustomScreenAnimation
 	| "fade_from_bottom"
 	| "slide_from_right"
 	| "slide_from_left"
 	| "slide_from_top"
 	| "slide_from_bottom"
-	| "zoom"
 	| (string & {});
+
+/** 動きの途中の形。`from`、`to`、`"50%"` のような位置に、その時のスタイルを書く。 */
+export type ScreenKeyframes = { [at in "from" | "to" | `${number}%`]?: Style };
+
+export type ScreenAnimationSpec = {
+	/** 新しい画面が現れる動き。 */
+	enter: ScreenKeyframes;
+	/** 戻って消える動き。省略すると `enter` の逆。 */
+	exit?: ScreenKeyframes;
+	/** 追加するときの、前の画面の動き。省略すると動かさない。 */
+	pushed?: ScreenKeyframes;
+	/** 戻るときの、前の画面の動き。省略すると `pushed` の逆。 */
+	returned?: ScreenKeyframes;
+	/** 時間(ミリ秒)。`animationDuration` の指定が優先する。 */
+	duration?: number;
+	/** CSS の `animation-timing-function` の値。 */
+	easing?: string;
+};
+
+/** `screenAnimation` が作る、`animation` に渡す値。 */
+export type CustomScreenAnimation = {
+	readonly name: string;
+	readonly css: string;
+	readonly duration?: number;
+	readonly easing: string;
+};
+
+let created = 0;
+
+/** 途中の形を `@keyframes` にする。`reverse` は時間の向きを逆にする。 */
+function keyframesText(name: string, frames: ScreenKeyframes, reverse: boolean): string {
+	const steps = Object.entries(frames).map(([key, style]) => {
+		const at = key === "from" ? 0 : key === "to" ? 100 : Number.parseFloat(key);
+
+		return `${reverse ? 100 - at : at}% { ${styleText(style)} }`;
+	});
+
+	return `@keyframes ${name} { ${steps.join(" ")} }`;
+}
+
+/**
+ * TS で画面の動きを作る。CSS の `@keyframes` に一度だけ変換し、動かすのは Engine なので、
+ * 毎フレームの JavaScript はない。部品の外で一度だけ呼ぶ。
+ */
+export function screenAnimation(spec: ScreenAnimationSpec): CustomScreenAnimation {
+	const name = `ruvo-custom-${++created}`;
+	const exit = spec.exit ?? spec.enter;
+	const returned = spec.returned ?? spec.pushed;
+	const rules = [
+		keyframesText(`${name}-enter`, spec.enter, false),
+		keyframesText(`${name}-exit`, exit, !spec.exit),
+	];
+
+	if (spec.pushed) {
+		rules.push(keyframesText(`${name}-pushed`, spec.pushed, false));
+	}
+
+	if (returned) {
+		rules.push(keyframesText(`${name}-returned`, returned, !spec.returned));
+	}
+
+	return { name, css: rules.join(" "), duration: spec.duration, easing: spec.easing ?? "ease-out" };
+}
+
+/**
+ * アプリの CSS で作る動きの名前か。`animation="lift"` は `.ruvo-screen-lift` などのクラスになる。
+ * 空白を含む指定は、CSS の `animation` の値として扱う。
+ */
+export function screenClassName(animation: string): boolean {
+	return animation !== "default" && animation !== "none" && /^[A-Za-z_][\w-]*$/.test(animation);
+}
+
+/** 指定が用意した動きなら、その名前を返す。`slide_from_right` と `slide-right` は同じ。 */
+export function screenPreset(animation: string): string | undefined {
+	const name = animation.replace(/_/g, "-").replace("-from-", "-");
+
+	return (PRESETS as readonly string[]).includes(name) ? name : undefined;
+}
 
 type ScreenProps<P extends Path> = {
 	path: P;

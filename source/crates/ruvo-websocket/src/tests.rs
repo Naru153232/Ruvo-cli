@@ -135,4 +135,28 @@ fn exchanges_text_and_closes() {
 	);
 	assert_eq!(next(2, 3)["type"], "error");
 	assert_eq!(next(2, 3)["code"], 1006);
+
+	// 終了する画面の受信だけを破棄し、別の画面が同じ番号で開いた接続は残す。
+	assert!(open(3, 1).is_ok());
+	assert_eq!(next(3, 1)["type"], "open");
+	let owner = Session::for_request(2 << 32 | 8);
+	let (sender, receiver) = mpsc::channel();
+
+	start(2 << 32 | 9, SocketOp::Receive { socket: 1 }, move |reply| {
+		let _ = sender.send(reply);
+	})
+	.unwrap();
+	assert!(matches!(
+		receiver.try_recv(),
+		Err(mpsc::TryRecvError::Empty)
+	));
+	drop(owner);
+	assert!(matches!(
+		receiver.try_recv(),
+		Err(mpsc::TryRecvError::Disconnected)
+	));
+	let sockets = sockets();
+
+	assert!(!sockets.open.keys().any(|(session, _)| *session == 2));
+	assert!(sockets.open.contains_key(&(3, 1)));
 }

@@ -15,6 +15,7 @@ mod camera;
 #[cfg(feature = "clipboard")]
 mod clipboard;
 mod color_dialog;
+mod context_menu;
 mod control;
 mod controller;
 mod dialog;
@@ -34,11 +35,13 @@ mod screen;
 mod selection;
 #[cfg(feature = "share")]
 mod share;
+mod sheet;
 mod startup;
 mod text_query;
 mod text_types;
 mod text_view;
 mod touch;
+mod transition;
 mod undo;
 mod viewport;
 

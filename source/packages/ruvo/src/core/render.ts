@@ -1,78 +1,29 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { message } from "ruvo/messages";
 import { ErrorBoundary, Fragment, Suspended, Suspense } from "ruvo/jsx-runtime";
-import type { Child, ElementHandle, ElementRef, Memoized, PartTable, Style, VNode } from "ruvo/jsx-runtime";
-import { observe, outdated, raise, read, retain, runAll, settle, unwatch, watch } from "ruvo/reactive";
-import type { Dependencies, Reads, Scope } from "ruvo/reactive";
+import type { Child, Memoized, PartTable, Style, VNode } from "ruvo/jsx-runtime";
+import { outdated } from "ruvo/reactive";
+import type { Scope } from "ruvo/reactive";
 import { diffProps, styleText } from "ruvo/props";
-import { command, runtime, setFlush } from "ruvo/runtime";
-import type { EffectCell, Hooks, Instance, Pass, State, StateCell, Work } from "ruvo/runtime";
+import { collectCleanups, moveRef, releaseHooks } from "ruvo/references";
+import { mark, runPass, track, updateProvider } from "ruvo/render-pass";
+import { runtime, setFlush } from "ruvo/runtime";
+import type { Hooks, Instance, Pass, State, StateCell, Work } from "ruvo/runtime";
 import { runComponent, state } from "ruvo/state";
-
-/** `measure` の答え。`pageX` と `pageY` は画面の左上からの位置。 */
-type MeasuredRect = {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	pageX: number;
-	pageY: number;
-};
 
 type Group = Extract<Instance, { kind: "group" }>;
 
-/** 予約された範囲と、そこへたどる祖先を集める。 */
-function createPass(full: boolean): Pass {
-	// 読んだ計算値の結果が変わらない範囲は、評価し直さない。
-	if (!full) {
-		for (const scope of [...outdated]) {
-			settle(scope);
-		}
-	}
-
-	const stale = new Set(outdated);
-	const path = new Set<Scope>();
-
-	for (const scope of stale) {
-		let above = scope.parent;
-
-		while (above && !path.has(above)) {
-			path.add(above);
-			above = above.parent;
-		}
-	}
-
-	return {
-		ops: [],
-		detach: [],
-		attach: [],
-		cleanups: [],
-		effects: [],
-		full,
-		stale,
-		path,
-		scope: runtime.scope,
-		evaluated: [],
-		released: [],
-	};
+/** render ではツリー全体を、状態の変更では予約した範囲だけを評価する。 */
+export function flush(full = true): void {
+	runPass(full, commitTree);
 }
 
-/**
- * 差分を commit する。コンポーネントが例外を出せば何も変えない。
- * 状態の変更では依存する範囲だけを、render とコードの保存では全体を評価する。
- */
-export function flush(full = true): void {
-	runtime.dirty = false;
-	const pass = createPass(full);
-
-	if (!full && !pass.stale.size) {
-		return;
-	}
-
+/** 差分をすべて渡せた後に、表示中のツリーを切り替える。 */
+function commitTree(pass: Pass): void {
 	const old = runtime.tree;
 	let tree: Instance;
 
-	if (full || !old || pass.stale.has(runtime.scope)) {
+	if (pass.full || !old || pass.stale.has(runtime.scope)) {
 		tree = track(pass, runtime.scope, true, () => reconcile(pass, old, runtime.element));
 	} else {
 		tree = revisit(pass, old);
@@ -90,18 +41,6 @@ export function flush(full = true): void {
 
 	runtime.tree = tree;
 	runtime.wrapper = wrapper;
-	pass.released.forEach(unwatch);
-
-	for (const [scope, dependencies, reads] of pass.evaluated) {
-		if (watch(scope, dependencies, reads)) {
-			runtime.dirty = true;
-		}
-	}
-
-	const errors: unknown[] = [];
-
-	runAll([...pass.detach, ...pass.attach, ...pass.cleanups, ...pass.effects], errors);
-	raise(errors);
 }
 
 /**
@@ -160,33 +99,6 @@ function placeRoot(pass: Pass, old: Instance | null, tree: Instance): number | n
 /** 要素の外側に文字列があるかを返す。 */
 function hasText(instance: Instance): boolean {
 	return instance.kind === "text" || (instance.kind === "group" && instance.children.some(hasText));
-}
-
-/**
- * 範囲の評価中に読んだ状態を記録する。失敗したときは、表示中の範囲の購読に加える。
- * まだ画面にない範囲の依存は、それを表示しようとした親に渡す。
- */
-function track(pass: Pass, scope: Scope, shown: boolean, work: () => Instance): Instance {
-	const dependencies: Dependencies = new Map();
-	const reads: Reads = { direct: new Set(), derived: new Map() };
-
-	try {
-		const { value } = observe(work, dependencies, reads);
-
-		pass.evaluated.push([scope, dependencies, reads]);
-
-		return value;
-	} catch (error) {
-		if (shown) {
-			retain(scope, dependencies);
-		} else {
-			for (const source of dependencies.keys()) {
-				read(source);
-			}
-		}
-
-		throw error;
-	}
 }
 
 /**
@@ -527,23 +439,17 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 		const reloaded = before !== null && before.type !== node.type;
 		const component = node.type as (props: any) => Child;
 		const work: Work = [];
-		const { hooks, rendered } = runComponent(component, given, old, reloaded, work, scope);
+		const { hooks, rendered } = runComponent(
+			component, given, old, reloaded, work, scope, pass.providers,
+		);
+		const full = pass.full;
+
+		updateProvider(pass, scope);
 		const children = reconcileList(pass, before?.children ?? [], [rendered]);
 
-		// なくなった、または編集前の effect を片付ける。
-		for (const [name, hook] of old) {
-			if (hook.kind === "effect" && hooks.get(name) !== hook) {
-				stopEffect(pass, hook);
-			}
+		pass.full = full;
 
-			if (hook.kind === "state" && (reloaded || hooks.get(name) !== hook)) {
-				const cancel = runtime.motion?.cleanup(hook);
-
-				if (cancel) {
-					pass.cleanups.push(cancel);
-				}
-			}
-		}
+		releaseHooks(pass, old, hooks, reloaded);
 
 		// 子の effect と `ref` が済んでから、親の effect を実行する。
 		for (const [phase, run] of work) {
@@ -559,28 +465,7 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 	return instance;
 }
 
-/** 使わなくなった effect の後片付けを予約する。 */
-function stopEffect(pass: Pass, cell: EffectCell): void {
-	if (cell.cleanup) {
-		pass[cell.layout ? "detach" : "cleanups"].push(cell.cleanup);
-	}
-}
-
 type Failure = { error: unknown } | null;
-
-/** 途中で失敗した評価が加えた操作を取り消すための位置。 */
-function mark(pass: Pass): () => void {
-	const { ops, detach, attach, cleanups, effects, evaluated, released, scope } = pass;
-	const lists = [ops, detach, attach, cleanups, effects, evaluated, released];
-	const lengths = lists.map((list) => list.length);
-
-	return () => {
-		lists.forEach((list, i) => {
-			list.length = lengths[i]!;
-		});
-		pass.scope = scope;
-	};
-}
 
 /**
  * 子の描画で例外が出たら、その子の操作を取り消して代わりの表示にする。
@@ -866,63 +751,6 @@ function sameOrder(before: Instance[], next: Instance[]): boolean {
 	return true;
 }
 
-/** 要素の位置と大きさを Engine に尋ねる。要素が消えていれば呼ばない。 */
-function measure(id: number, answer: (rect: MeasuredRect) => void): void {
-	const token = (runtime.measureId ?? 0) + 1;
-
-	runtime.measureId = token;
-	(runtime.measuring ??= new Map()).set(token, answer);
-	command(["command", id, "measure", token]);
-}
-
-/** 要素への操作を作る。 */
-function handle(id: number): ElementHandle {
-	return {
-		focus: () => command(["command", id, "focus"]),
-		blur: () => command(["command", id, "blur"]),
-		scrollTo: ({ x, y, animated }) =>
-			command(["command", id, "scrollTo", x ?? null, y ?? null, animated === true]),
-		scrollToEnd: (options) =>
-			command(["command", id, "scrollToEnd", options?.animated === true]),
-		flashScrollIndicators: () => command(["command", id, "flashScrollIndicators"]),
-		measure: (callback) => measure(id, ({ x, y, width, height, pageX, pageY }) => {
-			callback(x, y, width, height, pageX, pageY);
-		}),
-		measureInWindow: (callback) => measure(id, ({ width, height, pageX, pageY }) => {
-			callback(pageX, pageY, width, height);
-		}),
-		measureLayout: (relativeTo, callback) => relativeTo.measureInWindow((left, top) => {
-			measure(id, ({ width, height, pageX, pageY }) => {
-				callback(pageX - left, pageY - top, width, height);
-			});
-		}),
-	};
-}
-
-/** 前の `ref` を空にし、新しい `ref` に要素を渡す。 */
-function moveRef(
-	pass: Pass,
-	id: number,
-	before: ElementRef | undefined,
-	after: ElementRef | undefined,
-): void {
-	const set = (ref: ElementRef, value: ElementHandle | null): void => {
-		if (typeof ref === "function") {
-			ref(value);
-		} else {
-			ref.current = value;
-		}
-	};
-
-	if (before) {
-		pass.detach.push(() => set(before, null));
-	}
-
-	if (after) {
-		pass.attach.push(() => set(after, handle(id)));
-	}
-}
-
 /** 子の指定を配列にする。 */
 function toList(children: Child): Child[] {
 	return Array.isArray(children) ? children : [children];
@@ -1111,44 +939,6 @@ function placeChildren(pass: Pass, parent: number, previous: number[], next: num
 	for (let i = next.length - 1; i >= 0; i--) {
 		if (!keep.has(next[i]!)) {
 			pass.ops.push(["insert", parent, next[i], next[i + 1] ?? null]);
-		}
-	}
-}
-
-/** 外れる部分の effect の後始末を、React と同じく親から順に集める。 */
-function collectCleanups(pass: Pass, instance: Instance): void {
-	if (instance.kind === "empty" || instance.kind === "text") {
-		return;
-	}
-
-	if (instance.kind === "host") {
-		if (instance.props.ref) {
-			moveRef(pass, instance.id, instance.props.ref, undefined);
-		}
-	} else {
-		releaseGroup(pass, instance);
-	}
-
-	instance.children.forEach((child) => collectCleanups(pass, child));
-}
-
-/** 外れる部品の購読、effect、補間を片付ける。 */
-function releaseGroup(pass: Pass, instance: Group): void {
-	if (instance.scope) {
-		pass.released.push(instance.scope);
-	}
-
-	for (const hook of instance.hooks.values()) {
-		if (hook.kind === "effect") {
-			stopEffect(pass, hook);
-		}
-
-		if (hook.kind === "state") {
-			const cancel = runtime.motion?.cleanup(hook);
-
-			if (cancel) {
-				pass.cleanups.push(cancel);
-			}
 		}
 	}
 }

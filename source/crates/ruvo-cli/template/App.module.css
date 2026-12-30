@@ -3,11 +3,9 @@
  */
 
 :root {
-	--background: linear-gradient(160deg, #f8f7ff, #eef2ff 55%, #fdf2f8);
+	--background: #ffffff;
 	--text: #16132b;
 	--muted: #625f7a;
-	--surface: #ffffff;
-	--line: #e4e1f4;
 }
 
 .container {
@@ -65,25 +63,22 @@
 
 .primary {
 	margin-top: 8px;
-	padding: 14px 32px;
-	border-radius: 999px;
+	padding: 14px 28px;
+	border-radius: 8px;
 
 	font-size: 16px;
 	font-weight: 700;
 
 	color: #ffffff;
-	background: linear-gradient(135deg, #5b4bf0, #a63ce8);
-	box-shadow: 0 8px 20px rgb(91 75 240 / 30%);
+	background: #5b4bf0;
 	cursor: pointer;
-	transition: transform 160ms ease, box-shadow 160ms ease;
 
 	&:hover {
-		transform: translate(0, -2px);
-		box-shadow: 0 12px 24px rgb(91 75 240 / 40%);
+		background: #4a3bd6;
 	}
 
 	&:active {
-		transform: scale(0.97);
+		background: #3f31bd;
 	}
 }
 
@@ -92,21 +87,16 @@
 	flex-direction: row;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: 8px;
+	gap: 8px 16px;
 
 	margin-top: 16px;
 }
 
 .chip {
-	padding: 6px 12px;
-	border: 1px solid var(--line);
-	border-radius: 999px;
-
 	font-size: 12px;
 	font-weight: 600;
 
 	color: var(--muted);
-	background: var(--surface);
 }
 
 .hint {
@@ -118,11 +108,9 @@
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--background: linear-gradient(160deg, #0f0d1d, #17132e 55%, #1f1027);
+		--background: #0f0d1d;
 		--text: #f6f5ff;
 		--muted: #a9a5c4;
-		--surface: #1d1938;
-		--line: #322c56;
 	}
 }
 

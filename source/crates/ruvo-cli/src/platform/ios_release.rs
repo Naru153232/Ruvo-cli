@@ -1,17 +1,19 @@
 //! App Store に送る IPA の仕上げ。実機向けの設定を足し、利用者の証明書で署名して固める。
 //!
-//! 権限 (entitlements) は、利用者のプロビジョニングプロファイルに書かれたものをそのまま使う。
+//! 指定の証明書があれば、権限 (entitlements) はプロファイルに書かれたものをそのまま使う。
+//! なければアプリが使う機能から権限を作り、Xcode の自動署名で書き出す。
 //! 拡張機能は `<appId>.widgets` 向けの別のプロファイルで署名し、ウィジェットの表示データは、
 //! 両方のプロファイルにある App Group で共有する。
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
-use crate::package::CompiledApp;
-use crate::signing::IosRelease;
+use crate::package::{CompiledApp, escape};
+use crate::signing::{IosKeys, IosRelease};
+use crate::store::apple::{Account, export_options};
 
 /// 審査で申告を求められる API のうち、ホストが使うもの。ファイルの日時と起動からの時間。
 const PRIVACY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -36,6 +38,15 @@ const PRIVACY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </plist>
 "#;
 
+/// 署名の前の、アプリと拡張機能の権限。
+struct Prepared {
+	app: PathBuf,
+	widgets: PathBuf,
+	/// ウィジェットの表示データを共有する App Group。
+	group: Option<String>,
+	team: String,
+}
+
 /// 実機向けのアプリを組み立て、署名して `Ruvo.ipa` にする。
 pub(super) fn package(
 	source: &Path,
@@ -45,15 +56,120 @@ pub(super) fn package(
 	release: &IosRelease,
 ) -> Result<()> {
 	let work = tempfile::tempdir()?;
-	let entitlements = work.path().join("app.entitlements");
+	let extension = !data.widgets.is_empty() || data.native.live_activities;
+	// 識別子や権限の足りない指定は、組み立てる前に知らせる。
+	let prepared = match &release.signing {
+		IosKeys::Manual {
+			profile,
+			widget_profile,
+			..
+		} => from_profiles(data, profile, widget_profile.as_deref(), work.path())?,
+		IosKeys::Automatic(account) => from_features(data, account, work.path())?,
+	};
+	let built = work.path().join("built");
 
-	// 識別子や App Group の足りないプロファイルは、組み立てる前に知らせる。
-	let groups = entitlements_from(
-		&release.profile,
-		data.identifier,
-		work.path(),
-		&entitlements,
-	)?;
+	super::apple::package(source, artifact, &built, data, false, true)?;
+	let payload = work.path().join("Payload");
+	let app = payload.join("Ruvo.app");
+
+	fs::create_dir(&payload)?;
+	fs::rename(built.join("Ruvo.app"), &app)?;
+	let plist = app.join("Info.plist");
+
+	device_settings(&plist, release.build_number)?;
+	fs::write(app.join("PrivacyInfo.xcprivacy"), PRIVACY)?;
+	let appex = app.join("PlugIns/RuvoWidgets.appex");
+
+	if extension {
+		let appex_plist = appex.join("Info.plist");
+
+		device_settings(&appex_plist, release.build_number)?;
+
+		// アプリと拡張機能が、表示データを置く場所を同じ名前で探す。
+		if let Some(group) = &prepared.group {
+			for target in [&plist, &appex_plist] {
+				run(Command::new("plutil")
+					.args(["-replace", "RuvoAppGroup", "-string", group])
+					.arg(target))?;
+			}
+		}
+	}
+
+	// 自動署名の書き出しは、権限を仮の署名から読み取る。
+	let identity = match &release.signing {
+		IosKeys::Manual {
+			identity,
+			profile,
+			widget_profile,
+		} => {
+			fs::copy(profile, app.join("embedded.mobileprovision"))?;
+
+			if let Some(profile) = widget_profile.as_deref().filter(|_| extension) {
+				fs::copy(profile, appex.join("embedded.mobileprovision"))?;
+			}
+
+			identity.as_str()
+		}
+		IosKeys::Automatic(_) => "-",
+	};
+
+	// 中の拡張機能は、本体より先に署名する。
+	if extension {
+		run(Command::new("codesign")
+			.args(["--force", "--sign", identity, "--entitlements"])
+			.arg(&prepared.widgets)
+			.arg(&appex))?;
+	}
+
+	sign(&app, identity, &prepared.app)?;
+	fs::create_dir(staging)?;
+	let archive = staging.join("Ruvo.xcarchive");
+	let automatic = matches!(release.signing, IosKeys::Automatic(_));
+
+	if automatic || release.submit.is_some() {
+		write_archive(&archive, &app, data, release.build_number, &prepared.team)?;
+	}
+
+	match &release.signing {
+		IosKeys::Manual { .. } => {
+			run(Command::new("ditto")
+				.args(["-c", "-k", "--keepParent"])
+				.arg(&payload)
+				.arg(staging.join("Ruvo.ipa")))?;
+		}
+		IosKeys::Automatic(account) => {
+			let options = work.path().join("export.plist");
+			let exported = work.path().join("export");
+
+			fs::write(&options, export_options(&account.team, false))?;
+			account.export(&archive, &options, &exported)?;
+			let ipa = fs::read_dir(&exported)?
+				.filter_map(Result::ok)
+				.map(|entry| entry.path())
+				.find(|path| path.extension().is_some_and(|extension| extension == "ipa"))
+				.context("xcodebuild did not create an IPA")?;
+
+			fs::copy(ipa, staging.join("Ruvo.ipa"))?;
+		}
+	}
+
+	// アーカイブは、送るときだけ残す。
+	if release.submit.is_none() && archive.is_dir() {
+		fs::remove_dir_all(&archive)?;
+	}
+
+	Ok(())
+}
+
+/// 指定のプロファイルから権限を取り出す。
+fn from_profiles(
+	data: &CompiledApp,
+	profile: &Path,
+	widget_profile: Option<&Path>,
+	work: &Path,
+) -> Result<Prepared> {
+	let entitlements = work.join("app.entitlements");
+	let groups = entitlements_from(profile, data.identifier, work, &entitlements)?;
 
 	// プロファイルにない権限は後から足せない。実機で必ず失敗するので、組み立てる前に知らせる。
 	if data.native.apple_sign_in {
@@ -68,17 +184,13 @@ pub(super) fn package(
 		);
 	}
 
-	let extension = !data.widgets.is_empty() || data.native.live_activities;
-	let widget_entitlements = work.path().join("widgets.entitlements");
+	let widget_entitlements = work.join("widgets.entitlements");
 	let mut group = None;
 
-	if extension {
-		let profile = release
-			.widget_profile
-			.as_deref()
-			.context("The extension profile is missing")?;
+	if !data.widgets.is_empty() || data.native.live_activities {
+		let profile = widget_profile.context("The extension profile is missing")?;
 		let identifier = format!("{}.widgets", data.identifier);
-		let shared = entitlements_from(profile, &identifier, work.path(), &widget_entitlements)?;
+		let shared = entitlements_from(profile, &identifier, work, &widget_entitlements)?;
 
 		if !data.widgets.is_empty() {
 			group = Some(
@@ -92,49 +204,112 @@ pub(super) fn package(
 		}
 	}
 
-	let built = work.path().join("built");
+	// 送るときのアーカイブに書くチーム。
+	let team = run(Command::new("/usr/libexec/PlistBuddy")
+		.args(["-c", "Print :com.apple.developer.team-identifier"])
+		.arg(&entitlements))
+	.unwrap_or_default();
 
-	super::apple::package(source, artifact, &built, data, false, true)?;
-	let payload = work.path().join("Payload");
-	let app = payload.join("Ruvo.app");
+	Ok(Prepared {
+		app: entitlements,
+		widgets: widget_entitlements,
+		group,
+		team,
+	})
+}
 
-	fs::create_dir(&payload)?;
-	fs::rename(built.join("Ruvo.app"), &app)?;
-	let plist = app.join("Info.plist");
+/// アプリが使う機能から権限を作る。App Group は `group.<appId>` にする。
+fn from_features(data: &CompiledApp, account: &Account, work: &Path) -> Result<Prepared> {
+	let team = &account.team;
+	let group = (!data.widgets.is_empty()).then(|| format!("group.{}", data.identifier));
+	let shared = group.as_ref().map_or_else(String::new, |group| {
+		format!(
+			"<key>com.apple.security.application-groups</key><array><string>{group}</string></array>"
+		)
+	});
+	let write = |path: &Path, identifier: &str, extra: &str| {
+		fs::write(
+			path,
+			format!(
+				r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+<key>application-identifier</key><string>{team}.{identifier}</string>
+<key>com.apple.developer.team-identifier</key><string>{team}</string>
+<key>get-task-allow</key><false/>
+<key>keychain-access-groups</key><array><string>{team}.{identifier}</string></array>
+{shared}{extra}
+</dict>
+</plist>
+"#
+			),
+		)
+	};
+	let mut extra = String::new();
 
-	device_settings(&plist, release.build_number)?;
-	fs::write(app.join("PrivacyInfo.xcprivacy"), PRIVACY)?;
-	fs::copy(&release.profile, app.join("embedded.mobileprovision"))?;
-
-	if let Some(profile) = release.widget_profile.as_deref().filter(|_| extension) {
-		let appex = app.join("PlugIns/RuvoWidgets.appex");
-		let appex_plist = appex.join("Info.plist");
-
-		device_settings(&appex_plist, release.build_number)?;
-		fs::copy(profile, appex.join("embedded.mobileprovision"))?;
-
-		// アプリと拡張機能が、表示データを置く場所を同じ名前で探す。
-		if let Some(group) = &group {
-			for target in [&plist, &appex_plist] {
-				run(Command::new("plutil")
-					.args(["-replace", "RuvoAppGroup", "-string", group])
-					.arg(target))?;
-			}
-		}
-
-		// 中の拡張機能は、本体より先に署名する。
-		run(Command::new("codesign")
-			.args(["--force", "--sign", &release.identity, "--entitlements"])
-			.arg(&widget_entitlements)
-			.arg(&appex))?;
+	if data.native.apple_sign_in {
+		extra += "<key>com.apple.developer.applesignin</key><array><string>Default</string></array>";
 	}
 
-	sign(&app, &release.identity, &entitlements)?;
-	fs::create_dir(staging)?;
+	if data.native.push {
+		extra += "<key>aps-environment</key><string>production</string>";
+	}
+
+	let app = work.join("app.entitlements");
+	let widgets = work.join("widgets.entitlements");
+
+	write(&app, data.identifier, &extra)?;
+	write(&widgets, &format!("{}.widgets", data.identifier), "")?;
+
+	Ok(Prepared {
+		app,
+		widgets,
+		group,
+		team: team.clone(),
+	})
+}
+
+/// Xcode が書き出しと送信に使う形のアーカイブを作る。
+fn write_archive(
+	archive: &Path,
+	app: &Path,
+	data: &CompiledApp,
+	build_number: u32,
+	team: &str,
+) -> Result<()> {
+	let applications = archive.join("Products/Applications");
+	let identifier = escape(data.identifier);
+	let version = escape(data.version);
+	let date = run(Command::new("date").args(["-u", "+%Y-%m-%dT%H:%M:%SZ"]))?;
+
+	fs::create_dir_all(&applications)?;
 	run(Command::new("ditto")
-		.args(["-c", "-k", "--keepParent"])
-		.arg(&payload)
-		.arg(staging.join("Ruvo.ipa")))?;
+		.arg(app)
+		.arg(applications.join("Ruvo.app")))?;
+	fs::write(
+		archive.join("Info.plist"),
+		format!(
+			r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>ApplicationProperties</key>
+	<dict>
+		<key>ApplicationPath</key><string>Applications/Ruvo.app</string>
+		<key>CFBundleIdentifier</key><string>{identifier}</string>
+		<key>CFBundleShortVersionString</key><string>{version}</string>
+		<key>CFBundleVersion</key><string>{build_number}</string>
+		<key>SigningIdentity</key><string>-</string>
+		<key>Team</key><string>{team}</string>
+	</dict>
+	<key>ArchiveVersion</key><integer>2</integer>
+	<key>CreationDate</key><date>{date}</date>
+	<key>Name</key><string>Ruvo</string>
+	<key>SchemeName</key><string>Ruvo</string>
+</dict>
+</plist>
+"#
+		),
+	)?;
 	Ok(())
 }
 

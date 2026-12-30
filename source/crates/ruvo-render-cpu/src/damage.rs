@@ -6,12 +6,12 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ruvo_platform::{Brush, Command, ImageId, RoundedRect, Scene};
+use ruvo_platform::{Brush, Command, FillRule, ImageId, RoundedRect, Scene, VectorPath};
 use vello_cpu::kurbo::Affine;
 
 use crate::bounds::{Area, Fonts, cover};
 use crate::project;
-use crate::shapes::{affine, rect};
+use crate::shapes::{affine, rect, vector_extent};
 use crate::workspace::{Workspace, closing};
 
 /// 命令の数が違うときに、対応する命令を探す距離。
@@ -21,10 +21,17 @@ const MAX_AREAS: usize = 4;
 /// まとめると増えてもよい画素の数。範囲を分けるごとに、これに近い固定の手間がかかる。
 const SLACK: usize = 1024;
 
+/// 切り抜く形。
+#[derive(Debug, PartialEq)]
+enum ClipShape {
+	Rounded(RoundedRect),
+	Path(Arc<VectorPath>, FillRule),
+}
+
 /// 有効な切り抜きの重なり。
 #[derive(Debug)]
 struct Clip {
-	shape: RoundedRect,
+	shape: ClipShape,
 	transform: Affine,
 	/// 外側の切り抜きも含めて、描ける範囲。
 	area: Area,
@@ -113,7 +120,7 @@ impl Walk {
 		while index < commands.len() {
 			if matches!(
 				commands[index],
-				Command::PushFilter(_) | Command::PushProjection { .. }
+				Command::PushFilter(_) | Command::PushProjection { .. } | Command::PushMask(_)
 			) {
 				index = self.group(commands, index, whole, fonts) + 1;
 				continue;
@@ -142,6 +149,8 @@ impl Walk {
 		let area = match &commands[start] {
 			Command::PushFilter(filters) => Workspace::new(inner, filters, transform, limit, fonts)
 				.map_or(Area::default(), |space| space.shown),
+			Command::PushMask(_) => Workspace::new(inner, &[], transform, limit, fonts)
+				.map_or(Area::default(), |space| space.shown),
 			Command::PushProjection { area, matrix } => {
 				project::touched(&project::placed(transform, matrix), *area, limit)
 			}
@@ -169,7 +178,11 @@ impl Walk {
 				self.close(index);
 			}
 			Command::PushClip(shape) => {
-				self.push_clip(*shape, transform, whole);
+				self.push_clip(ClipShape::Rounded(*shape), transform, whole);
+				self.open(index, None);
+			}
+			Command::PushClipPath { path, rule } => {
+				self.push_clip(ClipShape::Path(path.clone(), *rule), transform, whole);
 				self.open(index, None);
 			}
 			Command::PopClip => {
@@ -200,14 +213,20 @@ impl Walk {
 	}
 
 	/// 切り抜きを重ねる。
-	fn push_clip(&mut self, shape: RoundedRect, transform: Affine, whole: Area) {
+	fn push_clip(&mut self, shape: ClipShape, transform: Affine, whole: Area) {
 		let outer = self.clips.last().cloned();
 		let limit = outer.as_ref().map_or(whole, |clip| clip.area);
+		let bounds = match &shape {
+			ClipShape::Rounded(shape) => Some(rect(shape.rect)),
+			ClipShape::Path(path, _) => vector_extent(path),
+		};
 
 		self.clips.push(Arc::new(Clip {
 			shape,
 			transform,
-			area: cover(rect(shape.rect), transform, 1.0, limit),
+			area: bounds.map_or(Area::default(), |bounds| {
+				cover(bounds, transform, 1.0, limit)
+			}),
 			outer,
 		}));
 	}
@@ -290,15 +309,21 @@ impl Side<'_> {
 						| Command::Image { .. }
 						| Command::Glyphs(_)
 						| Command::Fill {
-							brush: Brush::Linear { .. } | Brush::Radial { .. },
+							brush: Brush::Linear { .. }
+								| Brush::Radial { .. }
+								| Brush::Conic { .. },
 							..
 						}
 						| Command::Path {
-							brush: Brush::Linear { .. } | Brush::Radial { .. },
+							brush: Brush::Linear { .. }
+								| Brush::Radial { .. }
+								| Brush::Conic { .. },
 							..
 						}
 						| Command::Stroke {
-							brush: Brush::Linear { .. } | Brush::Radial { .. },
+							brush: Brush::Linear { .. }
+								| Brush::Radial { .. }
+								| Brush::Conic { .. },
 							..
 						}
 				)

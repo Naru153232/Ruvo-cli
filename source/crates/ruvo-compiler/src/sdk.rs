@@ -268,6 +268,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/device/window.ts"),
 	),
 	(
+		"ruvo/settings",
+		"settings.ts",
+		include_str!("../../../packages/ruvo/src/device/settings.ts"),
+	),
+	(
 		"ruvo/screen",
 		"screen.ts",
 		include_str!("../../../packages/ruvo/src/device/screen.ts"),
@@ -528,6 +533,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/pressable.ts"),
 	),
 	(
+		"ruvo/touchable",
+		"touchable.ts",
+		include_str!("../../../packages/ruvo/src/components/touchable.ts"),
+	),
+	(
 		"ruvo/pan-responder",
 		"pan-responder.ts",
 		include_str!("../../../packages/ruvo/src/core/pan-responder.ts"),
@@ -718,6 +728,16 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/refresh.ts"),
 	),
 	(
+		"ruvo/animated",
+		"animated.ts",
+		include_str!("../../../packages/ruvo/src/components/animated.ts"),
+	),
+	(
+		"ruvo/modal-events",
+		"modal-events.ts",
+		include_str!("../../../packages/ruvo/src/components/modal-events.ts"),
+	),
+	(
 		"ruvo/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/ruvo/src/components/overlay.ts"),
@@ -818,9 +838,19 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/core/reactive.ts"),
 	),
 	(
+		"ruvo/references",
+		"references.ts",
+		include_str!("../../../packages/ruvo/src/core/references.ts"),
+	),
+	(
 		"ruvo/render",
 		"render.ts",
 		include_str!("../../../packages/ruvo/src/core/render.ts"),
+	),
+	(
+		"ruvo/render-pass",
+		"render-pass.ts",
+		include_str!("../../../packages/ruvo/src/core/render-pass.ts"),
 	),
 	(
 		"ruvo/runtime",
@@ -917,6 +947,7 @@ fn implementation(
 		) => Some("ruvo/display"),
 		("ruvo", "SectionList") => Some("ruvo/section-list"),
 		("ruvo", "Pressable") => Some("ruvo/pressable"),
+		("ruvo", "TouchableOpacity" | "TouchableHighlight") => Some("ruvo/touchable"),
 		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),
 		("ruvo", "GlassPanel") => Some("ruvo/glass-panel"),
 		("ruvo", "BottomTab") => Some("ruvo/bottom-tab"),
@@ -956,6 +987,7 @@ fn implementation(
 		("ruvo", "PageControl" | "SegmentedControl" | "Stepper") => Some("ruvo/choice-controls"),
 		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
 		("ruvo", "SplashView") => Some("ruvo/splash"),
+		("ruvo", "Animated") => Some("ruvo/animated"),
 		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
 		("ruvo", "DateTimePicker" | "MultiDatePicker") => Some("ruvo/date-time-picker"),
 		("ruvo", "WheelPicker") => Some("ruvo/wheel-picker"),

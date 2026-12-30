@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	Tidak 
 Update the ruvo CLI itself to the latest version	Perbarui CLI ruvo itu sendiri ke versi terbaru
 Another ruvo comes first on PATH, so the version you run does not change	Ada ruvo lain yang lebih dulu di PATH, sehingga versi yang Anda jalankan tidak berubah
 Remove the ones you do not use, then open a new terminal	Hapus yang tidak Anda pakai, lalu buka terminal baru
+Removed ruvo {} at {}. Using ruvo {} at {}	ruvo {} di {} telah dihapus. Memakai ruvo {} di {}
+Could not remove the old ruvo at {}. Run: {}	Tidak dapat menghapus ruvo lama di {}. Jalankan: {}
+If the old version still runs, open a new terminal	Jika versi lama masih berjalan, buka terminal baru
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Perbarui dengan cara yang sama seperti saat memasang: npm install -g, bun add -g, pnpm add -g, atau yarn global add, dengan @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Sumber Ruvo yang dipakai untuk membangun ruvo ini sudah tidak ada. Jalankan cargo uninstall ruvo-cli, lalu npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Jalankan di {}: git pull, lalu cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	Tidak dapat memperbarui berkas lock: {}
 Cannot read package.json	Tidak dapat membaca package.json
 Private folder inside the project for the JS source map and the file digests of this build	Folder privat di dalam proyek untuk source map JS dan hash berkas dari build ini
 Choose a --symbols folder outside the output so it is not distributed	Pilih folder di luar keluaran untuk --symbols agar tidak ikut didistribusikan
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Tekan r untuk memuat ulang, R untuk memulai ulang aplikasi, c untuk kompilasi ulang, h untuk bantuan, q untuk keluar
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	Tekan r untuk memuat ulang, R untuk kompilasi ulang dan memulai ulang aplikasi, c untuk kompilasi ulang, h untuk bantuan, q untuk keluar
 r: reload the screen from the start	r: muat ulang layar dari awal
-R: restart the app	R: mulai ulang aplikasi
+R: recompile everything and restart the app	R: kompilasi ulang semuanya dan mulai ulang aplikasi
 c: recompile everything and reload	c: kompilasi ulang semuanya dan muat ulang
 q: quit	q: keluar
 Reloading	Memuat ulang
-Restarting the app	Memulai ulang aplikasi
+Recompiling everything and restarting the app	Mengompilasi ulang semuanya dan memulai ulang aplikasi
 Recompiling everything	Mengompilasi ulang semuanya
 Recompiled in {:.0} ms	Kompilasi ulang selesai dalam {} ms
 No Engine is connected	Tidak ada Engine yang tersambung
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Pengelola paket untuk dependensi aplikasi (bawaan: dikenali dari package.json dan file lock)
 Preparing the Yarn PnP packages for Ruvo	Menyiapkan paket Yarn PnP untuk Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Tidak dapat menyiapkan paket Yarn PnP. Jalankan yarn install lalu coba lagi
+Upload the release build to App Store Connect or Google Play	Unggah build rilis ke App Store Connect atau Google Play
+Google Play track to upload to	Track Google Play tujuan unggahan
+Submitted to the store	Sudah dikirim ke toko
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	Kunci API App Store Connect memerlukan signing.ios.apiKey, apiKeyId, dan apiIssuerId
+The Apple team ID must be 10 letters and digits	ID tim Apple harus 10 huruf dan angka
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Masuk ke Xcode, atau atur signing.ios.teamId di ruvo.config.ts
+Enter the email address of your Apple Developer account:	Masukkan alamat email akun Apple Developer Anda:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Di Xcode, buka Settings > Accounts lalu masuk. Cukup sekali saja
+Type ok after signing in:	Ketik ok setelah masuk:
+Set signing.ios.teamId in ruvo.config.ts	Atur signing.ios.teamId di ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	Masukkan ID tim Apple Anda (developer.apple.com, Membership details):
+Enter the number of the team to use:	Masukkan nomor tim yang akan dipakai:
+Enter a number from the list	Masukkan nomor dari daftar
+xcodebuild failed. {}	xcodebuild gagal. {}
+Cannot run xcodebuild. Install Xcode	Tidak dapat menjalankan xcodebuild. Pasang Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	Unggahan gagal. Aplikasi harus dibuat dulu di App Store Connect dengan appId yang sama
+xcodebuild did not create an IPA	xcodebuild tidak membuat IPA
+Cannot run keytool. Install a JDK	Tidak dapat menjalankan keytool. Pasang JDK
+keytool could not create the upload key	keytool tidak dapat membuat kunci unggah
+Created a new upload key. Back up this folder, because updates need the same key:	Kunci unggah baru dibuat. Cadangkan folder ini, karena pembaruan memerlukan kunci yang sama:
+Enter the keystore password:	Masukkan sandi keystore:
+Cannot open the keystore with this password	Keystore tidak dapat dibuka dengan sandi ini
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Untuk mengirim ke Google Play, atur signing.android.serviceAccount di ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	Masukkan lokasi file JSON akun layanan Google Play:
+Cannot run java. Install a JDK	Tidak dapat menjalankan java. Pasang JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	Unggahan gagal. Buat dulu aplikasinya di Play Console dan beri akun layanan izin rilis
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Atur signing.ios.identity dan signing.ios.provisioningProfile keduanya, atau kosongkan keduanya untuk tanda tangan otomatis
+No answer was entered	Tidak ada jawaban yang dimasukkan

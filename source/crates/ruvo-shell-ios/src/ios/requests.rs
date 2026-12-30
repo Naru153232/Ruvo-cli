@@ -47,7 +47,15 @@ impl RootController {
 		self.sync_back(back);
 
 		let changed = requests.overlays.is_some();
-		let leaving = requests.overlays.map(|list| self.apply_overlays(list));
+		let mut sheet = None;
+		let leaving = requests.overlays.map(|mut list| {
+			sheet = super::sheet::take(&mut list);
+			self.apply_overlays(list)
+		});
+
+		if changed {
+			self.sync_sheet(sheet);
+		}
 
 		if let Some(time) = requests.wake {
 			self.schedule_wake(time);

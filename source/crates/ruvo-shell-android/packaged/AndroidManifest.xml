@@ -6,10 +6,8 @@
 	android:versionName="0.1.0">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
 	<!-- 音声、動画、Web のページ、PDF を https から読むアプリだけが通信の権限を持つ。 -->
-	<!-- RUVO_INTERNET -->
 	<!-- RUVO_LOCAL_NOTIFICATIONS -->
 	<!-- RUVO_APPROXIMATE_LOCATION -->
-	<!-- RUVO_NETWORK -->
 	<!-- RUVO_BIOMETRICS -->
 	<!-- RUVO_DEVICE -->
 	<application

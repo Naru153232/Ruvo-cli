@@ -37,6 +37,17 @@ export class WasmMemory {
 	}
 
 	/**
+	 * 呼び出し中だけバイト列を参照する。同じ素材を読むたびに複製しない。
+	 *
+	 * @param {number} pointer 先頭の番地
+	 * @param {number} length バイト数
+	 * @returns {Uint8Array<ArrayBuffer>} メモリを直接指すビュー
+	 */
+	readBytes(pointer, length) {
+		return new Uint8Array(this.exports.memory.buffer, pointer, length);
+	}
+
+	/**
 	 * バイト列を写し取る。呼び出しが終わった後も使える。
 	 *
 	 * @param {number} pointer 先頭の番地
@@ -44,7 +55,7 @@ export class WasmMemory {
 	 * @returns {Uint8Array<ArrayBuffer>} 複製
 	 */
 	copyBytes(pointer, length) {
-		return new Uint8Array(this.exports.memory.buffer, pointer, length).slice();
+		return this.readBytes(pointer, length).slice();
 	}
 
 	/**

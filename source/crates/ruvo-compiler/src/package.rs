@@ -32,7 +32,7 @@ impl UpdateSet {
 
 	/// 出力する SDK モジュールと同じ走査で配布用ホストの機能を決める。
 	pub fn package(&self, tree_shaking: bool, minify: bool) -> Result<AppBundle, Diagnostics> {
-		self.assemble(tree_shaking, minify, false)
+		self.package_configured(tree_shaking, minify, false, None)
 	}
 
 	/// [`Self::package`] と同じコードに、エラーの位置を調べるための対応表を添える。
@@ -41,18 +41,20 @@ impl UpdateSet {
 		tree_shaking: bool,
 		minify: bool,
 	) -> Result<AppBundle, Diagnostics> {
-		self.assemble(tree_shaking, minify, true)
+		self.package_configured(tree_shaking, minify, true, None)
 	}
 
-	/// 対応表を作るかどうかで、配布するコードは変わらない。
-	fn assemble(
+	/// 対応表の出力と外部画像の扱いを指定する。省略時は画像の参照から自動で判断する。
+	pub fn package_configured(
 		&self,
 		tree_shaking: bool,
 		minify: bool,
 		trace: bool,
+		remote_images: Option<bool>,
 	) -> Result<AppBundle, Diagnostics> {
 		let mut sections = Vec::new();
 		let mut features = NativeFeatures::default();
+		let mut remote = remote_images.unwrap_or(false);
 		let mut output = String::from("(() => {\n\"use strict\";\n");
 
 		output.push_str(RUNTIME);
@@ -90,24 +92,20 @@ impl UpdateSet {
 			features.native.mark(&module.id);
 			features.mark_code(&module.code);
 
-			// `Image` は `ruvo/network` なしで外の画像を取得するので、通信と展開の機能を入れる。
-			// `http://` は名前空間にも使うので、許したアプリだけで数える。
-			if !module.id.starts_with("ruvo")
-				&& (module.code.contains("https://")
-					|| (self.allow_http && module.code.contains("http://")))
-			{
-				features.network = true;
-				features.png = true;
-				features.jpeg = true;
-				features.gif = true;
-				features.webp = true;
-			}
 			features.native.app |= crate::native_code::is_native(&module.id);
 			output.push('[');
 			output.push_str(&crate::module::quote(&module.id));
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");
 			// 再読み込み用のキーと識別子は、配布するコードに残さない。
-			let code = crate::release::strip(&module.code);
+			let code = crate::release::strip(&module.code, |program| {
+				if remote_images.is_none()
+					&& !remote
+					&& !crate::resolve::is_sdk(&module.id)
+					&& (module.code.contains("Image") || module.code.contains("image"))
+				{
+					remote = crate::images::remote(program, self.allow_http);
+				}
+			});
 
 			if trace {
 				sections.push(Section {
@@ -119,6 +117,15 @@ impl UpdateSet {
 
 			output.push_str(&code);
 			output.push_str("\n}],\n");
+		}
+
+		// 外部の画像は実行時まで形式が分からない。同梱素材や通信 API の指定は常に残す。
+		if remote {
+			features.network = true;
+			features.png = true;
+			features.jpeg = true;
+			features.gif = true;
+			features.webp = true;
 		}
 
 		for asset in &self.assets {

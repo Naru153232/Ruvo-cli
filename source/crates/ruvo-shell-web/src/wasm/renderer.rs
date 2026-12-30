@@ -1,9 +1,4 @@
-//! 描画命令を Canvas 2D に渡す [`Renderer`] と、文字の計測。
-
-use ruvo_platform::msg;
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+//! 描画命令を Canvas 2D に渡す [`Renderer`]。
 
 use ruvo_platform::{
 	Brush, Color, Command, FillRule, Filter, LineCap, LineJoin, PathSegment, Projection, Rect,
@@ -11,110 +6,11 @@ use ruvo_platform::{
 };
 
 use super::ffi::{self, Shape};
-use crate::text::{FontFile, FontKey, FontMetrics, Measure, css_string};
+use super::fonts::FontTable;
+use crate::text::FontKey;
 
 /// 不透明度の違う2色の間を分ける数。
 const FADE_STEPS: u8 = 16;
-
-/// ブラウザ側に登録したフォントの番号。計測と描画で共有する。
-#[derive(Clone, Default)]
-pub struct FontTable(Rc<RefCell<Fonts>>);
-
-#[derive(Default)]
-struct Fonts {
-	ids: HashMap<FontKey, u32>,
-	/// 登録番号とその書体名。
-	families: Vec<(u32, String)>,
-	/// アプリが加えた書体の名前。CSS の `font-family` の形で、コンマで始まる。
-	fallback: String,
-}
-
-impl Fonts {
-	/// 消した書体を候補からも外し、古い CSS 文字列の番号を両側で手放す。
-	fn refresh(&mut self) {
-		let mut fallback = String::new();
-		let mut seen = HashSet::new();
-
-		for (_, name) in &self.families {
-			if seen.insert(name) {
-				fallback.push_str(name);
-			}
-		}
-
-		if self.fallback != fallback {
-			self.fallback = fallback;
-			self.ids.clear();
-			ffi::font_reset();
-		}
-	}
-}
-
-impl FontTable {
-	/// 番号を返す。初めてのフォントは登録する。
-	fn id(&self, font: &FontKey) -> u32 {
-		if let Some(id) = self.0.borrow().ids.get(font) {
-			return *id;
-		}
-
-		let mut fonts = self.0.borrow_mut();
-		// 指定した書体にない文字は、OS のフォントより先にアプリの書体で探す。
-		let id = ffi::font_register(&format!("{}{}", font.to_css(), fonts.fallback));
-
-		fonts.ids.insert(font.clone(), id);
-		id
-	}
-}
-
-impl Measure for FontTable {
-	/// `measureText` で測る。
-	fn width(&self, font: &FontKey, letter_spacing: f32, text: &str) -> f32 {
-		ffi::font_width(self.id(font), letter_spacing, text)
-	}
-
-	/// フォントが持つ高さを読む。
-	fn metrics(&self, font: &FontKey) -> FontMetrics {
-		let (ascent, descent) = ffi::font_metrics(self.id(font));
-
-		FontMetrics { ascent, descent }
-	}
-
-	/// すべての別名で登録する。
-	fn add_font(&self, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
-		self.add_font_for(0, file, bytes)
-	}
-
-	/// すべての別名を同じ素材の番号に関連付ける。
-	fn add_font_for(&self, key: u32, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
-		for family in &file.families {
-			if !ffi::font_add(key, family, &file.weight, file.italic, bytes) {
-				return Err(msg!("font.browser").to_owned());
-			}
-		}
-
-		let mut fonts = self.0.borrow_mut();
-		// 別名はどれも同じ書体なので、候補には1つだけ加える。
-		let entry = (key, format!(", {}", css_string(&file.families[0])));
-
-		if !fonts.families.contains(&entry) {
-			fonts.families.push(entry);
-			fonts.refresh();
-		}
-
-		Ok(())
-	}
-
-	/// 削除された素材の書体と、ほかの素材が使っていない代替候補を取り除く。
-	fn release_fonts(&self, keys: &[u32]) {
-		for key in keys {
-			ffi::font_release(*key);
-		}
-
-		let mut fonts = self.0.borrow_mut();
-
-		fonts.families.retain(|(key, _)| !keys.contains(key));
-		fonts.refresh();
-	}
-}
 
 pub struct CanvasRenderer {
 	fonts: FontTable,
@@ -124,6 +20,35 @@ impl CanvasRenderer {
 	/// 計測と同じフォントの一覧を使って作る。
 	pub fn new(fonts: FontTable) -> Self {
 		Self { fonts }
+	}
+
+	/// 命令を順に描く。マスクのあるまとまりは、閉じるときにマスクを描いて掛ける。
+	fn run(&self, commands: &[Command], depth: &mut Depth) {
+		let mut masks: Vec<&[Command]> = Vec::new();
+
+		for command in commands {
+			if !depth.follow(command) {
+				continue;
+			}
+
+			match command {
+				Command::PushMask(mask) => {
+					ffi::draw_push_opacity(1.0);
+					masks.push(mask);
+				}
+				Command::PopMask => {
+					let Some(mask) = masks.pop() else {
+						continue;
+					};
+
+					ffi::draw_begin_mask();
+					self.run(mask, depth);
+					ffi::draw_pop_opacity();
+					ffi::draw_pop_opacity();
+				}
+				_ => self.draw(command),
+			}
+		}
 	}
 
 	/// 命令を1つ描く。
@@ -172,6 +97,11 @@ impl CanvasRenderer {
 				ffi::draw_image(*id, &rect, &flatten(clip));
 			}
 			Command::PushClip(shape) => ffi::draw_push_clip(&flatten(shape)),
+			Command::PushClipPath { path, rule } => {
+				ffi::draw_push_clip_shape(&encode_path(path), *rule == FillRule::EvenOdd);
+			}
+			// マスクの命令を覚えている [`Self::run`] が描く。
+			Command::PushMask(_) | Command::PopMask => {}
 			Command::PushTransform(transform) => ffi::draw_push_transform(&transform.0),
 			Command::PopClip | Command::PopTransform => ffi::draw_pop(),
 			// 描画面の大きさを決める [`Depth`] が呼ぶ。
@@ -180,9 +110,23 @@ impl CanvasRenderer {
 			Command::PopOpacity => ffi::draw_pop_opacity(),
 			Command::PushFilter(filters) => ffi::draw_push_filter(&encode_filters(filters)),
 			Command::PopFilter => ffi::draw_pop_filter(),
-			Command::Backdrop { shape, filters } => {
+			Command::Backdrop {
+				shape,
+				filters,
+				outline,
+			} => {
 				ffi::draw_push_clip(&flatten(shape));
+
+				if let Some(outline) = outline {
+					ffi::draw_push_clip_path(&encode_path(outline));
+				}
+
 				ffi::draw_backdrop(&encode_filters(filters));
+
+				if outline.is_some() {
+					ffi::draw_pop();
+				}
+
 				ffi::draw_pop();
 			}
 		}
@@ -211,12 +155,7 @@ impl Renderer for CanvasRenderer {
 
 		let mut depth = Depth::new(scene);
 
-		for command in &scene.commands {
-			if depth.follow(command) {
-				self.draw(command);
-			}
-		}
-
+		self.run(&scene.commands, &mut depth);
 		Ok(())
 	}
 
@@ -328,7 +267,7 @@ fn draw_fill(shape: &RoundedRect, brush: &Brush) {
 
 	match brush {
 		Brush::Solid(color) => ffi::draw_fill(&shape, pack(*color)),
-		Brush::Linear { .. } | Brush::Radial { .. } => {
+		Brush::Linear { .. } | Brush::Radial { .. } | Brush::Conic { .. } => {
 			choose_brush(brush);
 			ffi::draw_shape(&shape);
 		}
@@ -345,13 +284,29 @@ fn choose_brush(brush: &Brush) {
 			radii,
 			stops,
 		} => (true, [center.x, center.y, radii.width, radii.height], stops),
+		Brush::Conic {
+			center,
+			angle,
+			stops,
+		} => {
+			let (offsets, colors) = pack_stops(stops);
+			// Canvas 2D では、右向きが0になる。
+			let angle = angle - std::f32::consts::FRAC_PI_2;
+
+			return ffi::draw_brush_conic((center.x, center.y), angle, &offsets, &colors);
+		}
 	};
-	let (offsets, colors): (Vec<f32>, Vec<u32>) = fade_stops(stops)
-		.into_iter()
-		.map(|(offset, color)| (offset, pack(color)))
-		.unzip();
+	let (offsets, colors) = pack_stops(stops);
 
 	ffi::draw_brush_gradient(is_radial, &place, &offsets, &colors);
+}
+
+/// 色の並びを、位置と、詰めた色に分ける。
+fn pack_stops(stops: &[(f32, Color)]) -> (Vec<f32>, Vec<u32>) {
+	fade_stops(stops)
+		.into_iter()
+		.map(|(offset, color)| (offset, pack(color)))
+		.unzip()
 }
 
 /// 不透明度の違う2色の間に、CSSと同じ混ぜ方の色を加える。

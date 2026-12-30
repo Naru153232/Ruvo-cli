@@ -17,6 +17,13 @@ pub fn template(value: &[Tok], cx: &Context<'_>) -> Option<TrackList> {
 		return Some(list);
 	}
 
+	if let Some((first, names)) = value.split_first()
+		&& first.is("subgrid")
+	{
+		list.subgrid = Some(subgrid_names(names, cx)?);
+		return Some(list);
+	}
+
 	for token in value {
 		let line = list.tracks.len();
 
@@ -49,6 +56,55 @@ pub fn template(value: &[Tok], cx: &Context<'_>) -> Option<TrackList> {
 		(list.repeat.as_ref()).is_none_or(|repeat| fixed(&repeat.tracks) && fixed(&list.tracks));
 
 	(valid && !is_empty).then_some(list)
+}
+
+/// `subgrid` の後の、線の名前の並びを読む。
+fn subgrid_names(value: &[Tok], cx: &Context<'_>) -> Option<SubgridNames> {
+	let mut names = SubgridNames::default();
+
+	for token in value {
+		let (name, args) = match token {
+			Tok::Names(line) => {
+				names.lines.push(line.clone());
+				continue;
+			}
+			Tok::Func(name, args) => (name, args),
+			_ => return None,
+		};
+		let [count, Tok::Comma, lines @ ..] = &args[..] else {
+			return None;
+		};
+		let lines: Vec<Vec<Rc<str>>> = lines
+			.iter()
+			.map(|token| match token {
+				Tok::Names(line) => Some(line.clone()),
+				_ => None,
+			})
+			.collect::<Option<_>>()?;
+
+		if &**name != "repeat" || lines.is_empty() {
+			return None;
+		}
+
+		if count.is("auto-fill") {
+			if names.repeat.is_some() {
+				return None;
+			}
+
+			names.repeat = Some((names.lines.len(), lines));
+			continue;
+		}
+
+		for _ in 0..positive_integer(count, cx)?.min(MAX_TRACKS) {
+			if names.lines.len() > MAX_TRACKS {
+				break;
+			}
+
+			names.lines.extend(lines.iter().cloned());
+		}
+	}
+
+	Some(names)
 }
 
 /// `repeat()` の引数を読み、`list` に加える。

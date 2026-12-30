@@ -4,7 +4,7 @@
 use crate::script::{Import, Script};
 use crate::{UiCounts, WidgetDefinition};
 
-const MAGIC: &str = "ruvo-compiler-cache 2";
+const MAGIC: &str = "ruvo-compiler-cache 3";
 
 /// 変換結果を決める入力。保存した値と完全に一致したときだけ再利用する。
 pub(super) struct Input<'a> {
@@ -65,6 +65,11 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 	for import in &script.imports {
 		field(&mut body, &import.specifier);
 		field(&mut body, &import.id);
+		field(&mut body, if import.exported.is_some() { "1" } else { "0" });
+
+		if let Some(name) = &import.exported {
+			field(&mut body, name);
+		}
 	}
 
 	field(&mut body, &script.widgets.len().to_string());
@@ -165,8 +170,8 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 	let ui = ui(reader.field()?)?;
 	let count: usize = reader.field()?.parse().ok()?;
 
-	// 1 件は指定子と解決先で 6 バイト以上になる。件数が壊れていれば確保せずに外す。
-	if count > reader.rest.len() / 6 {
+	// 指定子、解決先、公開名の有無で 1 件は 10 バイト以上。件数が壊れていれば確保せずに外す。
+	if count > reader.rest.len() / 10 {
 		return None;
 	}
 
@@ -176,6 +181,11 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 		imports.push(Import {
 			specifier: reader.field()?.to_string(),
 			id: reader.field()?.to_string(),
+			exported: if reader.flag()? {
+				Some(reader.field()?.into())
+			} else {
+				None
+			},
 		});
 	}
 
@@ -235,6 +245,7 @@ mod tests {
 			imports: vec![Import {
 				specifier: "./b".to_string(),
 				id: "src/b.ts".to_string(),
+				exported: None,
 			}],
 			widgets: vec![WidgetDefinition {
 				name: "today".to_string(),
@@ -279,6 +290,7 @@ mod tests {
 		assert_eq!(script.imports.len(), 1);
 		assert_eq!(script.imports[0].specifier, "./b");
 		assert_eq!(script.imports[0].id, "src/b.ts");
+		assert_eq!(script.imports[0].exported, None);
 		assert_eq!(script.widgets.len(), 1);
 		assert_eq!(script.widgets[0].name, "today");
 		assert_eq!(script.widgets[0].title, "今日");

@@ -4,7 +4,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use super::names::{LineMap, resolve};
-use super::placement::{Edge, Flow, Placement, Span, place_items};
+use super::placement::{Edge, Flow, Placement, Span, clamp_edges, place_items};
+use super::subgrid::Inherited;
 use super::tracks::{Track, total};
 use crate::css::grid::{
 	AutoRepeat, Breadth, GridLine, GridStyle, LineName, MAX_NAMES, MAX_TRACKS, TrackList, TrackSize,
@@ -85,6 +86,25 @@ impl Positions {
 		Self(positions.collect())
 	}
 
+	/// 決まっている始まりと終わりから作る。
+	pub fn from_lines(lines: Vec<(f32, f32)>) -> Self {
+		Self(lines)
+	}
+
+	/// 範囲の中のそれぞれの位置を、範囲の端から測って返す。`flipped` なら終わりから数える。
+	pub fn within(&self, span: Span, flipped: bool) -> Vec<(f32, f32)> {
+		let (from, size) = self.area(span);
+		let own = self.0[span.start..span.end()].iter();
+		let lines = own.map(|(start, end)| (start - from, end - from));
+
+		match flipped {
+			true => (lines.rev())
+				.map(|(start, end)| (size - end, size - start))
+				.collect(),
+			false => lines.collect(),
+		}
+	}
+
 	/// 最後の列か行の終わりを返す。
 	pub fn end(&self) -> f32 {
 		self.0.last().map_or(0.0, |(_, end)| *end)
@@ -148,6 +168,35 @@ fn expand(list: &TrackList, room: Room, gap: f32) -> Expanded {
 	let names = expand_names(list, repeat, len);
 
 	Expanded { tracks, names, fit }
+}
+
+/// 親から使う列か行を作る。大きさは親が決めるので、中身に合わせるものとして扱う。
+fn inherit(list: &TrackList, inherited: &Inherited) -> Expanded {
+	let own = list.subgrid.as_ref();
+	let mut names = own.map_or(Vec::new(), |own| own.names(inherited.count));
+
+	names.extend(inherited.names.iter().cloned());
+
+	Expanded {
+		tracks: vec![TrackSize::AUTO; inherited.count],
+		names,
+		fit: 0..0,
+	}
+}
+
+/// 線の名前を書いた `subgrid` が、範囲を書かずに置かれるとき、名前の数に合う範囲にする。
+fn named_span(edges: [Edge; 2], item: &LayoutStyle, axis: usize) -> [Edge; 2] {
+	let Some(lines) = item.subgrid(axis).map(|own| own.lines.len()) else {
+		return edges;
+	};
+
+	match edges {
+		[Edge::Auto, Edge::Line(end)] if lines > 2 => [Edge::Span(lines - 1), Edge::Line(end)],
+		[start, Edge::Auto] if lines > 2 && !matches!(start, Edge::Span(_)) => {
+			[start, Edge::Span(lines - 1)]
+		}
+		edges => edges,
+	}
 }
 
 /// 線の名前の番号を、`len` 個の列か行を挿入した後の番号にする。
@@ -232,37 +281,62 @@ impl GridLines {
 
 impl Plan {
 	/// 列と行を展開し、子を置く。
-	pub fn new(style: &LayoutStyle, items: &[&LayoutStyle], rooms: [Room; 2]) -> Self {
+	/// `inherited` は、`subgrid` が親から使う列と行。
+	pub fn new(
+		style: &LayoutStyle,
+		items: &[&LayoutStyle],
+		rooms: [Room; 2],
+		inherited: &[Option<Rc<Inherited>>; 2],
+	) -> Self {
 		let grid = style.grid.clone().unwrap_or_default();
 		let gap = |axis: usize| {
 			let gap = [style.column_gap, style.row_gap][axis];
 
 			gap.resolve(rooms[axis].size.unwrap_or(0.0))
 		};
-		let columns = expand(&grid.columns, rooms[0], gap(0));
-		let rows = expand(&grid.rows, rooms[1], gap(1));
-		// 領域が、書かれた列や行より多くを使うこともある。
-		let counts = [
-			columns.tracks.len().max(grid.areas.size[0]),
-			rows.tracks.len().max(grid.areas.size[1]),
-		];
+		let expanded = |axis: usize| {
+			let list = [&grid.columns, &grid.rows][axis];
+
+			match &inherited[axis] {
+				Some(inherited) => inherit(list, inherited),
+				None => expand(list, rooms[axis], gap(axis)),
+			}
+		};
+		let (columns, rows) = (expanded(0), expanded(1));
+		// 領域が、書かれた列や行より多くを使うこともある。親から使う列や行は増やせない。
+		let count = |axis: usize, tracks: &[TrackSize]| match inherited[axis] {
+			Some(_) => tracks.len(),
+			None => tracks.len().max(grid.areas.size[axis]),
+		};
+		let counts = [count(0, &columns.tracks), count(1, &rows.tracks)];
 		let maps = [
 			LineMap::new(&columns.names, &grid.areas, 0, counts[0]),
 			LineMap::new(&rows.names, &grid.areas, 1, counts[1]),
 		];
 		let edges: Vec<_> = (items.iter())
 			.map(|item| {
-				[
-					resolve(&item.grid_column, &maps[0]),
-					resolve(&item.grid_row, &maps[1]),
-				]
+				[0, 1].map(|axis| {
+					let lines = [&item.grid_column, &item.grid_row][axis];
+					let edges = named_span(resolve(lines, &maps[axis]), item, axis);
+
+					match inherited[axis] {
+						Some(_) => clamp_edges(edges, counts[axis]),
+						None => edges,
+					}
+				})
 			})
 			.collect();
 		let flow = Flow {
 			column: grid.column_flow,
 			dense: grid.dense,
 		};
-		let placement = place_items(&edges, counts, flow);
+		let mut placement = place_items(&edges, counts, flow);
+
+		for axis in [0, 1] {
+			if inherited[axis].is_some() {
+				placement.confine(axis, counts[axis]);
+			}
+		}
 
 		Self {
 			style: grid,
@@ -271,6 +345,46 @@ impl Plan {
 			fit: [columns.fit, rows.fit],
 			maps,
 		}
+	}
+
+	/// `subgrid` の子が使う範囲の、線の名前を返す。番号は範囲の始まりから数え、`flipped` なら
+	/// 終わりから数える。領域は、範囲に入る部分の端の線に名前を付ける。
+	pub fn names_within(&self, axis: usize, span: Span, flipped: bool) -> Vec<LineName> {
+		let from = span.start as i32 - self.placement.before[axis] as i32;
+		let to = from + span.len as i32;
+		let mut names = self.maps[axis].within(from, to);
+
+		for (name, area) in &self.style.areas.named {
+			let [start, end] = area[axis].map(|line| line as i32);
+
+			if start < to && end > from {
+				let edges = [("start", start.max(from)), ("end", end.min(to))];
+
+				names.extend(edges.map(|(side, line)| {
+					let line = (line - from) as usize;
+
+					(line, Rc::from(format!("{name}-{side}")))
+				}));
+			}
+		}
+
+		if flipped {
+			for (line, name) in &mut names {
+				*line = span.len - *line;
+
+				// 並ぶ向きが反対なら、領域の始まりと終わりも入れ替わる。
+				if let Some(base) = name.strip_suffix("-start") {
+					*name = Rc::from(format!("{base}-end"));
+				} else if let Some(base) = name.strip_suffix("-end") {
+					*name = Rc::from(format!("{base}-start"));
+				}
+			}
+		}
+
+		// 同じ指定を等しいと判定できるように、順番をそろえる。
+		names.sort();
+		names.dedup();
+		names
 	}
 
 	/// 高さが決まると大きさが変わりうる、割合か `fr` の行や間隔があるかを返す。

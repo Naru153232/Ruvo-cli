@@ -8,7 +8,9 @@ use std::rc::Rc;
 use ruvo_platform::{JsEngine, LogLevel, NodeId, Platform, Size, TextSystem, VectorImage};
 use ruvo_protocol::{ASSET_PREFIX, Asset};
 
+use crate::css::font_face::FaceSource;
 use crate::engine::Engine;
+use crate::fonts::WantedFace;
 use crate::svg;
 use crate::tree::{ImageOwner, ImageState};
 
@@ -21,12 +23,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if full {
 				// 切断中の削除は差分に出てこないので、再接続時に現行の一覧と照合する。
 				self.assets.retain(|id, _| active.contains(id.as_str()));
+				self.file_vectors
+					.retain(|id, _| active.contains(id.as_str()));
 				self.font_assets.retain(&active);
 			} else {
 				for id in removed {
 					// 差し替えも含むときは、登録に成功するまで旧版を残す。
 					if !active.contains(id.as_str()) {
 						self.assets.remove(id);
+						self.file_vectors.remove(id);
 						self.font_assets.remove(id);
 					}
 				}
@@ -54,6 +59,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			} else if self.assets.get(&id).is_none_or(|file| **file != data) {
 				let source = format!("{ASSET_PREFIX}{id}");
 
+				self.file_vectors.remove(&id);
 				self.assets.insert(id, data.into());
 				self.reload_images(&source);
 			}
@@ -62,6 +68,40 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 改名や複数の差し替えもあるので、全件を処理してから一度だけ配置し直す。
 		if self.font_assets.release_unused(&mut self.text) || added {
 			self.invalidate_fonts();
+		}
+
+		self.sync_font_faces();
+	}
+
+	/// 登録する `@font-face` を、今のスタイルと届いた素材に合わせる。
+	pub(crate) fn sync_font_faces(&mut self) {
+		let wanted = (self.styles.font_faces(&self.viewport))
+			.map(|rule| {
+				let mut files = Vec::new();
+				let mut locals = Vec::new();
+
+				for source in &rule.sources {
+					match source {
+						FaceSource::Asset(id) => files.extend(self.font_assets.key(id)),
+						FaceSource::Local(name) => locals.push(name.clone()),
+					}
+				}
+
+				WantedFace {
+					face: rule.face.clone(),
+					files,
+					locals,
+				}
+			})
+			.collect();
+
+		if let Some(errors) = self.font_assets.set_faces(&mut self.text, wanted) {
+			for message in errors {
+				self.log(LogLevel::Error, &message);
+			}
+
+			self.invalidate_fonts();
+			self.dirty = true;
 		}
 	}
 
@@ -196,6 +236,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if source.starts_with("ruvo-photo:") {
 			if let Some(frame) = self.camera.frame(source) {
 				self.platform.load_camera_image(id, frame);
+			} else {
+				self.image_result(id, None);
 			}
 
 			return;
@@ -212,21 +254,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return self.platform.load_image(id, source);
 		};
 
-		if is_svg(asset)
-			&& let Some(data) = self.assets.get(asset)
-		{
-			let keeps_ratio = svg::file_keeps_ratio(data);
-
-			if let Some((_, image)) = self.image_mut(id) {
-				image.keeps_ratio = keeps_ratio;
-			}
-		}
-
-		if is_svg(asset)
-			&& let Some(data) = self.assets.get(asset)
-			&& let Some(result) = self.platform.read_svg(data)
-		{
-			return self.show_vector(id, asset, result);
+		if is_svg(asset) && self.load_svg_file(id, asset) {
+			return;
 		}
 
 		let problem = match self.assets.get(asset) {
@@ -241,15 +270,33 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.log(LogLevel::Error, &message);
 	}
 
-	/// SVG から作った描画命令を要素に持たせる。描けない部分があれば警告する。
-	fn show_vector(&mut self, id: u64, asset: &str, result: Result<VectorImage, String>) {
+	/// 同一世代の素材を一度だけ展開する。ブラウザなどが非同期で読む場合は通常の依頼を続ける。
+	fn load_svg_file(&mut self, id: u64, asset: &str) -> bool {
+		if let Some((ratio, image)) = self.file_vectors.get(asset)
+			&& let Some(image) = image.upgrade()
+		{
+			self.show_vector(id, *ratio, image);
+			return true;
+		}
+
+		let Some(data) = self.assets.get(asset) else {
+			return false;
+		};
+		let ratio = svg::file_keeps_ratio(data);
+		let Some(result) = self.platform.read_svg(data) else {
+			if let Some((_, state)) = self.image_mut(id) {
+				state.keeps_ratio = ratio;
+			}
+			return false;
+		};
 		let image = match result {
-			Ok(image) => image,
+			Ok(image) => Rc::new(image),
 			Err(error) => {
 				let message = format!("Cannot load the image: {asset}: {error}");
 
 				self.image_result(id, None);
-				return self.log(LogLevel::Error, &message);
+				self.log(LogLevel::Error, &message);
+				return true;
 			}
 		};
 
@@ -260,11 +307,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.log(LogLevel::Warn, &message);
 		}
 
+		self.file_vectors
+			.insert(asset.to_owned(), (ratio, Rc::downgrade(&image)));
+		self.show_vector(id, ratio, image);
+		true
+	}
+
+	/// 命令だけを共有し、大きさと読み込みの通知は画像ごとに反映する。
+	fn show_vector(&mut self, id: u64, ratio: bool, image: Rc<VectorImage>) {
 		if let Some((node, state)) = self.image_mut(id) {
 			let size = image.size;
 
+			state.keeps_ratio = ratio;
 			state.size = Some(size);
-			state.vector = Some(Rc::new(image));
+			state.vector = Some(image);
 			self.mark_image(node);
 			self.image_result(id, Some(size));
 		}

@@ -68,41 +68,55 @@ export function deviceError(error: unknown): DeviceError {
 
 /** その場での中止は実行前に反映し、完了と中止が重なっても結果を一度だけ返す。 */
 export function task<T>(start: Start<T>): DeviceTask<T> {
-	let done = false;
+	let launch: Start<T> | undefined = start;
 	let stop: void | (() => void);
-	let rejectTask: Fail;
+	let rejectTask: Fail | undefined;
+	let cancelled = false;
+
+	/** 完了した Promise を保持しても、入力や中止処理を一緒に残さない。 */
+	function clear(): void {
+		launch = undefined;
+		stop = undefined;
+		rejectTask = undefined;
+	}
+
 	const promise = new Promise<T>((resolve, reject) => {
 		/** 成功結果を確定する。 */
 		function finish(value: T): void {
-			if (done) {
+			if (!rejectTask) {
 				return;
 			}
 
-			done = true;
-			stop = undefined;
+			clear();
 			resolve(value);
 		}
 		/** 失敗を確定する。 */
 		function fail(error: DeviceError): void {
-			if (done) {
+			if (!rejectTask) {
 				return;
 			}
 
-			done = true;
-			stop = undefined;
+			clear();
 			reject(error);
 		}
 		rejectTask = fail;
 		Promise.resolve().then(() => {
-			if (done) {
+			const begin = launch;
+
+			if (!begin) {
 				return;
 			}
 
-			try {
-				const release = start(finish, fail);
+			launch = undefined;
 
-				if (!done) {
+			try {
+				const release = begin(finish, fail);
+
+				if (rejectTask) {
 					stop = release;
+				} else if (cancelled) {
+					// 開始処理の中から中止された場合は、戻ってきた時点で停止する。
+					release?.();
 				}
 			} catch (error) {
 				fail(deviceError(error));
@@ -112,12 +126,13 @@ export function task<T>(start: Start<T>): DeviceTask<T> {
 
 	/** 中止後に届く遅い結果は捨てる。確定済みの更新は巻き戻さない。 */
 	function cancel(): void {
-		if (done) {
+		if (!rejectTask) {
 			return;
 		}
 
 		const release = stop;
 
+		cancelled = true;
 		rejectTask(new DeviceError("cancelled"));
 		release?.();
 	}
@@ -127,13 +142,25 @@ export function task<T>(start: Start<T>): DeviceTask<T> {
 /** 完了時に加えて中止した時点でも後始末を行い、同じ押下での次の要求を待たせない。 */
 export function whenSettled<T>(request: DeviceTask<T>, release: () => void): DeviceTask<T> {
 	const stop = request.cancel;
+	let cleanup: (() => void) | undefined = release;
+
+	/** 中止と完了通知が続けて届いても受付枠を一度だけ返す。 */
+	function clear(): void {
+		const run = cleanup;
+
+		cleanup = undefined;
+		run?.();
+	}
 
 	/** 中止を先に確定し、Promise の通知を待たずに受付枠を空ける。 */
 	function cancel(): void {
-		stop();
-		release();
+		try {
+			stop();
+		} finally {
+			clear();
+		}
 	}
-	void request.then(release, release);
+	void request.then(clear, clear);
 	return Object.assign(request, { cancel });
 }
 

@@ -139,19 +139,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 配置の結果を使って、移動の行き先を求める。文字の順だけで決まる移動では `None`。
 	fn line_target(&mut self, id: NodeId, to: Motion, extend: bool) -> Option<Target> {
 		let (layout, _, _) = self.input_layout(id)?;
-		let element = self.tree.get(id)?.element()?;
+		let node = self.tree.get(id)?;
+		let (element, style) = (node.element()?, &node.style);
 		let editor = element.editor.as_ref()?;
 		let selection = editor.selection();
-		let shown = shown_text(element, editor.text());
+		let shown = shown_text(element, style, editor.text());
 		let anchor = match editor.caret() == selection.start {
 			_ if extend => editor.caret(),
 			true => selection.end,
 			false => selection.start,
 		};
 		// 隠した文字は「•」で並ぶので、元の文字とは位置が違う。
-		let to_shown = |offset| shown_range(element, editor.text(), offset..offset).start;
+		let to_shown = |offset| shown_range(element, style, editor.text(), offset..offset).start;
 		let to_source = |(position, column): Target| {
-			let offset = source_offset(element, editor.text(), position.offset);
+			let offset = source_offset(element, style, editor.text(), position.offset);
 
 			(TextPosition { offset, ..position }, column)
 		};

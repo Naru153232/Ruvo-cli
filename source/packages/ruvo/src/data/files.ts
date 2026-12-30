@@ -16,6 +16,8 @@ export type TextFileSystem = {
 	list(): DeviceTask<string[]>;
 	readText(name: string): DeviceTask<string | null>;
 	writeText(name: string, text: string, options?: WriteOptions): DeviceTask<void>;
+	/** 直前の本文が一致した場合だけ保存。独自の保存先は対応する場合だけ実装する。 */
+	compareAndSwapText?(name: string, expected: string | null, text: string): DeviceTask<boolean>;
 	/** 画像などを最大 4 MiB のバイト列で読む。未作成のときは null。 */
 	readBytes(name: string): DeviceTask<Uint8Array | null>;
 	writeBytes(name: string, data: Uint8Array, options?: WriteOptions): DeviceTask<void>;
@@ -23,12 +25,14 @@ export type TextFileSystem = {
 };
 
 /** ネイティブ、ブラウザ、テストの実行先を選び、結果を API の型に統一する。 */
-function create(mock?: Map<string, string>): TextFileSystem {
+function create(mock?: Map<string, string>): Required<TextFileSystem> {
 	/** 保存先の確認と実際の操作は、引数と中止の検査を通ってから行う。 */
 	function execute<T>(
-		op: Request, result: (data: string | null) => T,
+		request: Request | (() => Request), result: (data: string | null) => T,
 	): DeviceTask<T> {
 		return task<T>((finish, fail) => {
+			const op = typeof request === "function" ? request() : request;
+
 			validate(op);
 			/** 遅れて届いた応答に異常があっても、呼び出した Promise は必ず完了させる。 */
 			function receive(value: string | null): void {
@@ -81,6 +85,10 @@ function create(mock?: Map<string, string>): TextFileSystem {
 
 			return execute([method, name, text], () => undefined);
 		},
+		/** 同一の保存先を使う別の実行環境と競合したときは変更せず false を返す。 */
+		compareAndSwapText(name, expected, text) {
+			return execute(["compareAndSwapText", name, text, expected], (value) => value === "1");
+		},
 		/** 返す配列は呼び出しごとに新しい。 */
 		readBytes: (name) => execute(["readBytes", name],
 			(value) => value === null ? null : decodeBase64(value)),
@@ -95,8 +103,17 @@ function create(mock?: Map<string, string>): TextFileSystem {
 			}
 
 			const bytes = method === "writeText" ? "writeBytes" : "overwriteBytes";
+			let copy: Uint8Array;
 
-			return execute([bytes, name, encodeBase64(data)], () => undefined);
+			try {
+				// Buffer の slice は元と領域を共有する。渡された範囲だけを複製する。
+				copy = new Uint8Array(data);
+			} catch {
+				return task<void>(() => { throw new DeviceError("invalid"); });
+			}
+
+			// その場で中止した場合には Base64 の文字列を作らない。
+			return execute(() => [bytes, name, encodeBase64(copy)], () => undefined);
 		},
 		/** 既に存在しない場合も成功とする。 */
 		remove: (name) => execute(["removeFile", name], () => undefined),
@@ -104,9 +121,9 @@ function create(mock?: Map<string, string>): TextFileSystem {
 }
 
 /** アプリ専用の保存領域。端末上の任意のパスを渡すことはできない。 */
-export const FileSystem: TextFileSystem = create();
+export const FileSystem: Required<TextFileSystem> = create();
 
 /** 実際のファイルを作らず、インスタンス単位で独立した内容を持つ。 */
-export function createMemoryFileSystem(): TextFileSystem {
+export function createMemoryFileSystem(): Required<TextFileSystem> {
 	return create(new Map());
 }

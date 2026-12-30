@@ -3,7 +3,13 @@
  * 一致させること。
  */
 
-/** @typedef {{ box: HTMLDivElement, element: any, data: string, instance: number }} Shown */
+/**
+ * @typedef {object} Shown 表示中の要素と、指定を消すときに戻す既定値
+ * @property {HTMLDivElement} box 表示範囲
+ * @property {any} element カスタム要素
+ * @property {string} data 直前の指定
+ * @property {Map<string, { own: boolean, value: unknown }>} defaults 指定前の値と所有場所
+ */
 
 /** モジュール名の前置き。SDK の `webElement` と一致させること。 */
 const PREFIX = "web:";
@@ -22,6 +28,39 @@ function place(style, [x, y, width, height]) {
 	style.height = `${height}px`;
 }
 
+/**
+ * 指定から外れたプロパティを先に戻し、今回の指定を適用する。
+ *
+ * @param {Shown} shown 更新する要素
+ * @param {Record<string, unknown>} props 今回の指定
+ */
+function applyProps({ element, defaults }, props) {
+	for (const [name, original] of defaults) {
+		if (Object.hasOwn(props, name)) {
+			continue;
+		}
+
+		if (!original.own && Object.hasOwn(element, name)) {
+			// 後付けの値を外すと、継承していたプロパティも元通り見える。
+			delete element[name];
+		} else {
+			// 継承した setter で管理する値は、同じ setter を通して戻す。
+			element[name] = original.value;
+		}
+
+		defaults.delete(name);
+	}
+
+	// ほかのプロパティの setter が既定値を変える前にまとめて覚える。
+	for (const name of Object.keys(props)) {
+		if (!defaults.has(name)) {
+			defaults.set(name, { own: Object.hasOwn(element, name), value: element[name] });
+		}
+	}
+
+	Object.assign(element, props);
+}
+
 /** 重ねているカスタム要素を持つ。 */
 export class Elements {
 	/** 層は、最初の要素を重ねるときに作る。 */
@@ -30,6 +69,13 @@ export class Elements {
 		this.layer = null;
 		/** @type {Map<string, Shown>} */
 		this.shown = new Map();
+	}
+
+	/** ホスト終了時に重ねている層を取り除く。 */
+	dispose() {
+		this.shown.clear();
+		this.layer?.remove();
+		this.layer = null;
 	}
 
 	/**
@@ -60,8 +106,8 @@ export class Elements {
 
 			// 値は属性ではなく、要素のプロパティに渡す。
 			if (shown.data !== data) {
+				applyProps(shown, JSON.parse(data).props ?? {});
 				shown.data = data;
-				Object.assign(shown.element, JSON.parse(data).props);
 			}
 		}
 
@@ -103,6 +149,6 @@ export class Elements {
 
 		box.append(element);
 		this.layer.append(box);
-		return { box, element, data: "", instance };
+		return { box, element, data: "", defaults: new Map() };
 	}
 }

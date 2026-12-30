@@ -54,12 +54,35 @@ type AlternateIcons = Readonly<Record<string, string>>;
 type Splash = { image?: string; backgroundColor?: string };
 type Orientation = "portrait" | "landscape";
 
+/** iOS の署名。`identity` と `provisioningProfile` を省くと、Xcode の自動署名になる。 */
+interface IosSigning {
+	identity?: string;
+	provisioningProfile?: string;
+	widgetProvisioningProfile?: string;
+	/** Apple Developer のアカウントのメールアドレス。 */
+	appleId?: string;
+	/** Apple Developer のチーム ID。 */
+	teamId?: string;
+	/** App Store Connect の API キー (.p8) の場所。`apiKeyId`、`apiIssuerId` と一緒に指定する。 */
+	apiKey?: string;
+	apiKeyId?: string;
+	apiIssuerId?: string;
+}
+
+/** Android の署名。`keystore` を省くと、アプリごとの鍵を自動で作る。 */
+interface AndroidSigning {
+	keystore?: string;
+	keyAlias?: string;
+	/** `--submit` で Google Play に送るサービスアカウントの JSON の場所。 */
+	serviceAccount?: string;
+}
+
 export interface Config {
 	ios?: Overrides & {
 		alternateIcons?: AlternateIcons;
 		splash?: Splash;
 		orientation?: Orientation;
-		signing?: { identity?: string; provisioningProfile?: string; widgetProvisioningProfile?: string };
+		signing?: IosSigning;
 		permissions?: PermissionMessages;
 		infoPlist?: InfoPlist;
 	};
@@ -67,7 +90,7 @@ export interface Config {
 		alternateIcons?: AlternateIcons;
 		splash?: Splash;
 		orientation?: Orientation;
-		signing?: { keystore?: string; keyAlias?: string };
+		signing?: AndroidSigning;
 		/** マニフェストに足す権限。例: `"android.permission.VIBRATE"`。 */
 		usesPermissions?: readonly string[];
 		/** マニフェストの meta-data。 */
@@ -124,12 +147,14 @@ export interface Config {
 	 * 内容は途中で読まれたり書き換えられたりするので、LAN の機器など、https を使えない相手がある場合だけ指定する。
 	 */
 	allowHttp?: boolean;
+	/** 外部画像の取得と展開を配布版に含める。省略時は画像の参照から自動で判断する。 */
+	remoteImages?: boolean;
 	/** ストアに送る版の通し番号。提出のたびに増やす。省略時は 1。 */
 	buildNumber?: number;
 	/** 配布用の署名の指定。合言葉は書かず、環境変数で渡す。 */
 	signing?: {
-		android?: { keystore?: string; keyAlias?: string };
-		ios?: { identity?: string; provisioningProfile?: string; widgetProvisioningProfile?: string };
+		android?: AndroidSigning;
+		ios?: IosSigning;
 		/** 指定すると、`ruvo build macos` がこの証明書で署名する。 */
 		macos?: { identity?: string };
 		/** 指定すると、`ruvo build windows` がこの証明書で署名する。拇印は 40 桁。 */

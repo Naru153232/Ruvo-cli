@@ -7,6 +7,7 @@ mod args;
 mod branding;
 mod cache;
 mod config;
+mod consolidate;
 mod deps;
 mod dev;
 mod devices;
@@ -31,6 +32,7 @@ mod project;
 mod report;
 mod server;
 mod signing;
+mod store;
 mod styles;
 mod symbols;
 mod typecheck;
@@ -58,6 +60,11 @@ fn main() {
 	// 初回は表示言語を尋ねる。自動実行(`--yes`)と、表示に関係のないコマンドでは尋ねない。
 	if !cli.yes && cli.command.asks_language() {
 		language::ask_first();
+	}
+
+	// 別の方法で入れた `ruvo` があれば、新しい方にまとめてから実行する。
+	if cli.command.consolidates() && std::env::var_os("RUVO_NO_UPDATE").is_none() {
+		consolidate::run(false);
 	}
 
 	if let Err(error) = run(cli) {
@@ -139,6 +146,7 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Cache(options) => return options.run(&cache::ruvo_home()?),
 		Command::Format { root, check } => return project::format(&root, &source, check),
 		Command::Upgrade => return upgrade::run(),
+		Command::Consolidate => consolidate::run(true),
 		Command::Update { root } => return project::update(&root, &source),
 		Command::Lint { project, json } => {
 			if !json {
@@ -208,6 +216,8 @@ fn run(cli: Cli) -> Result<()> {
 			optimize,
 			format,
 			release,
+			submit,
+			track,
 			json,
 		} => {
 			let mut config = config::Config::load_for(&root, Some(platform))?;
@@ -225,7 +235,14 @@ fn run(cli: Cli) -> Result<()> {
 			}
 
 			let release = release
-				.then(|| signing::Release::resolve(&root, platform, &config))
+				.then(|| {
+					let options = signing::ReleaseOptions {
+						submit,
+						interactive: !json && install::interactive(),
+					};
+
+					signing::Release::resolve(&root, platform, &config, options)
+				})
 				.transpose()?;
 			let platforms = [platform];
 			let needs: (&Path, &[Platform]) = (&root, &platforms);
@@ -244,6 +261,14 @@ fn run(cli: Cli) -> Result<()> {
 			};
 
 			let (bytes, path) = request.build(&source, &home, &toolchain)?;
+
+			if let Some(release) = request.release.as_ref().filter(|_| submit) {
+				release.submit(&path, request.config.identifier(platform), &track)?;
+
+				if !json {
+					println!("Submitted to the store");
+				}
+			}
 
 			if json {
 				report::success(

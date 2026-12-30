@@ -95,7 +95,7 @@ export const Rating: Component<RatingProps> = (props) => {
 		} : undefined,
 		children: jsx("canvas", {
 			class: "ruvo-rating-canvas",
-			commands: star(now >= at + 1 ? 1 : now > at ? 0.5 : 0, color ?? "#f59e0b"),
+			commands: star(now >= at + 1 ? 1 : now > at ? 0.5 : 0, color ?? "currentColor"),
 		}),
 	}, at));
 

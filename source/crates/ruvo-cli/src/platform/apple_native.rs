@@ -196,8 +196,11 @@ pub(super) fn develop(
 	let names = developing(code.modules, code.location, macos);
 	let compiles = uses_swift(code) || !names.is_empty();
 
-	// 設定の項目だけでも、書き込んだ専用の開発用アプリを作る。
-	if !compiles && extra.is_empty() {
+	// ウィジェットの確認は iOS シミュレーターだけ。
+	let widgets = !macos && !code.widgets.is_empty();
+
+	// 設定の項目かウィジェットだけでも、書き込んだ専用の開発用アプリを作る。
+	if !compiles && extra.is_empty() && !widgets {
 		return Ok(None);
 	}
 
@@ -217,6 +220,18 @@ pub(super) fn develop(
 
 		for (key, value) in extra {
 			set(&plist, key, value)?;
+		}
+
+		if widgets {
+			// 共用のアプリと同じ識別子の拡張機能にする。
+			let extension = super::apple_widgets::Extension {
+				identifier: "dev.ruvo.shell",
+				name: &code.name,
+				version: "1.0",
+				widgets: &code.widgets,
+			};
+
+			super::apple_widgets::install(source, &extension, &app, &plist, false, false, None)?;
 		}
 
 		super::apple::sign(&app)

@@ -1,12 +1,14 @@
 //! Gridの配置。
 //!
-//! `plan` が列と行を展開し、`names` が線の名前を番号にし、`placement` が子を置く場所を選び、`tracks` が列と行の大きさを決める。このファイルは、
+//! `plan` が列と行を展開し、`names` が線の名前を番号にし、`placement` が子を置く場所を選び、`tracks` が列と行の大きさを決める。
+//! `subgrid` は、親の列や行を使う子を扱う。このファイルは、
 //! 子が必要とする大きさを調べて両方に渡し、決まった場所の中で子を揃える。
 //! 列の幅をすべて決めてから、その幅での高さを調べて行を決める。
 
 mod names;
 mod placement;
 mod plan;
+mod subgrid;
 mod tracks;
 
 use std::rc::Rc;
@@ -16,6 +18,8 @@ use ruvo_platform::{NodeId, Rect};
 use self::placement::Span;
 pub use self::plan::GridLines;
 use self::plan::{Plan, Positions, Room};
+pub use self::subgrid::Inherited;
+use self::subgrid::Shared;
 use self::tracks::{Need, Space, Track, fixed_total, size_tracks, total};
 use super::flex::{limit, sum};
 use super::intrinsic::Fit;
@@ -35,6 +39,8 @@ struct Child {
 	/// 書字方向が親と反対か。
 	turned: bool,
 	parent_rtl: bool,
+	/// 列と行のそれぞれで、親の線を使うか。
+	subgrid: [bool; 2],
 	/// 列と行の範囲。
 	area: [Span; 2],
 	width: f32,
@@ -53,6 +59,11 @@ impl Child {
 	/// 揃え方を返す。
 	fn align(&self, parent: &LayoutStyle, axis: usize) -> Align {
 		let own = &self.style.layout;
+
+		// 親の線を使う向きでは、いつも場所いっぱいに広げる。
+		if self.subgrid[axis] {
+			return Align::Stretch;
+		}
 
 		match axis {
 			0 => (own.justify_self.unwrap_or(parent.justify_items))
@@ -123,45 +134,28 @@ impl Layouter<'_> {
 			max: (constraint.max_height - edges.y()).max(0.0),
 		};
 		let mut children = self.grid_children(id);
-		let plan = place(style, &mut children, [Room::definite(width), room]);
-		let rtl = self.style(id).text.rtl;
+		let plan = self.place_grid(id, style, &mut children, [Room::definite(width), room]);
+		let whole = self.style(id);
+		let frame = (edges, constraint.basis);
+		let columns = self.grid_columns(id, &whole, (&plan, &children), width, frame);
+		let gap = self.track_gap(id, style, 1, height.unwrap_or(0.0));
+		let (rows, inner) = match self.inherited_rows(id, style, (height, gap), frame) {
+			Some(rows) => {
+				let tracks = plan.tracks(1, height);
+				let shared = Shared::whole(tracks.len(), gap);
+				let own = (&mut children[..], &columns);
 
-		let gap = style.column_gap.resolve(width);
-		let space = Space::Definite(width);
-		let tracks = self.size_columns(id, style, &plan, &children, (gap, space));
-		let columns = Positions::new(
-			&tracks,
-			gap,
-			style.justify_content.along(true, false, rtl),
-			width,
-		);
+				// 行はもう決まっているので、子の幅と基線のずれだけを使う。
+				self.row_needs(id, style, own, shared, (&tracks, height), &mut Vec::new());
+				(rows, height.unwrap_or(0.0))
+			}
+			None => self.own_rows(id, style, (&plan, &mut children), &columns, (room, gap)),
+		};
 
-		let gap = style.row_gap.resolve(height.unwrap_or(0.0));
-		let space = height.map_or(
-			Space::MaxContent {
-				min: room.min,
-				max: room.max,
-			},
-			Space::Definite,
-		);
-		let mut tracks = self.size_rows(id, style, &plan, &mut children, &columns, (gap, space));
-		let inner = height.unwrap_or(total(&tracks, gap).clamp(room.min, room.max.max(room.min)));
-		// 中身から全体の高さが決まったので、割合と `fr` を、その高さで解き直す。
-		let mut gap = gap;
+		// 割合の間隔は、中身から決まった高さで解き直している。
+		let gap = self.track_gap(id, style, 1, inner);
 
-		if height.is_none() && plan.depends_on_height(style) {
-			gap = style.row_gap.resolve(inner);
-			let space = Space::Definite(inner);
-
-			tracks = self.size_rows(id, style, &plan, &mut children, &columns, (gap, space));
-		}
-
-		let rows = Positions::new(
-			&tracks,
-			gap,
-			style.align_content.along(false, false, rtl),
-			inner,
-		);
+		self.share_tracks(&children, &plan, (1, gap), Some(&rows));
 
 		let (reach, baseline) = self.finish_grid(id, style, &children, [&columns, &rows], edges);
 		let height = (constraint.height)
@@ -182,28 +176,50 @@ impl Layouter<'_> {
 		}
 	}
 
-	/// 余白と枠線を除いた、中身で決まる幅を返す。
-	pub(super) fn grid_width(&mut self, id: NodeId, style: &LayoutStyle, fit: Fit) -> f32 {
-		let edges = Edges::new(style, 0.0);
-		let inner = |length, edges: f32| {
-			let outer = outer_size(length, None, style.border_box, edges);
+	/// 自分の行の位置と、中身の高さを決める。
+	fn own_rows(
+		&mut self,
+		id: NodeId,
+		style: &LayoutStyle,
+		(plan, children): (&Plan, &mut [Child]),
+		columns: &Positions,
+		(room, gap): (Room, f32),
+	) -> (Positions, f32) {
+		let height = room.size;
+		let space = height.map_or(
+			Space::MaxContent {
+				min: room.min,
+				max: room.max,
+			},
+			Space::Definite,
+		);
+		let mut tracks = self.size_rows(id, style, plan, children, columns, (gap, space));
+		let inner = height.unwrap_or(total(&tracks, gap).clamp(room.min, room.max.max(room.min)));
+		// 中身から全体の高さが決まったので、割合と `fr` を、その高さで解き直す。
+		let mut gap = gap;
 
-			outer.map(|size| (size - edges).max(0.0))
-		};
-		let limits = |min, max, edges| Room {
-			size: None,
-			min: inner(min, edges).unwrap_or(0.0),
-			max: inner(max, edges).unwrap_or(f32::INFINITY),
-		};
-		let columns = limits(style.min_width, style.max_width, edges.x());
-		// 行の数で子の置き場所が変わるので、わかっている高さは行の計算に使う。
-		let rows = inner(style.height, edges.y()).map_or(
-			limits(style.min_height, style.max_height, edges.y()),
-			Room::definite,
+		if height.is_none() && plan.depends_on_height(style) {
+			gap = style.row_gap.resolve(inner);
+			let space = Space::Definite(inner);
+
+			tracks = self.size_rows(id, style, plan, children, columns, (gap, space));
+		}
+
+		let rtl = self.style(id).text.rtl;
+		let rows = Positions::new(
+			&tracks,
+			gap,
+			style.align_content.along(false, false, rtl),
+			inner,
 		);
 
+		(rows, inner)
+	}
+
+	/// 余白と枠線を除いた、中身で決まる幅を返す。
+	pub(super) fn grid_width(&mut self, id: NodeId, style: &LayoutStyle, fit: Fit) -> f32 {
 		let mut children = self.grid_children(id);
-		let plan = place(style, &mut children, [columns, rows]);
+		let plan = self.place_grid(id, style, &mut children, content_rooms(style));
 		let space = match fit {
 			Fit::Min => Space::MinContent,
 			Fit::Max => Space::MaxContent {
@@ -211,7 +227,7 @@ impl Layouter<'_> {
 				max: f32::INFINITY,
 			},
 		};
-		let gap = style.column_gap.resolve(0.0);
+		let gap = self.track_gap(id, style, 0, 0.0);
 
 		total(
 			&self.size_columns(id, style, &plan, &children, (gap, space)),
@@ -246,6 +262,7 @@ impl Layouter<'_> {
 				item: *item,
 				turned: matches!(item, Item::Node(_)) && style.text.rtl != rtl,
 				parent_rtl: rtl,
+				subgrid: [0, 1].map(|axis| style.layout.subgrid(axis).is_some()),
 				style,
 				ratio,
 				is_image,
@@ -275,8 +292,35 @@ impl Layouter<'_> {
 		let mut tracks = plan.tracks(0, available);
 		let mut needs = Vec::new();
 
+		let shared = Shared::whole(tracks.len(), gap);
+
+		self.column_needs(id, children, shared, (&tracks, available), &mut needs);
+
+		let stretch = style.justify_content == Justify::Stretch;
+
+		size_tracks(&mut tracks, &mut needs, gap, space, stretch);
+		tracks
+	}
+
+	/// 子が列に必要とする大きさを集める。`shared` は、`tracks` の中の並べる範囲。
+	fn column_needs(
+		&mut self,
+		id: NodeId,
+		children: &[Child],
+		shared: Shared,
+		(tracks, available): (&[Track], Option<f32>),
+		needs: &mut Vec<Need>,
+	) {
 		for child in children {
-			let own = &tracks[child.area[0].start..child.area[0].end()];
+			if child.subgrid[0]
+				&& let Item::Node(node) = child.item
+			{
+				self.subgrid_columns(node, child, shared, (tracks, available), needs);
+				continue;
+			}
+
+			let span = shared.span(child.area[0]);
+			let own = &tracks[span.start..span.end()];
 			let intrinsic = own
 				.iter()
 				.any(|t| t.has_intrinsic_min() || t.has_intrinsic_max());
@@ -293,19 +337,15 @@ impl Layouter<'_> {
 			} else {
 				min_content
 			};
+			let extra = shared.extra(span);
 
 			needs.push(Need {
-				span: child.area[0],
-				minimum: minimum(child, own, 0, (min_content, gap)),
-				min_content,
-				max_content,
+				span,
+				minimum: minimum(child, own, 0, (min_content, shared.gap())) + extra,
+				min_content: min_content + extra,
+				max_content: max_content + extra,
 			});
 		}
-
-		let stretch = style.justify_content == Justify::Stretch;
-
-		size_tracks(&mut tracks, &mut needs, gap, space, stretch);
-		tracks
 	}
 
 	/// 子の幅を決め、その幅での高さから行の高さを決める。
@@ -323,13 +363,43 @@ impl Layouter<'_> {
 			_ => None,
 		};
 		let mut tracks = plan.tracks(1, available);
+		let mut needs = Vec::new();
+		let shared = Shared::whole(tracks.len(), gap);
+
+		self.row_needs(
+			id,
+			style,
+			(children, columns),
+			shared,
+			(&tracks, available),
+			&mut needs,
+		);
+
+		let stretch = style.align_content == Justify::Stretch;
+
+		size_tracks(&mut tracks, &mut needs, gap, space, stretch);
+		tracks
+	}
+
+	/// 子の幅と基線のずれを決め、行に必要とする大きさを集める。`shared` は、`tracks` の中の並べる範囲。
+	fn row_needs(
+		&mut self,
+		id: NodeId,
+		style: &LayoutStyle,
+		(children, columns): (&mut [Child], &Positions),
+		shared: Shared,
+		(tracks, available): (&[Track], Option<f32>),
+		needs: &mut Vec<Need>,
+	) {
+		let rows = children.iter().map(|child| child.area[1].end()).max();
 		// 行ごとの、揃える基線の一番低い位置。
-		let mut baselines = vec![0.0_f32; tracks.len()];
+		let mut baselines = vec![0.0_f32; rows.unwrap_or(0)];
 		let mut measured = Vec::with_capacity(children.len());
 
 		for child in children.iter_mut() {
 			let area = columns.area(child.area[0]).1;
-			let own = &tracks[child.area[1].start..child.area[1].end()];
+			let span = shared.span(child.area[1]);
+			let own = &tracks[span.start..span.end()];
 			let aligned = child.shares_baseline(style);
 			let needed = aligned
 				|| (own.iter()).any(|track| {
@@ -339,6 +409,15 @@ impl Layouter<'_> {
 				});
 
 			child.width = self.grid_item_width(id, style, child, area);
+
+			if needed
+				&& child.subgrid[1]
+				&& let Item::Node(node) = child.item
+			{
+				self.subgrid_rows(node, (child, area), shared, (tracks, available), needs);
+				measured.push(None);
+				continue;
+			}
 
 			if !needed {
 				measured.push(None);
@@ -356,8 +435,6 @@ impl Layouter<'_> {
 			measured.push(Some((height, above, aligned)));
 		}
 
-		let mut needs = Vec::new();
-
 		for (child, measured) in children.iter_mut().zip(measured) {
 			let Some((mut height, above, aligned)) = measured else {
 				continue;
@@ -368,20 +445,17 @@ impl Layouter<'_> {
 				height += child.shift;
 			}
 
-			let own = &tracks[child.area[1].start..child.area[1].end()];
+			let span = shared.span(child.area[1]);
+			let own = &tracks[span.start..span.end()];
+			let extra = shared.extra(span);
 
 			needs.push(Need {
-				span: child.area[1],
-				minimum: minimum(child, own, 1, (height, gap)),
-				min_content: height,
-				max_content: height,
+				span,
+				minimum: minimum(child, own, 1, (height, shared.gap())) + extra,
+				min_content: height + extra,
+				max_content: height + extra,
 			});
 		}
-
-		let stretch = style.align_content == Justify::Stretch;
-
-		size_tracks(&mut tracks, &mut needs, gap, space, stretch);
-		tracks
 	}
 
 	/// 幅の決まった子の、外側の余白を含む高さと、上端から基線までの距離を返す。
@@ -415,6 +489,12 @@ impl Layouter<'_> {
 		let own = &child.style.layout;
 		let size = |length| child.outer(length, Some(area), 0, area);
 		let room = (area - sum(child.margins(0, area))).max(0.0);
+
+		// 親の列を使うので、自分の幅の指定は効かない。
+		if child.subgrid[0] {
+			return room;
+		}
+
 		let height = child.outer(own.height, None, 1, area);
 		let width = (size(own.width))
 			.or_else(|| {
@@ -437,6 +517,14 @@ impl Layouter<'_> {
 		inner: [Option<f32>; 2],
 	) -> Option<f32> {
 		let own = &child.style.layout;
+
+		// 親の行を使うので、自分の高さの指定は効かない。
+		if child.subgrid[1] {
+			let margins = child.margins(1, inner[0].unwrap_or(0.0));
+
+			return inner[1].map(|height| (height - sum(margins)).max(0.0));
+		}
+
 		let specified = child.outer(own.height, inner[1], 1, inner[0].unwrap_or(0.0));
 
 		if specified.is_some() || child.is_image {
@@ -519,16 +607,28 @@ impl Layouter<'_> {
 	}
 }
 
-/// 列と行を展開し、子を置く場所を決めて `children` に書き込む。
-fn place(style: &LayoutStyle, children: &mut [Child], rooms: [Room; 2]) -> Plan {
-	let items: Vec<_> = children.iter().map(|child| &child.style.layout).collect();
-	let plan = Plan::new(style, &items, rooms);
+/// 中身で大きさを決めるときの、列と行の全体の範囲を返す。
+fn content_rooms(style: &LayoutStyle) -> [Room; 2] {
+	let edges = Edges::new(style, 0.0);
+	let inner = |length, edges: f32| {
+		let outer = outer_size(length, None, style.border_box, edges);
 
-	for (child, area) in children.iter_mut().zip(&plan.placement.areas) {
-		child.area = *area;
-	}
+		outer.map(|size| (size - edges).max(0.0))
+	};
+	let limits = |min, max, edges| Room {
+		size: None,
+		min: inner(min, edges).unwrap_or(0.0),
+		max: inner(max, edges).unwrap_or(f32::INFINITY),
+	};
 
-	plan
+	[
+		limits(style.min_width, style.max_width, edges.x()),
+		// 行の数で子の置き場所が変わるので、わかっている高さは行の計算に使う。
+		inner(style.height, edges.y()).map_or(
+			limits(style.min_height, style.max_height, edges.y()),
+			Room::definite,
+		),
+	]
 }
 
 /// 子をこれより小さくできない大きさを、外側の余白も含めて返す。

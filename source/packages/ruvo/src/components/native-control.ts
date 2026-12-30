@@ -7,7 +7,8 @@ import { host } from "ruvo/operation";
 export type ControlKind =
 	| "switch" | "checkbox" | "radio" | "slider" | "progress" | "spinner"
 	| "segments" | "stepper" | "pages" | "wheel" | "date" | "time" | "datetime" | "days"
-	| "color" | "select" | "gauge" | "ring" | "button" | "combo" | "search" | "rating" | "paste";
+	| "color" | "select" | "gauge" | "ring" | "button" | "combo" | "search" | "rating" | "paste"
+	| "sheet";
 
 /** 部品に渡す今の値。 */
 export type ControlSpec = {

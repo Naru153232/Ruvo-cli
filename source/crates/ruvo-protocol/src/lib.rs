@@ -179,10 +179,10 @@ pub struct Update {
 	#[serde(default)]
 	pub modules: Vec<Module>,
 	/// 空でなければ、すべてのスタイルを優先順位の低い順に並べたもの。変わっていないものも含む。
-	/// 空なら、`removed` のもの以外は前のままにする。
+	/// 空の差分なら、`removed` のもの以外は前のままにする。全件送信では空も有効。
 	#[serde(default)]
 	pub styles: Vec<Style>,
-	/// 全件を送る接続・再接続時だけ true。省略時は以前の CLI と同じく差分として扱う。
+	/// 素材を全件送るときだけ true。エントリも含む場合はモジュールと CSS も全件。
 	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
 	pub full_assets: bool,
 	/// `import` された画像とフォント。
@@ -191,6 +191,13 @@ pub struct Update {
 	/// なくなったモジュール、スタイル、アセットのid。
 	#[serde(default)]
 	pub removed: Vec<String>,
+}
+
+impl Update {
+	/// 接続・再接続と再コンパイルでは必ずエントリを送る。素材だけの再送は区別する。
+	pub fn is_snapshot(&self) -> bool {
+		self.full_assets && self.modules.iter().any(|module| module.id == self.entry)
+	}
 }
 
 /// 変換済みのモジュール。`code` は `__import` と `__export` を使う関数の本体。
@@ -260,6 +267,8 @@ pub enum EngineMessage {
 		level: LogLevel,
 		message: String,
 	},
+	/// エラーの表示で「再読み込み」が押された。CLI は全件を送り直す。
+	Reload,
 }
 
 /// 記録の重要度。

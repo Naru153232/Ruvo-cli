@@ -114,7 +114,11 @@ impl Search<'_> {
 
 				Some(spill(&style.paint) + edge(0).max(edge(2)))
 			});
-			let by = spills.fold(0.0, f32::max);
+			// 文字の影も、行の外へはみ出す。
+			let shadows = (run.paragraph.spans.iter())
+				.flat_map(|span| &span.style.shadows)
+				.map(|shadow| shadow.blur * 1.5 + shadow.x.abs().max(shadow.y.abs()));
+			let by = spills.chain(shadows).fold(0.0, f32::max);
 			let rect = Rect::new(
 				rect.x - by,
 				rect.y - by,

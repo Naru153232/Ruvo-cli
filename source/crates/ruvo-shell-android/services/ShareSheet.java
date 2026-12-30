@@ -25,8 +25,7 @@ final class ShareSheet implements RuvoView.Service {
 	private final RuvoView view;
 	private final Activity activity;
 	private final Handler handler;
-	private long pending;
-	private int opened;
+	private final PendingActivity pending;
 	private BroadcastReceiver receiver;
 	/** 選択の通知を見分ける値。古い Android では、ほかのアプリも同じ名前の通知を送れる。 */
 	private long key;
@@ -36,6 +35,7 @@ final class ShareSheet implements RuvoView.Service {
 		this.view = view;
 		this.activity = activity;
 		this.handler = handler;
+		pending = new PendingActivity(handler::post, activity::finishActivity, this::release);
 	}
 
 	/** 共有の一覧は、すべての端末にある。 */
@@ -47,43 +47,29 @@ final class ShareSheet implements RuvoView.Service {
 	/** JNI から戻った後に一覧を開く。 */
 	@Override
 	public boolean start(long token, JSONObject request) {
-		if (pending != 0) {
-			return false;
-		}
-
-		pending = token;
-		handler.post(() -> open(token, request));
-		return true;
+		return pending.start(token, () -> open(token, request));
 	}
 
-	/** 開いた一覧を閉じる。 */
+	/** 対応する依頼だけを取り消す。 */
 	@Override
 	public void cancel(long token) {
-		if (pending != token) {
-			return;
-		}
-
-		if (opened != 0) {
-			activity.finishActivity(opened);
-		}
-
-		release();
+		pending.cancel(token);
 	}
 
 	/** 画面の破棄に合わせて受信を解除する。 */
 	@Override
 	public void close() {
-		release();
+		pending.close();
 	}
 
 	/** 一覧が閉じた。選択の通知がなければ、取り消しとする。 */
 	@Override
 	public boolean receive(int request) {
-		if (opened == 0 || request != opened) {
+		long token = pending.receive(request);
+
+		if (token == 0) {
 			return false;
 		}
-
-		long token = pending;
 
 		handler.postDelayed(() -> finish(token, RuvoView.Service.CANCELLED), SETTLE_MS);
 		return true;
@@ -91,10 +77,6 @@ final class ShareSheet implements RuvoView.Service {
 
 	/** 文字とリンクを一つの本文にして渡す。 */
 	private void open(long token, JSONObject request) {
-		if (pending != token) {
-			return;
-		}
-
 		if (!view.isAttachedToWindow() || !view.hasWindowFocus() || activity.isFinishing()) {
 			finish(token, RuvoView.Service.DENIED);
 			return;
@@ -130,7 +112,7 @@ final class ShareSheet implements RuvoView.Service {
 			Intent chooser = Intent.createChooser(
 					send, title.isEmpty() ? null : title, chosen.getIntentSender());
 
-			opened = code;
+			pending.opened(code);
 			activity.startActivityForResult(chooser, code);
 		} catch (ActivityNotFoundException missing) {
 			finish(token, RuvoView.Service.UNAVAILABLE);
@@ -142,7 +124,7 @@ final class ShareSheet implements RuvoView.Service {
 	/** このアプリだけに届く選択の通知を受け取る。 */
 	@SuppressWarnings("UnspecifiedRegisterReceiverFlag")
 	private void listen(long token) {
-		receiver = new BroadcastReceiver() {
+		BroadcastReceiver listener = new BroadcastReceiver() {
 			/** 共有先が選ばれた。その先で送信したかは分からない。 */
 			@Override
 			public void onReceive(Context context, Intent intent) {
@@ -154,10 +136,12 @@ final class ShareSheet implements RuvoView.Service {
 		IntentFilter filter = new IntentFilter(CHOSEN);
 
 		if (Build.VERSION.SDK_INT >= 33) {
-			activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+			activity.registerReceiver(listener, filter, Context.RECEIVER_NOT_EXPORTED);
 		} else {
-			activity.registerReceiver(receiver, filter);
+			activity.registerReceiver(listener, filter);
 		}
+
+		receiver = listener;
 	}
 
 	/** このアプリが渡した値を持つ通知か。読めない値を送られても終了しない。 */
@@ -171,19 +155,13 @@ final class ShareSheet implements RuvoView.Service {
 
 	/** 今の依頼の結果だけを一度返す。 */
 	private void finish(long token, int code) {
-		if (pending != token) {
-			return;
+		if (pending.finish(token)) {
+			view.serviceResult(token, code, RuvoView.Service.DONE, 0, null, null);
 		}
-
-		release();
-		view.serviceResult(token, code, RuvoView.Service.DONE, 0, null, null);
 	}
 
 	/** 待機を終えて、受信を解除する。 */
 	private void release() {
-		pending = 0;
-		opened = 0;
-
 		if (receiver != null) {
 			activity.unregisterReceiver(receiver);
 			receiver = null;

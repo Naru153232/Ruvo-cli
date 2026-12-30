@@ -10,10 +10,11 @@ export const clock = globalThis as unknown as {
 /** 表示をやめた後も、`delay` ミリ秒だけ残す。閉じる動きを見せる間に使う。 */
 export function useLingering(visible: boolean, delay: number): boolean {
 	const [shown, setShown] = useState(visible);
+	const waits = Number.isFinite(delay) && delay > 0;
 
 	useEffect(() => {
-		if (visible) {
-			setShown(true);
+		if (visible || !waits) {
+			setShown(visible);
 			return;
 		}
 
@@ -24,9 +25,9 @@ export function useLingering(visible: boolean, delay: number): boolean {
 		const timer = clock.setTimeout(() => setShown(false), delay);
 
 		return () => clock.clearTimeout(timer);
-	}, [visible]);
+	}, [visible, delay]);
 
-	return visible || shown;
+	return visible || (waits && shown);
 }
 
 /** `value` が `null` になった後も、`delay` ミリ秒だけ直前の値を返す。閉じる面の位置や中身に使う。 */

@@ -434,7 +434,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let node = self.tree.get(id)?;
 		let element = node.element()?;
 		let editor = element.editor.as_ref()?;
-		let shown = shown_text(element, editor.text());
+		let shown = shown_text(element, &node.style, editor.text());
 		let (paragraph, width) = editor.paragraph(&shown, &node.style);
 		let layout = self.text.layout(&paragraph, width);
 		let inner = content_rect(node, screen_rect(&self.tree, id));
@@ -445,10 +445,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// UTF-16の範囲を、画面に出す文字のUTF-8の範囲にする。
 	fn to_shown(&self, id: NodeId, range: Range<usize>) -> Range<usize> {
-		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
+		let node = &self.tree.nodes[&id];
+		let element = node.element().expect("入力欄は要素");
 		let editor = element.editor.as_ref().expect("入力欄は編集の状態を持つ");
 
-		shown_range(element, editor.text(), editor.to_utf8(range))
+		shown_range(element, &node.style, editor.text(), editor.to_utf8(range))
 	}
 
 	/// 範囲を覆う矩形を、画面の左上を原点として返す。空の範囲ならキャレットの矩形を返す。
@@ -496,11 +497,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			x: point.x - origin.x,
 			y: point.y - origin.y,
 		});
-		let element = self.tree.nodes[&id].element().expect("入力欄は要素");
+		let node = &self.tree.nodes[&id];
+		let element = node.element().expect("入力欄は要素");
 		let text = element.editor.as_ref().map_or("", |editor| editor.text());
 
 		TextPosition {
-			offset: source_offset(element, text, shown.offset),
+			offset: source_offset(element, &node.style, text, shown.offset),
 			line_end: shown.line_end,
 		}
 	}
@@ -547,11 +549,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 画面でのキャレットの矩形を返す。
 	pub(crate) fn caret_rect(&mut self, id: NodeId) -> Option<Rect> {
 		let (layout, origin, _) = self.input_layout(id)?;
-		let element = self.tree.get(id)?.element()?;
+		let node = self.tree.get(id)?;
+		let element = node.element()?;
 		let editor = element.editor.as_ref()?;
 		let caret = editor.caret()..editor.caret();
 		let position = TextPosition {
-			offset: shown_range(element, editor.text(), caret).start,
+			offset: shown_range(element, &node.style, editor.text(), caret).start,
 			line_end: editor.at_line_end(),
 		};
 

@@ -1,8 +1,7 @@
 // state、useState、useEffect と、コンポーネントを呼び出す処理。
 import { computed as createComputed, invalidate, raise, read, runAll, subscribe } from "ruvo/reactive";
-import type { Computed, Source } from "ruvo/reactive";
+import type { Computed, Provided, Scope, Source } from "ruvo/reactive";
 import { batch, runtime, schedule } from "ruvo/runtime";
-import type { Scope } from "ruvo/reactive";
 import type { Child, Component } from "ruvo/jsx-runtime";
 import type { Cleanup, EffectCell, Hooks, State, StateCell, Work } from "ruvo/runtime";
 
@@ -17,6 +16,7 @@ let current: {
 	work: Work;
 	/** この部品の範囲。親をたどって Provider の値を探す。 */
 	scope: Scope | undefined;
+	providers: Map<Scope, Provided>;
 } | null = null;
 
 /** 値の種類。null、配列、日付などは、普通のオブジェクトと区別する。 */
@@ -167,7 +167,8 @@ function runHook(
 
 	const cell = effectCell(layout);
 
-	cell.latest = effect;
+	// 子や兄弟の評価に失敗しても、購読中の関数は前の画面のままにする。
+	current!.work.push(["publish", () => { cell.latest = effect; }]);
 
 	if (cell.ran && captured && same(cell.deps, captured)) {
 		return;
@@ -263,11 +264,12 @@ export function runComponent(
 	reloaded: boolean,
 	work: Work,
 	scope?: Scope,
+	providers: Map<Scope, Provided> = new Map(),
 ): { rendered: Child; hooks: Hooks } {
 	const hooks: Hooks = new Map();
 	const outer = current;
 
-	current = { previous, next: hooks, index: 0, reloaded, work, scope };
+	current = { previous, next: hooks, index: 0, reloaded, work, scope, providers };
 
 	try {
 		return { rendered: component(props), hooks };
@@ -346,7 +348,7 @@ export function effect(work: () => Cleanup, key?: string): () => void {
 			return kept;
 		}
 
-		stoppers.set(cell, halt);
+		current.work.push(["publish", () => { stoppers.set(cell, halt); }]);
 		return halt;
 	}
 
@@ -375,13 +377,16 @@ export function createContext<T>(defaultValue: T): Context<T> {
 	const context: Context<T> = {
 		defaultValue,
 		Provider: (props) => {
-			const cell = componentState(props.value, "value");
+			const { scope, providers, work } = current!;
+			const previous = scope?.provided;
+			const { value } = props;
 
-			// 値が変わると、読んでいる部品だけが描き直される。
-			cell.value = props.value;
+			if (scope && (previous?.context !== context || !Object.is(previous.value, value))) {
+				const source = previous?.source ?? { version: 0, listeners: new Set<() => void>() };
+				const provided = { context, value, source };
 
-			if (current!.scope) {
-				current!.scope.provided = { context, cell };
+				providers.set(scope, provided);
+				work.push(["publish", () => { scope.provided = provided; }]);
 			}
 
 			return props.children;
@@ -401,8 +406,11 @@ export function useContext<T>(context: Context<T>): T {
 	}
 
 	for (let scope: Scope | null | undefined = current.scope; scope; scope = scope.parent) {
-		if (scope.provided?.context === context) {
-			return scope.provided.cell.value as T;
+		const provided = current.providers.get(scope) ?? scope.provided;
+
+		if (provided?.context === context) {
+			read(provided.source);
+			return provided.value as T;
 		}
 	}
 
@@ -432,7 +440,7 @@ export function useCallback<F extends (...args: any[]) => unknown>(callback: F, 
 
 /**
  * 更新のしかたを `reducer` にまとめた state。React と同じく `dispatch` は描画をまたいで
- * 同じ関数で、直前の描画の `reducer` を使う。`init` があれば `init(initial)` が最初の値になる。
+ * 同じ関数で、最後に描画できた `reducer` を使う。`init` があれば `init(initial)` が最初の値になる。
  */
 export function useReducer<S, A>(
 	reducer: (state: S, action: A) => S,
@@ -451,7 +459,8 @@ export function useReducer<S, A, I>(
 	const [value, setValue] = useState<S>(() => (init ? init(initial) : (initial as unknown as S)));
 	const latest = useRef(reducer);
 
-	latest.current = reducer;
+	// 兄弟の描画が失敗しても、表示中のボタンは前の更新方法で動く。
+	current!.work.push(["publish", () => { latest.current = reducer; }]);
 
 	const [dispatch] = useState(() => (action: A) => {
 		setValue((previous) => latest.current(previous, action));

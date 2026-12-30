@@ -5,7 +5,7 @@
  * - 共有ライブラリの読み込み
  * - src/bridge.rs の関数の宣言
  *
- * どの関数も UI スレッドから呼ぶ。ホストは create が返す番号で表し、destroy の後の番号は無視される。
+ * prepareApp のほかは UI スレッドから呼ぶ。ホストは create が返す番号で表し、destroy の後の番号は無視される。
  */
 package dev.ruvo.shell;
 
@@ -70,6 +70,13 @@ final class Native {
 			boolean dark,
 			boolean reducedMotion,
 			String language);
+
+	/**
+	 * 同梱したアプリの JS の評価とフォントの検索を、別のスレッドで始める。開発用 JNI には含めない。
+	 *
+	 * この関数だけは、UI スレッド以外から呼んでよい。失敗しても伝えず、次の createApp が読み直す。
+	 */
+	static native void prepareApp(byte[] script, byte[] resources);
 
 	/** APK に同梱したアプリを起動する。開発用 JNI にはこの入口を含めない。 */
 	static native long createApp(

@@ -138,7 +138,13 @@ impl RootController {
 				Ok(ServerMessage::Update(update)) => {
 					self.drive(|host| host.engine.apply_update(update));
 				}
-				Ok(ServerMessage::Diagnostic { message }) => self.show_status(message.as_deref()),
+				Ok(ServerMessage::Diagnostic { message }) => {
+					if self.ivars().host.borrow().is_none() {
+						self.show_status(message.as_deref());
+					} else {
+						self.drive(|host| host.diagnose(message));
+					}
+				}
 				Err(error) => eprintln!("{}", msg!("dev.bad_response", error)),
 			},
 			// 一度でも表示していれば、つなぎ直す間もその画面を保つ。

@@ -48,7 +48,7 @@ export default function App(): JSXElement {
 
 ## 部品（`ruvo` から読み込む）
 
-表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。共通の属性は React Native の `View` と同じ名前で書けます（一覧は docs/use/view.md）。部品の中の部分は `classNames={{ thumb: s.thumb }}` や `styles={{ knob: {...} }}` で変えられます（部分の名前は docs/use/parts.md）。
+表の props のほかに、`className`、`style`、`aria-*` などの共通の属性を指定できます。共通の属性は React Native の `View` と同じ名前で書けます（一覧は docs/use/view.md）。部品の中の部分は `classNames={{ thumb: s.thumb }}` や `styles={{ knob: {...} }}` で変えられます（部分の名前は docs/use/parts.md）。`Tab.View`、`Pager`、`Markdown`、ネイティブスタックの `Navigator` にも指定できます。入力欄の案内の文字は `input::placeholder`、選んだ範囲は `::selection`、スクロールバーの色は `scrollbar-color` で変えます。
 
 - 押す操作: `onPress` `onPressIn` `onPressOut` `onLongPress` `delayLongPress` `hitSlop` `pressRetentionOffset` `disabled`
 - マウスと指: `onHoverIn` `onHoverOut` `onPointerDown` `onTouchStart` `pointerEvents` と、`onStartShouldSetResponder` などの Responder
@@ -60,6 +60,7 @@ export default function App(): JSXElement {
 | `View` `Text` `Button` | `onPress`。`Button` は `title` `color` でもよい |
 | `Markdown` | `source`（または子の文字列） `onLinkPress(href)` `resolveImage(src)` `renderCode` `renderHeading` `copyable` `highlight`。説明文や記事は、部品を並べずに Markdown で書ける。解析だけなら `parseMarkdown(source)` |
 | `Pressable` | `style` と `children` に `({ pressed, hovered, focused }) => ...` を書ける |
+| `TouchableOpacity` / `TouchableHighlight` | 押している間の見た目。`activeOpacity`（Opacity の既定は 0.2）、`underlayColor`（Highlight の背景色） |
 | `PanResponder` | `PanResponder.create({ onMoveShouldSetPanResponder, onPanResponderMove, onPanResponderRelease }).panHandlers` を `View` に渡す。第2引数に `dx` `dy` `vx` `vy` |
 | `Text`(追加) | `numberOfLines` `ellipsizeMode` `selectable` `selectionColor` `allowFontScaling` `maxFontSizeMultiplier` |
 | `Input` | `value` `onChange(event)` `placeholder` `type` `autoFocus` `readOnly` `maxLength` |
@@ -73,9 +74,9 @@ export default function App(): JSXElement {
 | `Row` `Column` `Stack` `Container` `Spacer` `Divider` | 並べ方の箱（`Row`/`Column` は `align` `justify` `wrap`、`Spacer` は `size`、`Divider` は `thickness` `color` `inset`） |
 | `Grid` | `columns` `rows` `columnGap` `rowGap` |
 | `ScrollView` | `horizontal` `contentContainerStyle` `scrollEnabled` `pagingEnabled` `snapToInterval` `showsVerticalScrollIndicator` `keyboardDismissMode` `stickyHeaderIndices` `onScroll` |
-| `GlassContainer` | `spacing`（中の `GlassView` をつなげる距離。iOS 26 と macOS 26 以降） |
+| `GlassContainer` | `spacing`（この距離より近い中の `GlassView` を 1 つの形につなげる） |
 | `GlassView` | `variant` `tint` `interactive`（触れると反応） |
-| `GlassPanel` | `title` `subtitle` `clear` `tint`（`#rrggbb`） `radius` `interactive` `onTap`（Liquid Glass の板） |
+| `GlassPanel` | 非推奨（次の版で削除）。`GlassView` の中に `Text` で見出しを置く |
 | `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
 | `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
@@ -93,11 +94,11 @@ export default function App(): JSXElement {
 | `ColorPicker` | `value`（`#rrggbb`） `onChange(next)` `alpha` |
 | `Gauge` `Rating` | `value` `min` `max` `variant` `label` `currentValueLabel` / `value` `max` `onChange(next)` `allowHalf` |
 | `SystemButton` `PasteButton` | `title` `variant` `destructive` `onPress` / `onPaste(text)` |
-| `Tabs` | `items={[{ value, label }]}` `value` `onChange(next)` |
+| `Tabs` | 非推奨 (次の版で削除)。`Tab.View` と `Tab.Item` を使う |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
 | `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
-| `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く |
+| `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く。iOS と Android の長押しは要素のプレビューを浮かせる (iOS は OS のメニュー。`preview` で中身を変更、`false` でプレビューなし)。dropdown と `MenuButton` の位置は `placement` (既定 `auto`) |
 | `SwipeActions` | `leading` `trailing`（`[{ label, onPress, color, destructive }]`） `fullSwipe`。一覧の行を包む |
 | `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label` |
 | `Pager` | `index` `onChange(next)` `indicator`（子が 1 ページずつ） |
@@ -137,6 +138,7 @@ export default function App(): JSXElement {
 | `showToast` `alertDialog` `confirmDialog` `promptDialog` | 通知（`position`）、確認（`cancelable` `destructive`）、文字の入力 |
 | `Alert.alert(題名, 本文, ボタン)` `ActionSheet.show({ actions })` | OS の警告と操作の一覧。`ActionSheet` は選んだ番号か `null` を返す |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
+| `Animated` | `visible` `animation="fade" \| "fade_from_bottom" など \| "slide_from_right" など \| "zoom" \| "pop" \| "flip"` `exit` `effect="pulse" \| "blink" \| "bounce" \| "shake" \| "swing" \| "spin"` `duration` `delay` `repeat` `onDismiss`。[使い方](use/animation.md) |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
 | `OS` `Platform` | `Platform.os === OS.IOS`、`Platform.isMobile` / `isDesktop`、`Platform.select({ [OS.MacOS]: a, mobile: b, default: c })` |
 
@@ -183,12 +185,12 @@ export default function App() {
 
 | 読み込み先 | 内容 |
 |---|---|
-| `ruvo/router` | `Router` `Screen` `router`（画面の移動。`Screen` の `animation` は `default` `none` `fade` `fade_from_bottom` `slide_from_right` `slide_from_left` `slide_from_top` `slide_from_bottom` `zoom`、時間は `animationDuration`） |
+| `ruvo/router` | `Router` `Screen` `router`（画面の移動。`Screen` の `animation` は `default` `none` `fade` `fade-left/right/top/bottom` `slide-left/right/top/bottom` `push-left/right/top/bottom` `zoom` `zoom-out` `pop` `flip` `flip-up` `rotate`（向きは現れる側。ほかの1語は CSS のクラス `.ruvo-screen-名前`、TS では `screenAnimation`。[一覧と作り方](use/screen-animation.md)）、時間は `animationDuration`） |
 | `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う。`BottomTab` は iOS で OS のタブバー。切り替えの動きは `animation` (`fade` `shift` など、省略時はなし) |
 | `ruvo` | `SymbolView` `isSymbolAvailable` (iOS と macOS の SF Symbols。ほかは `fallback`) |
 | `ruvo/native-stack` | `createNativeStackNavigator` (`Navigator` `Screen`)、`useNavigation` `useRoute` `navigation`。アプリの一番上に画面をまとめて登録し、名前で移動する |
-| `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `renderTab` `renderBar`) |
-| `ruvo/native-tabs` | `NativeBottomTab` `NativeBottomTabs` `isNativeTabBarAvailable` (中身に重ねるタブバー。iOS は SwiftUI の `TabView`) |
+| `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `tint` `inactiveTint` `renderTab` `renderBar`) |
+| `ruvo/native-tabs` | `isNativeTabBarAvailable`。`NativeBottomTab` と `NativeBottomTabs` は非推奨 (次の版で削除)。`BottomTab` か `BottomTabs` に `appearance="glass"` を指定する |
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
 | `ruvo/web-view` | `WebView` (`src` `html` `allowedHosts` `allowsLink` `onLoad` `onError` `onNavigate` `onMessage` `onReady` `fallback`)、`isWebViewAvailable`。既にある Web のページを見せる部品。画面は Ruvo の部品で作る（`docs/use/web-view.md`） |
@@ -205,7 +207,7 @@ export default function App() {
 | `ruvo/windows-os` | 通知領域、閉じても動かし続けるなど |
 | `ruvo/mac-os` | `MacOS`。ツールバー、メニューバーの項目、Dock、色と書体のパネル、印刷（`docs/use/mac-os.md`） |
 | `ruvo/testing` | テスト用の代役 (`createCameraMock` など)。`ruvo/camera-mock` などの名前も使える |
-| `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
+| `./native/名前`（拡張子なし） | `src` に置いた Swift、Java、Kotlin、C++ の関数。`import { Greeter } from "./native/Greeter"` して `Greeter.hello()` で呼ぶ。[書き方](use/native-code.md)。UI 部品のクラスは TSX の部品になる（iOS、macOS、Android、Windows）。Web のカスタム要素は `ruvo/native` の `webElement(名前, イベント)`。関数の引数にはコールバックを渡せる。外部ライブラリは `ruvo.config.ts` の `dependencies.android` (Maven) と `dependencies.windows` (NuGet) |
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
@@ -214,6 +216,7 @@ export default function App() {
 ```sh
 ruvo build android --release
 ruvo build ios --release
+ruvo build ios --release --submit   # 署名は自動。ストアへ送る (android も同じ)
 ```
 
 アプリの ID と署名は `ruvo.config.ts` の `appId` と `signing` で決め、対象ごとの値や iOS の許可の説明は `ios` などの欄に書く。アプリのアイコンは `icon` に正方形の PNG を 1 枚指定する（`docs/use/app-icon.md`）。アプリ内から切り替えるアイコンは `alternateIcons` に書き、`ruvo/system` の `System.setAppIcon(名前)` を呼ぶ（iOS と Android）（`docs/use/app-signing.md`）。

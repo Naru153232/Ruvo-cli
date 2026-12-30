@@ -181,7 +181,12 @@ impl Project {
 		let config = Config::load(&self.root)?;
 		let build = config.build;
 		let (files, ui) = project::inspected(&self.root, source, &self.entry()?)?;
-		let mut bundle = files.package(build.tree_shaking, build.minify)?;
+		let mut bundle = files.package_configured(
+			build.tree_shaking,
+			build.minify,
+			false,
+			config.remote_images,
+		)?;
 
 		bundle.features.widgets &= !config.all_widgets(&files.widgets)?.is_empty();
 		let bytes = bundle.code.len();

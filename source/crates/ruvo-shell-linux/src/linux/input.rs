@@ -12,6 +12,8 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhas
 
 use super::keys;
 use super::screen::Screen;
+#[cfg(feature = "development")]
+use super::status::Press;
 
 /// マウスの pointerId。マウスは常に1つの点として扱う。
 const MOUSE: u64 = 1;
@@ -93,6 +95,14 @@ impl Screen {
 		};
 
 		if state == ElementState::Pressed {
+			if self.status.covers() {
+				if button == PointerButton::Primary {
+					self.press_status(self.cursor.x, self.cursor.y);
+				}
+
+				return;
+			}
+
 			if self.buttons.press(button) {
 				// 変換中に別の場所を押したら、その時点の文字で確定する。
 				self.commit_composing();
@@ -112,6 +122,22 @@ impl Screen {
 		if !self.contains(self.cursor) {
 			self.mouse(PointerPhase::Leave, PointerButton::default());
 		}
+	}
+
+	/// エラーの画面のボタンを押す。
+	fn press_status(&mut self, x: f32, y: f32) {
+		match self.status.press(x, y) {
+			#[cfg(feature = "development")]
+			Some(Press::Reload) => {
+				if let Some(connection) = &self.connection {
+					connection.request_reload();
+				}
+			}
+			Some(_) => {}
+			None => return,
+		}
+
+		self.clock.request_frame();
 	}
 
 	/// スクロールを渡す。winit は中身の動く向きを正とするので、符号を反対にする。
@@ -162,6 +188,14 @@ impl Screen {
 			modifiers: self.modifiers,
 			pen: Default::default(),
 		};
+
+		if self.status.covers() {
+			if phase == PointerPhase::Down {
+				self.press_status(point.x, point.y);
+			}
+
+			return;
+		}
 
 		if phase == PointerPhase::Down {
 			self.commit_composing();

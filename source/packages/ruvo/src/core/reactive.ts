@@ -6,6 +6,8 @@ type Run = () => void;
 type Cleanup = void | Run;
 export type Source = { version: number; listeners: Set<Run>; viewers?: Set<Scope> };
 export type Dependencies = Map<Source, number>;
+/** Provider の値は描画ごとに分け、参照中の部品を探すための購読先だけを引き継ぐ。 */
+export type Provided = { context: object; value: unknown; source: Source };
 /** 画面のうち単独で評価し直せる範囲。コンポーネントごとに一つ持ち、破棄まで使い続ける。 */
 export type Scope = {
 	readonly parent: Scope | null;
@@ -13,7 +15,7 @@ export type Scope = {
 	/** 最後の評価の読み取り。ないときは、予約されれば必ず評価し直す。 */
 	reads?: Reads;
 	/** この範囲が `Provider` のときに、子孫へ渡す値。 */
-	provided?: { context: object; cell: { readonly value: unknown } };
+	provided?: Provided;
 	/** この範囲より下の要素に足す、クラスごとの指定と、その比較用の文字列。 */
 	parts?: Record<string, { class?: string; style?: unknown }>;
 	partsKey?: string;

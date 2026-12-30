@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	Imposs
 Update the ruvo CLI itself to the latest version	Met à jour le CLI ruvo lui-même vers la dernière version
 Another ruvo comes first on PATH, so the version you run does not change	Un autre ruvo est prioritaire dans le PATH, la version que vous exécutez ne change donc pas
 Remove the ones you do not use, then open a new terminal	Supprimez ceux que vous n’utilisez pas, puis ouvrez un nouveau terminal
+Removed ruvo {} at {}. Using ruvo {} at {}	ruvo {} à {} a été supprimé. ruvo {} à {} est utilisé
+Could not remove the old ruvo at {}. Run: {}	Impossible de supprimer l’ancien ruvo à {}. Exécutez : {}
+If the old version still runs, open a new terminal	Si l’ancienne version s’exécute encore, ouvrez un nouveau terminal
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Mettez à jour de la même manière que l’installation : npm install -g, bun add -g, pnpm add -g ou yarn global add, avec @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Les sources de Ruvo ayant servi à construire ce ruvo n’existent plus. Exécutez cargo uninstall ruvo-cli, puis npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Exécutez dans {} : git pull, puis cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	Impossible de mettre à jour le fichier de ve
 Cannot read package.json	Impossible de lire package.json
 Private folder inside the project for the JS source map and the file digests of this build	Dossier privé dans le projet pour la source map JS et les empreintes des fichiers de ce build
 Choose a --symbols folder outside the output so it is not distributed	Choisissez pour --symbols un dossier hors de la sortie afin qu'il ne soit pas distribué
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r pour recharger, R pour redémarrer l’application, c pour recompiler, h pour l’aide, q pour quitter
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	r pour recharger, R pour recompiler et redémarrer l’application, c pour recompiler, h pour l’aide, q pour quitter
 r: reload the screen from the start	r : recharger l’écran depuis le début
-R: restart the app	R : redémarrer l’application
+R: recompile everything and restart the app	R : tout recompiler et redémarrer l’application
 c: recompile everything and reload	c : tout recompiler et recharger
 q: quit	q : quitter
 Reloading	Rechargement
-Restarting the app	Redémarrage de l’application
+Recompiling everything and restarting the app	Recompilation complète et redémarrage de l’application
 Recompiling everything	Recompilation complète
 Recompiled in {:.0} ms	Recompilé en {} ms
 No Engine is connected	Aucun Engine n’est connecté
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Gestionnaire de paquets pour les dépendances de l'application (par défaut : d'après package.json et les fichiers de verrouillage)
 Preparing the Yarn PnP packages for Ruvo	Préparation des paquets Yarn PnP pour Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Impossible de préparer les paquets Yarn PnP. Exécutez yarn install puis réessayez
+Upload the release build to App Store Connect or Google Play	Envoyer la version de publication vers App Store Connect ou Google Play
+Google Play track to upload to	Piste (track) Google Play de destination
+Submitted to the store	Envoyé à la boutique
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	Une clé API App Store Connect nécessite signing.ios.apiKey, apiKeyId et apiIssuerId
+The Apple team ID must be 10 letters and digits	L’ID d’équipe Apple doit comporter 10 lettres et chiffres
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Connectez-vous à Xcode ou définissez signing.ios.teamId dans ruvo.config.ts
+Enter the email address of your Apple Developer account:	Saisissez l’adresse e-mail de votre compte Apple Developer :
+In Xcode, open Settings > Accounts and sign in. You only do this once	Dans Xcode, ouvrez Settings > Accounts et connectez-vous. Une seule fois suffit
+Type ok after signing in:	Saisissez ok après la connexion :
+Set signing.ios.teamId in ruvo.config.ts	Définissez signing.ios.teamId dans ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	Saisissez votre ID d’équipe Apple (developer.apple.com, Membership details) :
+Enter the number of the team to use:	Saisissez le numéro de l’équipe à utiliser :
+Enter a number from the list	Saisissez un numéro de la liste
+xcodebuild failed. {}	Échec de xcodebuild. {}
+Cannot run xcodebuild. Install Xcode	Impossible d’exécuter xcodebuild. Installez Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	Échec de l’envoi. L’app doit d’abord être créée dans App Store Connect avec le même appId
+xcodebuild did not create an IPA	xcodebuild n’a pas créé d’IPA
+Cannot run keytool. Install a JDK	Impossible d’exécuter keytool. Installez un JDK
+keytool could not create the upload key	keytool n’a pas pu créer la clé d’importation
+Created a new upload key. Back up this folder, because updates need the same key:	Une nouvelle clé d’importation a été créée. Sauvegardez ce dossier, car les mises à jour exigent la même clé :
+Enter the keystore password:	Saisissez le mot de passe du keystore :
+Cannot open the keystore with this password	Impossible d’ouvrir le keystore avec ce mot de passe
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Pour envoyer vers Google Play, définissez signing.android.serviceAccount dans ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	Saisissez le chemin du fichier JSON du compte de service Google Play :
+Cannot run java. Install a JDK	Impossible d’exécuter java. Installez un JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	Échec de l’envoi. Créez d’abord l’app dans la Play Console et donnez au compte de service le droit de publier
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Définissez signing.ios.identity et signing.ios.provisioningProfile, ou aucun des deux pour la signature automatique
+No answer was entered	Aucune réponse saisie

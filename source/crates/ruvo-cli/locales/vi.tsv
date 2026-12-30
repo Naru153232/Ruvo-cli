@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	Không
 Update the ruvo CLI itself to the latest version	Cập nhật chính CLI ruvo lên phiên bản mới nhất
 Another ruvo comes first on PATH, so the version you run does not change	Có một ruvo khác đứng trước trong PATH nên phiên bản bạn chạy không đổi
 Remove the ones you do not use, then open a new terminal	Gỡ những bản không dùng, rồi mở terminal mới
+Removed ruvo {} at {}. Using ruvo {} at {}	Đã xóa ruvo {} tại {}. Đang dùng ruvo {} tại {}
+Could not remove the old ruvo at {}. Run: {}	Không thể xóa ruvo cũ tại {}. Hãy chạy: {}
+If the old version still runs, open a new terminal	Nếu phiên bản cũ vẫn chạy, hãy mở terminal mới
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Cập nhật theo đúng cách bạn đã cài: npm install -g, bun add -g, pnpm add -g hoặc yarn global add, với @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Mã nguồn Ruvo dùng để build ruvo này không còn. Chạy cargo uninstall ruvo-cli, rồi npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	Chạy trong {}: git pull, rồi cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	Không thể cập nhật tệp khóa: {}
 Cannot read package.json	Không thể đọc package.json
 Private folder inside the project for the JS source map and the file digests of this build	Thư mục riêng trong dự án để chứa source map JS và mã băm tệp của bản dựng này
 Choose a --symbols folder outside the output so it is not distributed	Hãy chọn cho --symbols một thư mục nằm ngoài đầu ra để không bị phân phối
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Nhấn r để tải lại, R để khởi động lại ứng dụng, c để biên dịch lại, h để xem trợ giúp, q để thoát
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	Nhấn r để tải lại, R để biên dịch lại và khởi động lại ứng dụng, c để biên dịch lại, h để xem trợ giúp, q để thoát
 r: reload the screen from the start	r: tải lại màn hình từ đầu
-R: restart the app	R: khởi động lại ứng dụng
+R: recompile everything and restart the app	R: biên dịch lại toàn bộ và khởi động lại ứng dụng
 c: recompile everything and reload	c: biên dịch lại toàn bộ và tải lại
 q: quit	q: thoát
 Reloading	Đang tải lại
-Restarting the app	Đang khởi động lại ứng dụng
+Recompiling everything and restarting the app	Đang biên dịch lại toàn bộ và khởi động lại ứng dụng
 Recompiling everything	Đang biên dịch lại toàn bộ
 Recompiled in {:.0} ms	Đã biên dịch lại trong {} ms
 No Engine is connected	Chưa có Engine nào kết nối
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Trình quản lý gói cho các phần phụ thuộc của ứng dụng (mặc định: xác định từ package.json và tệp khóa)
 Preparing the Yarn PnP packages for Ruvo	Đang chuẩn bị các gói Yarn PnP cho Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Không thể chuẩn bị các gói Yarn PnP. Hãy chạy yarn install rồi thử lại
+Upload the release build to App Store Connect or Google Play	Tải bản phát hành lên App Store Connect hoặc Google Play
+Google Play track to upload to	Kênh (track) Google Play để tải lên
+Submitted to the store	Đã gửi lên cửa hàng
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	Khóa API App Store Connect cần signing.ios.apiKey, apiKeyId và apiIssuerId
+The Apple team ID must be 10 letters and digits	ID nhóm Apple phải gồm 10 chữ và số
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Hãy đăng nhập Xcode hoặc đặt signing.ios.teamId trong ruvo.config.ts
+Enter the email address of your Apple Developer account:	Nhập địa chỉ email của tài khoản Apple Developer:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Trong Xcode, mở Settings > Accounts và đăng nhập. Chỉ cần làm một lần
+Type ok after signing in:	Sau khi đăng nhập, gõ ok:
+Set signing.ios.teamId in ruvo.config.ts	Đặt signing.ios.teamId trong ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	Nhập ID nhóm Apple của bạn (developer.apple.com, Membership details):
+Enter the number of the team to use:	Nhập số của nhóm cần dùng:
+Enter a number from the list	Nhập một số trong danh sách
+xcodebuild failed. {}	xcodebuild thất bại. {}
+Cannot run xcodebuild. Install Xcode	Không chạy được xcodebuild. Hãy cài Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	Tải lên thất bại. Trước tiên phải tạo ứng dụng trong App Store Connect với cùng appId
+xcodebuild did not create an IPA	xcodebuild không tạo ra IPA
+Cannot run keytool. Install a JDK	Không chạy được keytool. Hãy cài JDK
+keytool could not create the upload key	keytool không tạo được khóa tải lên
+Created a new upload key. Back up this folder, because updates need the same key:	Đã tạo khóa tải lên mới. Hãy sao lưu thư mục này vì bản cập nhật cần cùng khóa:
+Enter the keystore password:	Nhập mật khẩu keystore:
+Cannot open the keystore with this password	Không mở được keystore bằng mật khẩu này
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Để gửi lên Google Play, đặt signing.android.serviceAccount trong ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	Nhập đường dẫn tệp JSON của tài khoản dịch vụ Google Play:
+Cannot run java. Install a JDK	Không chạy được java. Hãy cài JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	Tải lên thất bại. Trước tiên hãy tạo ứng dụng trong Play Console và cấp quyền phát hành cho tài khoản dịch vụ
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Đặt cả signing.ios.identity và signing.ios.provisioningProfile, hoặc bỏ cả hai để ký tự động
+No answer was entered	Chưa nhập câu trả lời nào

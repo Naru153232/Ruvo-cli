@@ -221,6 +221,17 @@ impl NativeUnit {
 
 		let known = self.functions();
 
+		// 関数はファイル名のオブジェクトにもまとめて公開するので、その名前が使える必要がある。
+		if !self.is_view() && (parse::is_reserved(&self.name) || self.name == "onEvent") {
+			return Err(Diagnostics(vec![diagnostics::whole_file(
+				&self.sources[0].id,
+				format!(
+					"{} collides with a name used in TS. Use a different file name",
+					self.name
+				),
+			)]));
+		}
+
 		for source in &self.sources {
 			for (index, function) in source.functions.iter().enumerate() {
 				let fail = |message: String| {
@@ -234,6 +245,13 @@ impl NativeUnit {
 				let repeated = source.functions[..index]
 					.iter()
 					.any(|other| other.name == function.name && other.coexists(function));
+
+				if function.name == self.name {
+					return Err(fail(format!(
+						"{} has the same name as the file. Give the function a different name",
+						function.name
+					)));
+				}
 
 				if repeated {
 					return Err(fail(format!(
@@ -303,21 +321,36 @@ impl NativeUnit {
 			);
 		}
 
-		let mut text =
-			String::from("import { nativeEvents, nativeFunction } from \"ruvo/native\";\n");
+		// 読み込む名前は `_` で始め、アプリの関数名と重ならないようにする。
+		let mut text = String::from(
+			"import { nativeEvents as _events, nativeFunction as _function } from \"ruvo/native\";\n",
+		);
 
 		for function in self.functions() {
 			let name = &function.name;
 
 			text.push_str(&format!(
-				"export const {name} = nativeFunction(\"{module}\", \"{name}\");\n"
+				"export const {name} = _function(\"{module}\", \"{name}\");\n"
 			));
 		}
 
+		text.push_str(&format!("export const onEvent = _events(\"{module}\");\n"));
+		// `クラス名.関数名()` で呼べるようにする。
 		text.push_str(&format!(
-			"export const onEvent = nativeEvents(\"{module}\");\n"
+			"export const {} = {{ {} }};\n",
+			self.name,
+			self.members().join(", ")
 		));
 		text
+	}
+
+	/// ファイル名のオブジェクトに入れる名前。
+	fn members(&self) -> Vec<&str> {
+		self.functions()
+			.into_iter()
+			.map(|function| function.name.as_str())
+			.chain(["onEvent"])
+			.collect()
 	}
 
 	/// エディターと型検査が読む宣言。
@@ -385,6 +418,17 @@ impl NativeUnit {
 			"/** ネイティブコードが送る値を受け取る。戻り値を呼ぶと受け取りをやめる。 */\n\
 			 export declare function onEvent<T = any>(name: string, listener: (data: T) => void): () => void;\n",
 		);
+
+		let members: String = self
+			.members()
+			.iter()
+			.map(|name| format!("\t{name}: typeof {name};\n"))
+			.collect();
+
+		text.push_str(&format!(
+			"/** `{name}.関数名()` の形で呼ぶ。 */\nexport declare const {name}: {{\n{members}}};\n",
+			name = self.name
+		));
 		text
 	}
 }

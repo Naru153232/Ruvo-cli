@@ -355,6 +355,8 @@ impl TextView {
 			// SAFETY: 有効な色を渡している。ラベルが参照を保持する。
 			unsafe { label.setTextColor(Some(&UIColor::labelColor())) };
 			label.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
+			// 後から足す OS の部品や動かす層より手前に出す。ラベルは操作を受けないので、下の部品は押せる。
+			label.layer().setZPosition(super::moving::FRONT_Z * 2.0);
 			self.addSubview(&label);
 			label
 		});

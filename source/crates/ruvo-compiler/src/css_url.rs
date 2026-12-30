@@ -145,7 +145,12 @@ fn read_url(css: &str, at: usize) -> Option<CssUrl> {
 
 /// プロジェクト内のファイルを指す指定か。`data:` や `https:`、`//host` は外のもの。
 fn is_local(specifier: &str) -> bool {
-	!specifier.is_empty() && !specifier.contains(':') && !specifier.starts_with("//")
+	// WOFF は読めない。書き換えずに残し、`@font-face` の次の指定を Engine に選ばせる。
+	let woff = specifier.rsplit_once('.').is_some_and(|(_, extension)| {
+		extension.eq_ignore_ascii_case("woff") || extension.eq_ignore_ascii_case("woff2")
+	});
+
+	!specifier.is_empty() && !specifier.contains(':') && !specifier.starts_with("//") && !woff
 }
 
 /// `importer` の `url()` が指す素材の id。CSS では `./` のない指定も相対パス。

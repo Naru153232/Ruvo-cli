@@ -18,6 +18,8 @@ pub mod output;
 pub mod picture;
 mod platform;
 pub mod services;
+#[cfg(not(feature = "development"))]
+pub mod startup;
 pub mod text;
 pub mod viewport;
 #[cfg(target_os = "android")]

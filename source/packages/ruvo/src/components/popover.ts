@@ -35,7 +35,7 @@ type Placement = "top" | "bottom" | "left" | "right";
 export type TooltipProps = ViewProps & {
 	/** 説明の文字。支援技術には、要素の説明として伝わる。 */
 	label: string;
-	/** マウスを重ねてから出すまでの時間(ミリ秒)。省略すると 500。 */
+	/** マウスを重ねてから出すまでの時間(ミリ秒)。長押しで出すまでの時間にも使う。省略すると 300。 */
 	delay?: number;
 	placement?: "top" | "bottom";
 } & Parts<"bubble">;
@@ -192,7 +192,7 @@ export const Popover: Component<PopoverProps> = (props) => {
 /** マウスを重ねるか長押しすると、短い説明を出す。 */
 export const Tooltip: Component<TooltipProps> = (props) => {
 	const {
-		label, delay = 500, placement, children, onPointerEnter, onPointerLeave, onLongPress,
+		label, delay = 300, placement, children, onPointerEnter, onPointerLeave, onLongPress,
 		onPressOut, ...rest
 	} = props;
 	const anchor = useRef<ElementHandle | null>(null);
@@ -229,6 +229,8 @@ export const Tooltip: Component<TooltipProps> = (props) => {
 		"aria-description": label,
 		...rest,
 		ref: anchor,
+		// 長押しをアプリも使うときは、OS の長押しの時間を変えない。
+		delayLongPress: rest.delayLongPress ?? (onLongPress ? undefined : delay),
 		onPointerEnter: (event: PointerEvent) => {
 			onPointerEnter?.(event);
 

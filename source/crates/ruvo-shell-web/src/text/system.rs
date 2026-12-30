@@ -3,8 +3,9 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ruvo_platform::{Paragraph, TextLayout, TextSystem};
+use ruvo_platform::{Exclusion, FontFace, FontFaceSource, Paragraph, TextLayout, TextSystem};
 
+use super::around::break_lines_around;
 use super::font_collection::FontParts;
 use super::font_file::FontFile;
 use super::lines::{Source, break_lines};
@@ -22,6 +23,20 @@ impl<M: Measure> BrowserText<M> {
 		Self {
 			measure: Rc::new(CachedMeasure::new(measure)),
 		}
+	}
+
+	/// `@font-face` のファイルを、書体ごとに別名で計測側に渡す。
+	fn install_face(&self, key: u32, face: &FontFace, bytes: &[u8]) -> Result<(), String> {
+		let parts = FontParts::read(bytes)?;
+
+		for index in 0..parts.count() {
+			let file = FontFile::parse(bytes, index)?;
+
+			self.measure
+				.add_face(key, face, Some(&file), &parts.build(index)?, "")?;
+		}
+
+		Ok(())
 	}
 
 	/// まとめたファイルでは書体ごとに、同じ登録番号で計測側に渡す。
@@ -73,6 +88,24 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 		})
 	}
 
+	/// 行ごとに範囲を避けて配置する。
+	fn layout_around(
+		&mut self,
+		paragraph: &Paragraph,
+		width: f32,
+		exclusions: &[Exclusion],
+	) -> Rc<dyn TextLayout> {
+		let source = Source::new(paragraph);
+		let lines = break_lines_around(&source, &self.measure, width, exclusions);
+
+		Rc::new(BrowserLayout {
+			text: source.text,
+			paragraph: paragraph.clone(),
+			lines,
+			measure: self.measure.clone(),
+		})
+	}
+
 	/// 書体を加え、`font-family` に書ける名前を返す。
 	///
 	/// 空のバイト列は、ブラウザが後からフォントの準備を終えた合図として扱う。このとき計測結果を
@@ -93,6 +126,25 @@ impl<M: Measure + 'static> TextSystem for BrowserText<M> {
 		bytes: Arc<Vec<u8>>,
 	) -> Result<Vec<String>, String> {
 		let result = self.install(key, &bytes);
+
+		if result.is_err() {
+			self.measure.release_fonts(&[key]);
+		}
+
+		result
+	}
+
+	/// `@font-face` を登録し、失敗したら追加分だけを戻す。
+	fn register_font_face(
+		&mut self,
+		key: u32,
+		face: &FontFace,
+		source: FontFaceSource<'_>,
+	) -> Result<(), String> {
+		let result = match source {
+			FontFaceSource::Data(bytes) => self.install_face(key, face, bytes),
+			FontFaceSource::Local(name) => self.measure.add_face(key, face, None, &[], name),
+		};
 
 		if result.is_err() {
 			self.measure.release_fonts(&[key]);

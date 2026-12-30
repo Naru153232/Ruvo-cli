@@ -158,6 +158,14 @@ export class Accessibility {
 		this.pending = json;
 	}
 
+	/** 予約済みの更新を捨て、読み上げ用の要素を外す。 */
+	dispose() {
+		this.pending = null;
+		this.focused = null;
+		this.elements.clear();
+		this.root.remove?.();
+	}
+
 	/** 通常は描画後に、入力を開始するときは Rust が借用を終えた直後に反映する。 */
 	flush() {
 		const latest = this.pending;

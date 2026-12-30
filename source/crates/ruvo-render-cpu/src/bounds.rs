@@ -180,11 +180,14 @@ impl Fonts {
 			}
 			Command::Text(_)
 			| Command::PushClip(_)
+			| Command::PushClipPath { .. }
 			| Command::PopClip
 			| Command::PushOpacity(_)
 			| Command::PopOpacity
 			| Command::PushFilter(_)
 			| Command::PopFilter
+			| Command::PushMask(_)
+			| Command::PopMask
 			| Command::PushTransform(_)
 			| Command::PopTransform
 			| Command::PushProjection { .. }

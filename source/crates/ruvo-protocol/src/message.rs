@@ -258,6 +258,9 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
 		"Waiting for the first screen…\nAny errors are shown in the terminal",
 		"最初の画面を待っています…\nエラーがあればターミナルに表示されます",
 	),
+	("diagnostic.dismiss", "Dismiss", "閉じる"),
+	("diagnostic.reload", "Reload", "再読み込み"),
+	("diagnostic.title", "Error", "エラー"),
 	(
 		"engine.event_ignored",
 		"Ignored an event that arrived while the engine was busy",

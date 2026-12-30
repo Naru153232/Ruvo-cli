@@ -1,7 +1,7 @@
 //! `ruvo dev` の実行中に、端末で 1 文字を押して操作する。
 //!
 //! 主な機能
-//! - 再読み込み、アプリの起動し直し、再コンパイル、終了のキーを読む
+//! - 再読み込み、再コンパイルしての起動し直し、再コンパイル、終了のキーを読む
 //! - 端末でない場合と、裏で動かしている場合はキーを読まない
 
 use std::io::IsTerminal;
@@ -62,7 +62,7 @@ fn commands(input: &[u8]) -> Vec<Command> {
 /// 使えるキーの一覧を表示する。
 pub fn help() {
 	eprintln!("r: reload the screen from the start");
-	eprintln!("R: restart the app");
+	eprintln!("R: recompile everything and restart the app");
 	eprintln!("c: recompile everything and reload");
 	eprintln!("q: quit");
 }

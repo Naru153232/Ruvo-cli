@@ -103,6 +103,18 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 	list.extend(button::supported(mtm));
 	list.push(search::supported(mtm));
 	list.extend(paste::supported(mtm));
+
+	// 止まる高さを自由に指定できるのは iOS 16 から。部品は作らず、sheet.rs が扱う。
+	if objc2::available!(ios = 16.0, ..) {
+		list.push(ControlSupport {
+			kind: ControlKind::Sheet,
+			variant: "",
+			width: 0.0,
+			height: 0.0,
+			options: &[],
+		});
+	}
+
 	list
 }
 

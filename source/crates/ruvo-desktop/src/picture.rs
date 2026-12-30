@@ -21,6 +21,18 @@ pub struct Picture {
 	pub size: Size,
 }
 
+impl From<Picture> for ruvo_render_cpu::DecodedImage {
+	/// 配置には元の大きさを使い、展開済みの画素は複製せずに渡す。
+	fn from(picture: Picture) -> Self {
+		Self {
+			width: picture.width,
+			height: picture.height,
+			pixels: picture.pixels,
+			natural: picture.size,
+		}
+	}
+}
+
 /// 上限に収まる大きさを返す。どちらかが0か、画素が多すぎれば `None`。展開する前に呼ぶ。
 pub fn fit(width: u32, height: u32) -> Option<(u16, u16)> {
 	let pixels = u64::from(width) * u64::from(height);

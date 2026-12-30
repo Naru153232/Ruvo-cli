@@ -14,7 +14,8 @@ pub fn role_of(element: &ElementData) -> Option<Role> {
 		"button" => Some(Role::Button),
 		// 編集中の文字と結び付くので、ほかの部品に見せかけない。
 		"input" | "textarea" => return Some(Role::TextInput),
-		"text" => Some(Role::Text),
+		// `::before` と `::after` の文字も、文字として読む。
+		"text" | "::before" | "::after" => Some(Role::Text),
 		"image" => Some(Role::Image),
 		// 名前のないアイコンは飾りとみなす。
 		"svg" if is_named_svg(element) => Some(Role::Image),

@@ -10,12 +10,12 @@ import { jsx } from "ruvo/jsx-runtime";
 import type {
 	ElementHandle,
 	ElementProps,
-	ElementRef,
 	Key,
 	ScrollEvent,
 	VNode,
 } from "ruvo/jsx-runtime";
-import { useEffect, useState } from "ruvo/state";
+import { useForwardedHandle } from "ruvo/references";
+import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 
 export type ViewToken<T> = {
 	item: T;
@@ -155,7 +155,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const initial = Math.max(Math.floor((initialScrollIndex ?? 0) / columns), 0);
 	const [scrolled, setScrolled] = useState(initial);
 	// 位置そのものは、見えている値や端までの距離を知らせるときだけ覚える。
-	const [position, setPosition] = useState(0);
+	const [offset, setPosition] = useState(initial * estimate);
 	const [headerSize, setHeaderSize] = useState(0);
 	// 確定した大きさは行の key ごとに覚える。変わったら描き直す。
 	const [sizes] = useState(() => new Map<Key, number>());
@@ -296,19 +296,31 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	// 先頭の行は大部分が画面の外にあり得るので、次の行から数える。
 	const end = Math.min(first + 1 + covering(first + 1, 1) + extra, count);
 
-	// 件数が減ったときだけ、収めた位置を覚え直す。件数が戻ったときに離れた行を作らない。
-	// 画面の大きさから見積もった位置は実際より手前になり得るので、ほかの変化では覚えない。
-	const [last] = useState(() => ({ count }));
+	// 行が減っても表示範囲の通知に古い位置を使わない。件数が戻っても同じ位置を保つ。
+	const hasHeader = ListHeaderComponent !== undefined || refreshing;
+	const headerLength = hasHeader ? headerSize : 0;
+	const total = offsetOf(count) + headerLength;
+	const [last] = useState(() => ({ count, total, extent }));
+	// フッターまで進める一覧は、縮小したときだけ行の範囲に戻す。
+	const limit = Math.max(total - extent, 0);
+	const shrunk = count < last.count || total < last.total || extent > last.extent;
+	const position = ListFooterComponent === undefined || shrunk ? Math.min(offset, limit) : offset;
 
 	useEffect(() => {
-		const shrunk = count < last.count;
+		const fewer = count < last.count;
 
 		last.count = count;
+		last.total = total;
+		last.extent = extent;
 
-		if (shrunk && first !== scrolled) {
+		if (fewer && first !== scrolled) {
 			setScrolled(first);
 		}
-	}, [count]);
+
+		if (offset !== position) {
+			setPosition(position);
+		}
+	}, [count, total, extent, position, offset]);
 
 	// 余分に作る行は数えず、見える範囲の末尾で判定する。
 	const visibleEnd = Math.min(first + covering(first, 1), count);
@@ -424,7 +436,6 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	});
 
 	/** 先頭と末尾の部品。 */
-	const hasHeader = ListHeaderComponent !== undefined || refreshing;
 	const header = hasHeader
 		? jsx("view", {
 			class: "ruvo-list-header",
@@ -436,8 +447,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			],
 		})
 		: null;
-	const headerLength = hasHeader ? headerSize : 0;
 
+	/** 列ごとに、表示行の中の値を見分ける。 */
 	const itemKey = (index: number): Key => (keyOf ? keyOf(items[index] as T, index) : index);
 
 	/** 見えている値を調べる。 */
@@ -463,23 +474,25 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		return found;
 	};
 
-	const visible = onViewableItemsChanged ? viewable() : [];
+	// 位置とキーを別々に比べ、同じ位置の差し替えやキーの型の違いも拾う。
+	const visible = onViewableItemsChanged
+		? viewable().map((index) => ({ index, key: itemKey(index) })) : [];
 	const [seen] = useState(() => ({ tokens: new Map<Key, ViewToken<T>>() }));
 
 	useEffect(() => {
 		if (!onViewableItemsChanged) {
+			seen.tokens.clear();
 			return;
 		}
 
 		const next = new Map<Key, ViewToken<T>>();
 
-		for (const index of visible) {
-			const key = itemKey(index);
-
+		for (const { index, key } of visible) {
 			next.set(key, { item: items[index] as T, index, key, isViewable: true });
 		}
 
-		const changed = [...next.values()].filter((token) => !seen.tokens.has(token.key));
+		const changed = [...next.values()].filter((token) =>
+			seen.tokens.get(token.key)?.index !== token.index);
 
 		for (const [key, token] of seen.tokens) {
 			if (!next.has(key)) {
@@ -492,7 +505,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		if (changed.length > 0) {
 			onViewableItemsChanged({ viewableItems: [...next.values()], changed });
 		}
-	}, [visible.join()]);
+	}, [!!onViewableItemsChanged, ...visible.flatMap(({ index, key }) => [index, key])]);
 
 	// 始まりに戻るたびに一度だけ呼ぶ。
 	const nearStart = count > 0 && position <= extent * Math.max(onStartReachedThreshold, 0);
@@ -503,46 +516,43 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		}
 	}, [nearStart]);
 
-	// `ref` の操作は、最新の配置を `box` から読む。
-	const [box] = useState(() => ({ ref: undefined as VirtualListProps<T>["ref"] } as {
-		ref: VirtualListProps<T>["ref"];
-		offset(index: number, viewPosition: number): number;
-		find(item: T): number;
-	}));
-
-	box.ref = ref;
-	box.offset = (index, viewPosition) => {
+	/** 指定した行の表示位置を求める。 */
+	const rowOffset = (index: number, viewPosition: number): number => {
 		const row = Math.min(Math.max(Math.floor(index / columns), 0), Math.max(count - 1, 0));
 		const space = viewPosition * Math.max(extent - sizeAt(row), 0);
 
 		return Math.max(headerLength + offsetOf(row) - space, 0);
 	};
-	box.find = (item) => items.indexOf(item);
+	const layout = { rowOffset, items, horizontal, inverted };
+	const box = useRef(layout);
 
-	const [attach] = useState((): ElementRef => (element) => {
-		const sign = inverted ? -1 : 1;
-		const move = (offset: number, animated?: boolean) => element?.scrollTo(
-			horizontal ? { x: sign * offset, animated } : { y: sign * offset, animated },
-		);
-		const handle: VirtualListHandle<T> | null = element && {
+	// 参照を付け直さなくても、最後に表示できた行と向きで移動する。
+	useLayoutEffect(() => {
+		box.current = layout;
+	}, [layout]);
+
+	const attach = useForwardedHandle<ElementHandle, VirtualListHandle<T>>(ref, (element) => {
+		/** 現在の方向と反転の指定をスクロール先に反映する。 */
+		function move(offset: number, animated?: boolean): void {
+			const { horizontal, inverted } = box.current;
+			const to = inverted ? -offset : offset;
+
+			element.scrollTo(horizontal ? { x: to, animated } : { y: to, animated });
+		}
+
+		return {
 			...element,
 			scrollToOffset: ({ offset, animated }) => move(offset, animated),
 			scrollToIndex: ({ index, animated, viewPosition = 0, viewOffset = 0 }) =>
-				move(box.offset(index, viewPosition) - viewOffset, animated),
+				move(box.current.rowOffset(index, viewPosition) - viewOffset, animated),
 			scrollToItem: ({ item, animated, viewPosition = 0 }) => {
-				const index = box.find(item);
+				const index = box.current.items.indexOf(item);
 
 				if (index >= 0) {
-					move(box.offset(index, viewPosition), animated);
+					move(box.current.rowOffset(index, viewPosition), animated);
 				}
 			},
 		};
-
-		if (typeof box.ref === "function") {
-			box.ref(handle);
-		} else if (box.ref) {
-			box.ref.current = handle;
-		}
 	});
 
 	// 最初の位置は一度だけ指定する。
@@ -585,7 +595,6 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		sized = typeof sized === "string" ? `${text} ${sized}` : { ...size, ...sized };
 	}
 
-	const total = offsetOf(count) + headerLength;
 	const nearByLength = onEndReachedThreshold !== undefined && count > 0 &&
 		total - position - extent <= extent * Math.max(onEndReachedThreshold, 0);
 	const [far] = useState(() => ({ count: -1 }));

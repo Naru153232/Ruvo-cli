@@ -34,13 +34,28 @@ export class Connection {
 		this.isPreparing = false;
 		this.failures = 0;
 		this.timer = 0;
+		this.stopped = false;
+	}
+
+	/** ホストの停止後は、接続先の確認が遅れて終わってもつなぎ直さない。 */
+	stop() {
+		this.stopped = true;
+		clearTimeout(this.timer);
+		const socket = this.socket;
+
+		this.socket = null;
+
+		if (socket) {
+			socket.onopen = socket.onmessage = socket.onclose = null;
+			socket.close();
+		}
 	}
 
 	/** まだつながっていなければ接続する。待機中の再接続は取り消してすぐに試す。 */
 	async connect() {
 		clearTimeout(this.timer);
 
-		if (this.socket || this.isPreparing) {
+		if (this.stopped || this.socket || this.isPreparing) {
 			return;
 		}
 
@@ -49,6 +64,10 @@ export class Connection {
 		const url = await this.findUrl().catch(() => null);
 
 		this.isPreparing = false;
+
+		if (this.stopped) {
+			return;
+		}
 
 		if (url) {
 			this.open(url);

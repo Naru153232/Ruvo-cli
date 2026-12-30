@@ -59,14 +59,17 @@ export class WasmHost {
 			adjust: (low, high, isIncrease) => this.run("ruvo_adjust", low, high, Number(isIncrease)),
 			releaseFocus: () => canvas.focus({ preventScroll: true }),
 		});
-		this.device = new Device();
+		this.events = new AbortController();
+		this.signal = this.events.signal;
+		this.device = new Device(this.signal);
 		this.fonts = new Fonts(() => this.run("ruvo_fonts_loaded"));
 		this.images = new Images((id, width, height, error) => {
-			this.run("ruvo_image_loaded", id, width, height, ...this.memory.writeString(error));
+			this.run("ruvo_image_loaded", id, width, height, error);
 		});
 		/** @type {WasmMemory} `load` が終わるまでは使えない。 */
 		this.memory = /** @type {any} */ (null);
-		this.isFrameRequested = false;
+		/** @type {number | null} */
+		this.frame = null;
 		this.wakeTimer = 0;
 		this.hasFailed = false;
 		/** @type {DataTransfer | null} コピーの操作中だけ、書き込み先になる。 */
@@ -79,7 +82,7 @@ export class WasmHost {
 	 * @param {string | URL} url wasm の場所
 	 */
 	async load(url) {
-		const response = await fetch(url);
+		const response = await fetch(url, { signal: this.signal });
 
 		if (!response.ok) {
 			throw new Error((navigator.language.startsWith("ja") ? `Engine を取得できません（${response.status}）: ${url}` : `Cannot fetch the engine (${response.status}): ${url}`));
@@ -93,13 +96,34 @@ export class WasmHost {
 		this.memory = new WasmMemory(this.exports);
 	}
 
+	/** 異常終了した Engine への入口を先に閉じ、購読・予約・読み込みを取り消す。 */
+	stop() {
+		if (this.hasFailed) {
+			return;
+		}
+
+		this.hasFailed = true;
+		clearTimeout(this.wakeTimer);
+
+		if (this.frame !== null) {
+			globalThis.cancelAnimationFrame?.(this.frame);
+			this.frame = null;
+		}
+
+		this.events.abort();
+		this.images.dispose();
+		this.fonts.dispose();
+		this.accessibility.dispose();
+		this.elements.dispose();
+	}
+
 	/**
 	 * Engine の関数を呼ぶ。
 	 *
 	 * 停止した Engine は内部の状態が壊れているため、一度でも例外が出たら以後は呼ばない。
 	 *
 	 * @param {string} name 関数の名前
-	 * @param {...number} args 引数
+	 * @param {...(number | string)} args 引数。文字列は停止を確認してから番地と長さに変換する
 	 * @returns {number} 戻り値。呼べなければ 0
 	 */
 	run(name, ...args) {
@@ -108,9 +132,14 @@ export class WasmHost {
 		}
 
 		try {
-			return this.exports[name](...args) ?? 0;
+			// 文字列の確保も Wasm の呼び出しなので、停止判定と例外処理の内側で行う。
+			const values = args.some((arg) => typeof arg === "string")
+				? args.flatMap((arg) => typeof arg === "string" ? this.memory.writeString(arg) : arg)
+				: args;
+
+			return this.exports[name](...values) ?? 0;
 		} catch (error) {
-			this.hasFailed = true;
+			this.stop();
 			console.error(error);
 			const element = document.getElementById("ruvo-diagnostics");
 
@@ -143,13 +172,12 @@ export class WasmHost {
 
 	/** 次の画面更新で 1 回だけ描く。 */
 	requestFrame() {
-		if (this.isFrameRequested) {
+		if (this.hasFailed || this.frame !== null) {
 			return;
 		}
 
-		this.isFrameRequested = true;
-		requestAnimationFrame(() => {
-			this.isFrameRequested = false;
+		this.frame = requestAnimationFrame(() => {
+			this.frame = null;
 			this.run("ruvo_frame");
 
 			if (!this.hasFailed) {
@@ -166,7 +194,7 @@ export class WasmHost {
 	wakeAfter(delay) {
 		clearTimeout(this.wakeTimer);
 
-		if (delay >= 0) {
+		if (!this.hasFailed && delay >= 0) {
 			// 上限で起きたときは、Engine が残りの時間でもう一度頼む。
 			this.wakeTimer = setTimeout(() => this.run("ruvo_wake"), Math.min(delay, MAX_DELAY));
 		}
@@ -180,6 +208,10 @@ export class WasmHost {
 	 * @returns {number} 成功なら 1
 	 */
 	runScript(name, work) {
+		if (this.hasFailed) {
+			return 0;
+		}
+
 		let result;
 		let isOk = 1;
 
@@ -188,6 +220,11 @@ export class WasmHost {
 		} catch (error) {
 			result = encodeError(error, name);
 			isOk = 0;
+		}
+
+		// アプリの処理中に同期で届いたイベントから停止した可能性がある。
+		if (this.hasFailed) {
+			return 0;
 		}
 
 		this.exports.ruvo_set_result(...this.memory.writeString(result));
@@ -248,8 +285,8 @@ export class WasmHost {
 			load_image: (id, source, length) => {
 				images.load(id, read(source, length));
 			},
-			load_image_data: (id, data, length) => {
-				images.loadData(id, this.memory.copyBytes(data, length));
+			load_image_data: (id, data, length, shared) => {
+				images.loadData(id, this.memory.readBytes(data, length), shared ? data : null);
 			},
 			release_image: (id) => images.release(id),
 			js_call: (name, nameLength, argument, argumentLength) => {
@@ -264,6 +301,13 @@ export class WasmHost {
 				const [name, range] = [read(family, familyLength), read(weight, weightLength)];
 
 				return Number(fonts.add(name, range, isItalic !== 0, bytes, key));
+			},
+			font_face: (key, family, familyLength, weight, weightLength, isItalic, range, rangeLength, local, localLength, data, length) => {
+				const name = read(local, localLength);
+				const source = name ? `local(${JSON.stringify(name)})` : this.memory.copyBytes(data, length);
+				const unicodeRange = read(range, rangeLength);
+
+				return Number(fonts.add(read(family, familyLength), read(weight, weightLength), isItalic !== 0, source, key, unicodeRange));
 			},
 			font_release: (key) => fonts.release(key),
 			font_reset: () => {
@@ -302,6 +346,9 @@ export class WasmHost {
 
 				renderer.useGradient(isRadial !== 0, floats(place, 4), floats(offsets, count), values);
 			},
+			draw_brush_conic: (x, y, angle, offsets, colors, count) => {
+				renderer.useConic(x, y, angle, floats(offsets, count), this.memory.readInts(colors, count));
+			},
 			draw_shape: (shape) => renderer.fillShape(floats(shape)),
 			draw_path: (path, length, isEvenOdd) => {
 				renderer.fillPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
@@ -329,6 +376,11 @@ export class WasmHost {
 				}
 			},
 			draw_push_clip: (shape) => renderer.pushClip(floats(shape)),
+			draw_push_clip_path: (path, length) => renderer.pushClipPath(floats(path, length)),
+			draw_push_clip_shape: (path, length, isEvenOdd) => {
+				renderer.pushClipPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
+			},
+			draw_begin_mask: () => renderer.beginMask(),
 			draw_push_transform: (matrix) => renderer.pushTransform(floats(matrix, 6)),
 			draw_push_projection: (matrix, place, width, height) => {
 				renderer.pushProjection(floats(matrix, 9).slice(), floats(place, 6), width, height);

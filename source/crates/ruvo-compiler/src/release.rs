@@ -17,8 +17,8 @@ use oxc::span::{GetSpan, SourceType, Span};
 /// state を公開する組み込みモジュール。ここから取り込んだ呼び出しだけを対象にする。
 const STATE_MODULES: [&str; 3] = ["ruvo", "ruvo/core", "ruvo/state"];
 
-/// 変換済みのモジュール 1 件から開発用の情報を除く。解析できなければ何も変えない。
-pub(crate) fn strip(code: &str) -> String {
+/// 配布機能の判定と構文木を共有し、開発用の情報を除く。解析できなければ何も変えない。
+pub(crate) fn strip(code: &str, inspect: impl FnOnce(&Program<'_>)) -> String {
 	let allocator = Allocator::default();
 	let parsed = Parser::new(&allocator, code, SourceType::mjs()).parse();
 
@@ -26,6 +26,7 @@ pub(crate) fn strip(code: &str) -> String {
 		return code.to_string();
 	}
 
+	inspect(&parsed.program);
 	let mut finder = Finder {
 		sdk: sdk_bindings(&parsed.program),
 		remove: Vec::new(),

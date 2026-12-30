@@ -1,7 +1,7 @@
 // `Tab.View` と `Tab.Item`。画面の上 (または下) に置く、普通のタブ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
-import { jsx } from "ruvo/jsx-runtime";
-import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
+import { jsx, withParts } from "ruvo/jsx-runtime";
+import type { Child, Component, ElementProps, Parts, VNode } from "ruvo/jsx-runtime";
 import { badgeText, collectTabs, iconView, useTabPanes, useTabSelection } from "ruvo/tab-items";
 import type { TabAnimationProps, TabEntry, TabItemProps, TabSelectionProps } from "ruvo/tab-items";
 
@@ -20,6 +20,7 @@ export type TabViewProps =
 	& Omit<ElementProps["view"], "children">
 	& TabSelectionProps
 	& TabViewOptions
+	& Parts<"bar" | "tab" | "icon" | "badge" | "content">
 	& { options?: TabViewOptions; children?: Child };
 
 /** タブ 1 つ。`Tab.View` の直下に置く。 */
@@ -88,6 +89,14 @@ const View: Component<TabViewProps> = (props) => {
 		children: bottom ? [content, bar] : [bar, content],
 	});
 };
+
+withParts(View, {
+	bar: "ruvo-top-bar",
+	tab: "ruvo-top-tab",
+	icon: "ruvo-top-icon",
+	badge: "ruvo-top-badge",
+	content: "ruvo-top-content",
+});
 
 /** 上部にも置けるタブ。 */
 export const Tab = { View, Item };

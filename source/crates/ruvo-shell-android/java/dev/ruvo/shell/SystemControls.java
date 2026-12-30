@@ -13,9 +13,11 @@ package dev.ruvo.shell;
 
 import android.R;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
+import android.os.Build;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -250,6 +252,8 @@ final class SystemControls {
 		}
 	}
 
+	/** 前に測った標準の大きさ。作った時点で、OS が別のスレッドで読み始める。 */
+	private final SharedPreferences measured;
 	private final RuvoView view;
 	private final Map<Long, Entry> entries = new HashMap<>();
 	/** すべての部品を入れる層。描画面のすぐ上に置く。 */
@@ -268,6 +272,7 @@ final class SystemControls {
 
 	SystemControls(RuvoView view) {
 		this.view = view;
+		measured = view.getContext().getSharedPreferences("ruvo.controls", Context.MODE_PRIVATE);
 		themed = theme();
 	}
 
@@ -304,9 +309,31 @@ final class SystemControls {
 		}
 	}
 
-	/** switch、checkbox、radio、slider、progress の順に、標準の幅と高さを論理ピクセルで並べた JSON。 */
+	/**
+	 * switch、checkbox、radio、slider、progress の順に、標準の幅と高さを論理ピクセルで並べた JSON。
+	 *
+	 * 部品を作って測ると起動が遅くなるので、OS の版と表示の設定が同じ間は、前に測った値を使う。
+	 */
 	String sizes() {
 		float density = view.getResources().getDisplayMetrics().density;
+		String key = Build.FINGERPRINT + " " + density + " "
+				+ view.getResources().getConfiguration().fontScale + " "
+				+ view.getContext().getApplicationInfo().targetSdkVersion;
+		String saved = key.equals(measured.getString("key", null))
+				? measured.getString("sizes", null) : null;
+
+		if (saved != null) {
+			return saved;
+		}
+
+		String sizes = measure(density);
+
+		measured.edit().putString("key", key).putString("sizes", sizes).apply();
+		return sizes;
+	}
+
+	/** 部品を一つずつ作って測る。 */
+	private String measure(float density) {
 		JSONArray sizes = new JSONArray();
 
 		for (String kind : new String[] {"switch", "checkbox", "radio", "slider", "progress"}) {

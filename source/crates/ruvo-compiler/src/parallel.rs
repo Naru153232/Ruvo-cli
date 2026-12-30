@@ -106,7 +106,7 @@ impl Compiler {
 
 	/// エントリから import をたどり、同じ深さのスクリプトと CSS をまとめて用意する。
 	/// CSS の `@import` の先は、順序を決める逐次の探索に任せる。
-	pub(crate) fn prefetch(&mut self) {
+	pub(crate) fn prefetch(&mut self, sources: &crate::barrel::Sources) {
 		let mut seen = HashSet::new();
 		let mut level = vec![self.entry.clone()];
 
@@ -124,7 +124,7 @@ impl Compiler {
 					return crate::load_sheet(root, id).ok().map(Loaded::Sheet);
 				}
 
-				let script = cache::load_script(root, entry, store, env, id).ok()?;
+				let script = cache::load_script(sources, entry, store, env, id).ok()?;
 
 				Some(Loaded::Script(script))
 			});

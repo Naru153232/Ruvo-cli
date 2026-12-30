@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · [Русский](ru.md) · [Italiano](it.md) · **हिन्दी** · [Bahasa Indonesia](id.md) · [Tiếng Việt](vi.md) · [ไทย](th.md) · [Türkçe](tr.md) · [العربية](ar.md)
 
-Ruvo CLI से TypeScript, TSX और CSS में ऐप बनाएँ, जाँचें, चलाएँ और बिल्ड करें। इस रिपॉज़िटरी में npm पर प्रकाशित संस्करण **0.1.23** का सोर्स कोड है।
+Ruvo CLI से TypeScript, TSX और CSS में ऐप बनाएँ, जाँचें, चलाएँ और बिल्ड करें। इस रिपॉज़िटरी में npm पर प्रकाशित संस्करण **0.1.24** का सोर्स कोड है।
 
 ## ऐप बनाएँ
 
@@ -11,7 +11,7 @@ Ruvo CLI से TypeScript, TSX और CSS में ऐप बनाएँ, ज
 - iOS और macOS ऐप्स के लिए Xcode वाला Mac चाहिए। Linux और Windows ऐप्स के लिए संबंधित OS चाहिए।
 
 ```sh
-npm install -g @ruvodev/cli@0.1.23
+npm install -g @ruvodev/cli@0.1.24
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ ruvo dev web
 
 ## सोर्स कोड
 
-- [cli/](../../cli/) — Node.js लॉन्चर · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.23)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.23)
+- [cli/](../../cli/) — Node.js लॉन्चर · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.24)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.24)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — CLI कमांड और ऐप टेम्पलेट
 
 ## CLI बिल्ड करें

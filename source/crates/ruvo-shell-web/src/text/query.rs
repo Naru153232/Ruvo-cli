@@ -4,8 +4,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	BoxPart, Command, DecoratedText, Decoration, LinePlace, Paragraph, Point, Rect, Size,
-	TextLayout, TextPosition, TextRun, TextStep, TextStyle,
+	BoxPart, Command, DecoratedText, Decoration, LinePlace, Paragraph, Point, Rect, ShadowCaster,
+	Size, TextLayout, TextPosition, TextRun, TextStep, TextStyle, has_color_glyphs,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -207,7 +207,8 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 	/// 最も長い行の幅と、全行の高さを返す。
 	fn size(&self) -> Size {
 		let width = self.lines.iter().map(|line| line.width).fold(0.0, f32::max);
-		let height = self.lines.iter().map(|line| line.height).sum();
+		// 浮動要素を避けた段落では、行の間が空くことがある。
+		let height = (self.lines.last()).map_or(0.0, |line| line.top + line.height);
 
 		Size { width, height }
 	}
@@ -219,6 +220,9 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 
 	/// 文字列のままの描画命令を加える。
 	fn draw(&self, origin: Point, commands: &mut Vec<Command>) {
+		let has_shadows = (self.paragraph.spans.iter()).any(|span| !span.style.shadows.is_empty());
+		let mut caster = ShadowCaster::new(has_shadows && has_color_glyphs(&self.text));
+
 		for line in &self.lines {
 			for run in line.runs.iter().filter(|run| run.edge.is_none()) {
 				let style = self.style(run);
@@ -245,6 +249,8 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 					text.to_owned()
 				};
 
+				caster.follow(&style.shadows, commands);
+
 				for line in style.decorations.iter().filter(|line| !is_front(line)) {
 					decorated.draw(line, commands);
 				}
@@ -261,6 +267,8 @@ impl<M: Measure> TextLayout for BrowserLayout<M> {
 				}
 			}
 		}
+
+		caster.finish(commands);
 	}
 
 	/// 幅0の矩形を返す。

@@ -1,12 +1,16 @@
 //! 背景、枠線、影、変形など、見た目のプロパティ。
 
+use std::rc::Rc;
+
 use ruvo_platform::Transform;
 
 use super::apply::{Applied, Context, color, four, keyword, side, single};
 use super::apply_filter::filters;
 use super::background::background;
+use super::clip_path::clip_path;
 use super::color_space;
-use super::style::{Line, ObjectFit, Shadow, Style, TransformOp};
+use super::mask::{is_mask, mask};
+use super::style::{Line, LineKind, ObjectFit, Shadow, Style, TransformOp};
 use super::token::Tok;
 use super::value::{Length, angle, limit_number};
 use crate::space::Space;
@@ -28,7 +32,9 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		return border(style, name, value, cx);
 	}
 
-	if name != "background-color" && name.starts_with("background") {
+	if name != "background-color" && name.starts_with("background")
+		|| name == "-webkit-background-clip"
+	{
 		return background(style, name, value, cx).map(Applied::from);
 	}
 
@@ -38,6 +44,10 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 			.map(|(value, wide)| {
 				(style.paint.background, style.paint.wide_background) = (value, wide);
 			}),
+		"clip-path" | "-webkit-clip-path" => {
+			clip_path(value, cx).map(|value| style.paint.clip_path = value.map(Rc::new))
+		}
+		name if is_mask(name) => return mask(style, name, value, cx).map(Applied::from),
 		"filter" => filters(style, value, cx).map(|value| style.paint.filter = value),
 		"backdrop-filter" | "-webkit-backdrop-filter" => {
 			filters(style, value, cx).map(|value| style.paint.backdrop_filter = value)
@@ -91,6 +101,10 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		"-ruvo-backdrop" => keyword(value, &[("none", false), ("auto", true)])
 			.map(|value| style.paint.page_fill = value),
 		"object-fit" => keyword(value, OBJECT_FIT).map(|value| style.paint.object_fit = value),
+		// 値は `cascade` が変数にして持つ。ここでは読めるかだけを確かめる。
+		"accent-color" => single(value)
+			.filter(|token| token.is("auto") || color(style, token).is_some())
+			.map(|_| ()),
 		"tint-color" => match value {
 			[token] if token.is("none") => Some(None),
 			[token] => color(style, token).map(Some),
@@ -146,12 +160,11 @@ fn border(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Opt
 				style.paint.wide_border[side] = all[side].1;
 			}
 		}),
-		// 線の種類は実線だけを描く。
-		"style" => four(value, line_visible).map(|all| {
+		"style" => four(value, line_style).map(|all| {
 			for side in sides {
 				style
 					.layout
-					.set_border(side, |line| line.visible = all[side]);
+					.set_border(side, |line| (line.visible, line.kind) = all[side]);
 			}
 		}),
 		_ => return None,
@@ -172,7 +185,7 @@ pub(super) fn border_part(part: &str) -> Option<(Vec<usize>, &str)> {
 }
 
 /// 角丸の半径を、左上から時計回りに読む。`/` の後は縦の半径。
-fn corners(value: &[Tok], cx: &Context<'_>) -> Option<[[Length; 2]; 4]> {
+pub(super) fn corners(value: &[Tok], cx: &Context<'_>) -> Option<[[Length; 2]; 4]> {
 	let read = |part: &[Tok]| four(part, |token| cx.positive(token));
 	let mut parts = value.split(|token| *token == Tok::Delim('/'));
 	let across = read(parts.next()?)?;
@@ -192,13 +205,22 @@ pub(super) fn is_wide(style: &Style, token: &Tok) -> bool {
 	}
 }
 
-/// 線の種類を、描くかどうかにする。
-fn line_visible(token: &Tok) -> Option<bool> {
-	match token.ident()? {
-		"none" | "hidden" => Some(false),
-		"solid" => Some(true),
-		_ => None,
-	}
+/// 線を描くかどうかと、線の種類を読む。
+pub(super) fn line_style(token: &Tok) -> Option<(bool, LineKind)> {
+	const KINDS: &[(&str, (bool, LineKind))] = &[
+		("none", (false, LineKind::Solid)),
+		("hidden", (false, LineKind::Solid)),
+		("solid", (true, LineKind::Solid)),
+		("dashed", (true, LineKind::Dashed)),
+		("dotted", (true, LineKind::Dotted)),
+		("double", (true, LineKind::Double)),
+		("groove", (true, LineKind::Groove)),
+		("ridge", (true, LineKind::Ridge)),
+		("inset", (true, LineKind::Inset)),
+		("outset", (true, LineKind::Outset)),
+	];
+
+	keyword(std::slice::from_ref(token), KINDS)
 }
 
 /// `border: 1px solid 色` を読む。
@@ -212,8 +234,8 @@ fn border_shorthand(
 	let mut wide = style.text.wide_color;
 
 	for token in value {
-		if let Some(visible) = line_visible(token) {
-			line.visible = visible;
+		if let Some(style) = line_style(token) {
+			(line.visible, line.kind) = style;
 		} else if let Some(value) = cx.line_width(token) {
 			line.width = value;
 		} else {

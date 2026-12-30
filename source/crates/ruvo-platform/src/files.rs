@@ -16,6 +16,13 @@ pub enum FileOp {
 		text: String,
 		overwrite: bool,
 	},
+	/// 同じ領域のロック中に読み比べ、一致したときだけ差し替える。
+	/// 未作成は None。結果は成功時に "1"、競合時に None。
+	CompareAndSwap {
+		name: String,
+		expected: Option<String>,
+		text: String,
+	},
 	/// 結果は Base64 の文字列。
 	ReadBytes(String),
 	WriteBytes {
@@ -45,6 +52,14 @@ impl FileOp {
 				Ok(())
 			}
 			Self::Write { name, text, .. } => Self::validate_text(name, text),
+			Self::CompareAndSwap {
+				name,
+				expected,
+				text,
+			} => {
+				Self::validate_text(name, text)?;
+				Self::validate_text(name, expected.as_deref().unwrap_or_default())
+			}
 		}
 	}
 

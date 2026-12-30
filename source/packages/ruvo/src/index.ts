@@ -6,6 +6,8 @@ export { OS, Platform } from "ruvo/environment";
 export type { PlatformChoices, PlatformName } from "ruvo/environment";
 export { animate, spring } from "ruvo/animation";
 export type { AnimationHandle, AnimationOptions, Easing, SpringOptions } from "ruvo/animation";
+export { Animated } from "ruvo/animated";
+export type { AnimatedProps, AnimationEffect, AnimationName } from "ruvo/animated";
 export {
 	Column,
 	Container,
@@ -64,6 +66,8 @@ export type {
 } from "ruvo/choice-controls";
 export { Pressable } from "ruvo/pressable";
 export type { PressableProps, PressableState } from "ruvo/pressable";
+export { TouchableHighlight, TouchableOpacity } from "ruvo/touchable";
+export type { TouchableHighlightProps, TouchableOpacityProps } from "ruvo/touchable";
 export { PanResponder } from "ruvo/pan-responder";
 export type {
 	PanResponderCallbacks,
@@ -71,7 +75,7 @@ export type {
 	PanResponderInstance,
 } from "ruvo/pan-responder";
 export { ContextMenu, MenuButton } from "ruvo/context-menu";
-export type { ContextMenuItem, ContextMenuProps, MenuButtonProps } from "ruvo/context-menu";
+export type { ContextMenuItem, ContextMenuProps, MenuButtonProps, MenuPlacement } from "ruvo/context-menu";
 export { Dialog, Drawer, Modal, Sheet } from "ruvo/overlay";
 export type { DrawerProps, ModalProps } from "ruvo/overlay";
 export { BottomSheet } from "ruvo/bottom-sheet";

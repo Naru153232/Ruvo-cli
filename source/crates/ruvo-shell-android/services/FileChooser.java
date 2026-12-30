@@ -30,8 +30,7 @@ final class FileChooser implements RuvoView.Service {
 	private final Activity activity;
 	private final Handler handler;
 	private final ExecutorService worker = Executors.newSingleThreadExecutor();
-	private long pending;
-	private int opened;
+	private final PendingActivity pending;
 	/** 書き出す内容。読み込みのときは null。 */
 	private byte[] export;
 
@@ -40,6 +39,7 @@ final class FileChooser implements RuvoView.Service {
 		this.view = view;
 		this.activity = activity;
 		this.handler = handler;
+		pending = new PendingActivity(handler::post, activity::finishActivity, () -> export = null);
 	}
 
 	/** 書類を選ぶ画面は、すべての端末にある。 */
@@ -51,42 +51,24 @@ final class FileChooser implements RuvoView.Service {
 	/** JNI から戻った後に画面を開く。 */
 	@Override
 	public boolean start(long token, JSONObject request) {
-		if (pending != 0) {
-			return false;
-		}
-
-		pending = token;
-		handler.post(() -> open(token, request));
-		return true;
+		return pending.start(token, () -> open(token, request));
 	}
 
-	/** 開いた画面を閉じる。 */
+	/** 対応する依頼だけを取り消す。 */
 	@Override
 	public void cancel(long token) {
-		if (pending != token) {
-			return;
-		}
-
-		if (opened != 0) {
-			activity.finishActivity(opened);
-		}
-
-		release();
+		pending.cancel(token);
 	}
 
 	/** 画面の破棄に合わせて手放す。 */
 	@Override
 	public void close() {
-		release();
+		pending.close();
 		worker.shutdown();
 	}
 
 	/** 開く種類に合わせた画面を出す。 */
 	private void open(long token, JSONObject request) {
-		if (pending != token) {
-			return;
-		}
-
 		if (!view.hasWindowFocus() || activity.isFinishing()) {
 			finish(token, RuvoView.Service.DENIED, null, null);
 			return;
@@ -114,27 +96,30 @@ final class FileChooser implements RuvoView.Service {
 			nextCode = 0x8000;
 		}
 
-		opened = nextCode++;
+		int code = nextCode++;
+
+		pending.opened(code);
 
 		try {
-			activity.startActivityForResult(intent, opened);
+			activity.startActivityForResult(intent, code);
 		} catch (ActivityNotFoundException missing) {
 			finish(token, RuvoView.Service.UNAVAILABLE, null, null);
+		} catch (RuntimeException failure) {
+			finish(token, RuvoView.Service.IO, null, null);
 		}
 	}
 
 	/** 選ばれた場所を、別のスレッドで読み書きする。 */
 	@Override
 	public boolean receive(int request, int result, Intent data) {
-		if (opened == 0 || request != opened) {
+		long token = pending.receive(request);
+
+		if (token == 0) {
 			return false;
 		}
 
-		long token = pending;
 		byte[] content = export;
 		Uri uri = data == null ? null : data.getData();
-
-		opened = 0;
 
 		if (result != Activity.RESULT_OK || uri == null) {
 			finish(token, RuvoView.Service.CANCELLED, null, null);
@@ -216,20 +201,10 @@ final class FileChooser implements RuvoView.Service {
 
 	/** 今の依頼の結果だけを一度返す。書き出しは DONE、読み込みは FILE。 */
 	private void finish(long token, int code, String name, byte[] body) {
-		if (pending != token) {
-			return;
-		}
-
 		int kind = export == null ? RuvoView.Service.FILE : RuvoView.Service.DONE;
 
-		release();
-		view.serviceResult(token, code, kind, 0, name, body);
-	}
-
-	/** 待機を終える。 */
-	private void release() {
-		pending = 0;
-		opened = 0;
-		export = null;
+		if (pending.finish(token)) {
+			view.serviceResult(token, code, kind, 0, name, body);
+		}
 	}
 }

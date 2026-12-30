@@ -94,6 +94,11 @@ pub enum Command {
 		clip: RoundedRect,
 	},
 	PushClip(RoundedRect),
+	/// パスの内側だけを描く。[`Command::PopClip`] で戻す。
+	PushClipPath {
+		path: Arc<VectorPath>,
+		rule: FillRule,
+	},
 	PopClip,
 	/// ここから対応する [`Command::PopOpacity`] までを1枚にまとめ、半透明にする。
 	PushOpacity(f32),
@@ -101,10 +106,16 @@ pub enum Command {
 	/// ここから対応する [`Command::PopFilter`] までを1枚にまとめ、効果をかけて重ねる。
 	PushFilter(Vec<Filter>),
 	PopFilter,
+	/// ここから対応する [`Command::PopMask`] までを1枚にまとめ、別に描いた命令の不透明度を掛けて
+	/// 重ねる。命令が何も塗らない部分は見えなくなる。
+	PushMask(Arc<Vec<Command>>),
+	PopMask,
 	/// ここまでに描いた内容のうち、`shape` の中に効果をかける。
 	Backdrop {
 		shape: RoundedRect,
 		filters: Vec<Filter>,
+		/// あれば、この形の内側にも限る。`shape` はこの形を囲む。
+		outline: Option<Arc<VectorPath>>,
 	},
 	/// 外側の変形の内側に重ねる。
 	PushTransform(Transform),
@@ -131,6 +142,13 @@ pub enum Brush {
 	Radial {
 		center: Point,
 		radii: Size,
+		stops: Vec<(f32, Color)>,
+	},
+	/// `center` のまわりを1周するグラデーション。`angle` は位置0の向きで、上を0とする時計回りの
+	/// ラジアン。
+	Conic {
+		center: Point,
+		angle: f32,
 		stops: Vec<(f32, Color)>,
 	},
 }

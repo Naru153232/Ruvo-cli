@@ -87,6 +87,7 @@ impl Globals {
 		self.imports.push(Import {
 			specifier: id.to_string(),
 			id: id.to_string(),
+			exported: None,
 		});
 	}
 }

@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	ดา
 Update the ruvo CLI itself to the latest version	อัปเดตตัว ruvo CLI เป็นเวอร์ชันล่าสุด
 Another ruvo comes first on PATH, so the version you run does not change	มี ruvo ตัวอื่นอยู่ก่อนใน PATH เวอร์ชันที่คุณรันจึงไม่เปลี่ยน
 Remove the ones you do not use, then open a new terminal	ลบตัวที่ไม่ใช้ แล้วเปิดเทอร์มินัลใหม่
+Removed ruvo {} at {}. Using ruvo {} at {}	ลบ ruvo {} ที่ {} แล้ว กำลังใช้ ruvo {} ที่ {}
+Could not remove the old ruvo at {}. Run: {}	ลบ ruvo ตัวเก่าที่ {} ไม่ได้ ให้รัน: {}
+If the old version still runs, open a new terminal	หากยังรันเวอร์ชันเก่าอยู่ ให้เปิดเทอร์มินัลใหม่
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	อัปเดตด้วยวิธีเดียวกับที่ติดตั้ง: npm install -g, bun add -g, pnpm add -g หรือ yarn global add โดยระบุ @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	ซอร์สของ Ruvo ที่ใช้บิลด์ ruvo ตัวนี้ไม่มีแล้ว รัน cargo uninstall ruvo-cli แล้วตามด้วย npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	รันใน {}: git pull แล้วตามด้วย cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	อัปเดตไฟล์ล็อกไ
 Cannot read package.json	อ่าน package.json ไม่ได้
 Private folder inside the project for the JS source map and the file digests of this build	โฟลเดอร์ส่วนตัวในโปรเจกต์สำหรับซอร์สแมป JS และค่าแฮชไฟล์ของบิลด์นี้
 Choose a --symbols folder outside the output so it is not distributed	เลือกโฟลเดอร์นอกเอาต์พุตสำหรับ --symbols เพื่อไม่ให้ถูกแจกจ่าย
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	กด r เพื่อโหลดใหม่, R เพื่อเริ่มแอปใหม่, c เพื่อคอมไพล์ใหม่, h เพื่อดูวิธีใช้, q เพื่อออก
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	กด r เพื่อโหลดใหม่, R เพื่อคอมไพล์ใหม่และเริ่มแอปใหม่, c เพื่อคอมไพล์ใหม่, h เพื่อดูวิธีใช้, q เพื่อออก
 r: reload the screen from the start	r: โหลดหน้าจอใหม่ตั้งแต่ต้น
-R: restart the app	R: เริ่มแอปใหม่
+R: recompile everything and restart the app	R: คอมไพล์ทั้งหมดใหม่และเริ่มแอปใหม่
 c: recompile everything and reload	c: คอมไพล์ทั้งหมดใหม่แล้วโหลดใหม่
 q: quit	q: ออก
 Reloading	กำลังโหลดใหม่
-Restarting the app	กำลังเริ่มแอปใหม่
+Recompiling everything and restarting the app	กำลังคอมไพล์ทั้งหมดใหม่และเริ่มแอปใหม่
 Recompiling everything	กำลังคอมไพล์ทั้งหมดใหม่
 Recompiled in {:.0} ms	คอมไพล์ใหม่เสร็จใน {} ms
 No Engine is connected	ไม่มี Engine ที่เชื่อมต่ออยู่
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	ตัวจัดการแพ็กเกจสำหรับไลบรารีของแอป (ค่าเริ่มต้น: ตรวจจาก package.json และไฟล์ lock)
 Preparing the Yarn PnP packages for Ruvo	กำลังเตรียมแพ็กเกจ Yarn PnP สำหรับ Ruvo
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	เตรียมแพ็กเกจ Yarn PnP ไม่ได้ ให้รัน yarn install แล้วลองอีกครั้ง
+Upload the release build to App Store Connect or Google Play	อัปโหลดบิลด์สำหรับเผยแพร่ไปยัง App Store Connect หรือ Google Play
+Google Play track to upload to	แทร็กของ Google Play ที่จะอัปโหลด
+Submitted to the store	ส่งไปยังสโตร์แล้ว
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	คีย์ API ของ App Store Connect ต้องมี signing.ios.apiKey, apiKeyId และ apiIssuerId
+The Apple team ID must be 10 letters and digits	Apple Team ID ต้องเป็นตัวอักษรและตัวเลข 10 ตัว
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	ลงชื่อเข้าใช้ Xcode หรือตั้งค่า signing.ios.teamId ใน ruvo.config.ts
+Enter the email address of your Apple Developer account:	ป้อนอีเมลของบัญชี Apple Developer:
+In Xcode, open Settings > Accounts and sign in. You only do this once	ใน Xcode ให้เปิด Settings > Accounts แล้วลงชื่อเข้าใช้ ทำเพียงครั้งเดียว
+Type ok after signing in:	ลงชื่อเข้าใช้แล้วพิมพ์ ok:
+Set signing.ios.teamId in ruvo.config.ts	ตั้งค่า signing.ios.teamId ใน ruvo.config.ts
+Enter your Apple team ID (developer.apple.com, Membership details):	ป้อน Apple Team ID (developer.apple.com, Membership details):
+Enter the number of the team to use:	ป้อนหมายเลขทีมที่จะใช้:
+Enter a number from the list	ป้อนหมายเลขจากรายการ
+xcodebuild failed. {}	xcodebuild ล้มเหลว {}
+Cannot run xcodebuild. Install Xcode	เรียกใช้ xcodebuild ไม่ได้ กรุณาติดตั้ง Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	อัปโหลดไม่สำเร็จ ต้องสร้างแอปใน App Store Connect ด้วย appId เดียวกันก่อน
+xcodebuild did not create an IPA	xcodebuild ไม่ได้สร้าง IPA
+Cannot run keytool. Install a JDK	เรียกใช้ keytool ไม่ได้ กรุณาติดตั้ง JDK
+keytool could not create the upload key	keytool สร้างคีย์อัปโหลดไม่ได้
+Created a new upload key. Back up this folder, because updates need the same key:	สร้างคีย์อัปโหลดใหม่แล้ว การอัปเดตต้องใช้คีย์เดิม กรุณาสำรองโฟลเดอร์นี้:
+Enter the keystore password:	ป้อนรหัสผ่านของ keystore:
+Cannot open the keystore with this password	เปิด keystore ด้วยรหัสผ่านนี้ไม่ได้
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	หากจะส่งไป Google Play ให้ตั้งค่า signing.android.serviceAccount ใน ruvo.config.ts
+Enter the path of the Google Play service account JSON file:	ป้อนที่อยู่ไฟล์ JSON ของบัญชีบริการ Google Play:
+Cannot run java. Install a JDK	เรียกใช้ java ไม่ได้ กรุณาติดตั้ง JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	อัปโหลดไม่สำเร็จ ต้องสร้างแอปใน Play Console ก่อน และให้สิทธิ์เผยแพร่แก่บัญชีบริการ
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	ตั้งค่าทั้ง signing.ios.identity และ signing.ios.provisioningProfile หรือเว้นทั้งคู่เพื่อลงนามอัตโนมัติ
+No answer was entered	ไม่ได้ป้อนคำตอบ

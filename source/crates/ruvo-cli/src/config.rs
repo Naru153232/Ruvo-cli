@@ -37,6 +37,8 @@ pub struct Config {
 	pub public_env: Vec<String>,
 	/// 暗号化しない `http://` と `ws://` の通信を許す。
 	pub allow_http: bool,
+	/// 配布用の外部画像の取得・展開。省略時はコンパイラが画像の参照から判断する。
+	pub remote_images: Option<bool>,
 	pub widgets: Vec<Widget>,
 	/// iOS と macOS の Info.plist に足す項目。Swift のコードが使う機能の利用目的などを書く。
 	pub info_plist: serde_json::Map<String, serde_json::Value>,
@@ -187,6 +189,8 @@ pub struct WindowsSigning {
 pub struct AndroidSigning {
 	pub keystore: Option<String>,
 	pub key_alias: Option<String>,
+	/// Google Play に送るサービスアカウントの JSON の場所。
+	pub service_account: Option<String>,
 }
 
 /// iOS の配布用の証明書と、プロビジョニングプロファイル。
@@ -198,6 +202,14 @@ pub struct IosSigning {
 	pub provisioning_profile: Option<String>,
 	/// ウィジェットとライブアクティビティの拡張機能 (`<appId>.widgets`) 向け。
 	pub widget_provisioning_profile: Option<String>,
+	/// 自動署名で使う Apple Developer のアカウントのメールアドレス。
+	pub apple_id: Option<String>,
+	/// 自動署名で使うチーム ID。
+	pub team_id: Option<String>,
+	/// App Store Connect の API キー (.p8) の場所。
+	pub api_key: Option<String>,
+	pub api_key_id: Option<String>,
+	pub api_issuer_id: Option<String>,
 }
 
 /// Apple の利用目的の説明。省略した項目は既定の文を使う。
@@ -280,6 +292,7 @@ impl Default for Config {
 			links: Vec::new(),
 			public_env: Vec::new(),
 			allow_http: false,
+			remote_images: None,
 			widgets: Vec::new(),
 			info_plist: serde_json::Map::new(),
 			dependencies: Dependencies::default(),
@@ -828,6 +841,25 @@ mod tests {
 			[Platform::Web]
 		);
 		assert!(config.check_platform(Platform::Android).is_err());
+	}
+
+	/// 外部画像の指定を省いたときだけ配布用の自動判定に任せる。
+	#[test]
+	fn remote_image_selection() {
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join(CONFIG_FILE);
+
+		assert_eq!(Config::load(dir.path()).unwrap().remote_images, None);
+
+		for enabled in [true, false] {
+			fs::write(&file, format!("export default {{remoteImages:{enabled}}}")).unwrap();
+			let config = Config::load(dir.path()).unwrap();
+
+			assert_eq!(config.remote_images, Some(enabled));
+		}
+
+		fs::write(&file, "export default {remoteImages:'false'}").unwrap();
+		assert!(Config::load(dir.path()).is_err());
 	}
 
 	/// 設定とソースの定義を個数の上限なしに合わせ、重複と不正な名前を断る。

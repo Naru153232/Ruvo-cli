@@ -3,6 +3,9 @@
 //! 部分再描画が有効なら、描画器は次の画面で変わらない部分をそこから写す。無効ならすぐに手放す。
 #![cfg(any(target_os = "macos", target_os = "ios"))]
 
+mod overlays;
+pub use overlays::overlays;
+
 use std::ptr;
 
 use objc2_core_foundation::{CFMutableData, CFRetained};
@@ -27,6 +30,12 @@ pub fn present(layer: &CALayer, image: &CGImage) {
 pub fn batch() -> Batch {
 	CATransaction::begin();
 	CATransaction::setDisableActions(true);
+	Batch
+}
+
+/// [`batch`] と同じだが、暗黙の動きは止めない。OS の部品の動きも一緒にまとめるときに使う。
+pub fn together() -> Batch {
+	CATransaction::begin();
 	Batch
 }
 

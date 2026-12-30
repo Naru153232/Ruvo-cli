@@ -19,7 +19,7 @@ use objc2_foundation::{
 	NSRange, NSString, NSUndoManager,
 };
 use objc2_ui_kit::{
-	NSWritingDirection, UIKeyInput, UIKeyboardType, UILabel, UIReturnKeyType,
+	NSWritingDirection, UIGestureRecognizer, UIKeyInput, UIKeyboardType, UILabel, UIReturnKeyType,
 	UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput, UITextInputDelegate,
 	UITextInputStringTokenizer, UITextInputTokenizer, UITextInputTraits, UITextLayoutDirection,
 	UITextPosition, UITextRange, UITextSelectionRect, UITextStorageDirection, UIView,
@@ -45,6 +45,8 @@ pub struct Ivars {
 	/// UIKit 側の受け取り手。UIKit が所有するので弱参照で持つ。
 	pub delegate: RefCell<Weak<ProtocolObject<dyn UITextInputDelegate>>>,
 	pub status: RefCell<Option<Retained<UILabel>>>,
+	/// 長押しメニューの受け手。UIKit は弱参照で持つので、ここで残す。
+	menu: OnceCell<Retained<super::context_menu::MenuDelegate>>,
 	tokenizer: OnceCell<Retained<UITextInputStringTokenizer>>,
 	undo: OnceCell<Retained<UndoManager>>,
 }
@@ -70,6 +72,17 @@ define_class!(
 			self.can_edit(action).unwrap_or_else(|| {
 				// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
 				unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
+			})
+		}
+
+		/// 開いたシートを引く操作が、中身のスクロールを取り上げないようにする。
+		#[unsafe(method(gestureRecognizerShouldBegin:))]
+		fn should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+			let owner = self.ivars().controller.load();
+
+			(owner.and_then(|owner| owner.sheet_allows(recognizer))).unwrap_or_else(|| {
+				// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
+				unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
 			})
 		}
 
@@ -426,6 +439,7 @@ impl TextView {
 			delegate: RefCell::default(),
 			status: RefCell::new(None),
 			accessibility: RefCell::default(),
+			menu: OnceCell::new(),
 			tokenizer: OnceCell::new(),
 			undo: OnceCell::new(),
 		});
@@ -433,6 +447,9 @@ impl TextView {
 		let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
 
 		this.setMultipleTouchEnabled(true);
+
+		let menu = super::context_menu::attach(&this, controller);
+		let _ = this.ivars().menu.set(menu);
 		this
 	}
 

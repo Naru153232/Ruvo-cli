@@ -4,7 +4,7 @@ use ruvo_platform::NodeId;
 
 use super::flex::limit;
 use super::{Edges, Item, Layouter, outer_size, ratio_width};
-use crate::css::style::{Align, ContainerType, Display, LayoutStyle, Outer, Style, Wrap};
+use crate::css::style::{Align, Clear, ContainerType, Display, LayoutStyle, Outer, Style, Wrap};
 
 /// 求める幅の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,6 +136,10 @@ impl Layouter<'_> {
 			return self.grid_width(id, &style.layout, fit);
 		}
 
+		if fit == Fit::Max && self.holds_float(id) {
+			return self.width_beside_floats(id, height);
+		}
+
 		let items = self.items(id);
 		let row = style.layout.is_row();
 		let gap = style.layout.column_gap.resolve(0.0);
@@ -177,6 +181,47 @@ impl Layouter<'_> {
 
 		// 負の余白で縮んでも、中身の幅は0より小さくならない。
 		(total + gaps).max(0.0)
+	}
+
+	/// 折り返さないときの、浮動要素と文章を横に並べた幅を返す。`height` は、決まっていれば中身の高さ。
+	fn width_beside_floats(&mut self, id: NodeId, height: Option<f32>) -> f32 {
+		let (mut total, mut floats, mut line) = (0.0_f32, 0.0_f32, 0.0_f32);
+
+		for item in self.items(id).iter() {
+			let Some(width) = self.contribution(id, *item, Fit::Max, height) else {
+				continue;
+			};
+			let Item::Node(child) = *item else {
+				line += width;
+				total = total.max(floats + line);
+				continue;
+			};
+			let style = self.style(child);
+			let layout = &style.layout;
+
+			if layout.is_float() {
+				if layout.clear != Clear::None {
+					floats = 0.0;
+				}
+
+				floats += width;
+				total = total.max(floats + line);
+			} else if layout.outer != Outer::Block {
+				line += width;
+				total = total.max(floats + line);
+			} else {
+				// 回り込みを共有しないブロックは、浮動要素の横に置く。
+				let beside = match self.is_flow_root(child) && layout.clear == Clear::None {
+					true => floats,
+					false => 0.0,
+				};
+
+				total = total.max(beside + width);
+				(floats, line) = (0.0, 0.0);
+			}
+		}
+
+		total
 	}
 
 	/// 縦横比から決めた幅を、中身が収まる幅まで広げる。最小の幅の指定があれば広げない。

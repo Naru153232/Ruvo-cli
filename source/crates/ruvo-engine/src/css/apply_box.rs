@@ -77,6 +77,17 @@ const POSITION: &[(&str, Position)] = &[
 	("absolute", Position::Absolute),
 	("fixed", Position::Fixed),
 ];
+const FLOAT: &[(&str, Float)] = &[
+	("none", Float::None),
+	("left", Float::Left),
+	("right", Float::Right),
+];
+const CLEAR: &[(&str, Clear)] = &[
+	("none", Clear::None),
+	("left", Clear::Left),
+	("right", Clear::Right),
+	("both", Clear::Both),
+];
 const OVERFLOW: &[(&str, Overflow)] = &[
 	("visible", Overflow::Visible),
 	("hidden", Overflow::Hidden),
@@ -119,7 +130,34 @@ pub fn apply(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> 
 		.or_else(|| spacing(&mut style.layout, style.text.rtl, name, value, cx))
 		.or_else(|| flex(&mut style.layout, name, value, cx))
 		.or_else(|| placement(&mut style.layout, name, value, cx))
+		.or_else(|| floating(&mut style.layout, style.text.rtl, name, value))
 		.or_else(|| container(&mut style.layout, name, value))
+}
+
+/// `float` と `clear` を読む。始まりと終わりは、書く向きで左右に直す。
+fn floating(layout: &mut LayoutStyle, rtl: bool, name: &str, value: &[Tok]) -> Option<Applied> {
+	let is_left = match single(value) {
+		Some(token) if token.is("inline-start") => Some(!rtl),
+		Some(token) if token.is("inline-end") => Some(rtl),
+		_ => None,
+	};
+	let done = match name {
+		"float" => match is_left {
+			Some(true) => Some(Float::Left),
+			Some(false) => Some(Float::Right),
+			None => keyword(value, FLOAT),
+		}
+		.map(|float| layout.float = float),
+		"clear" => match is_left {
+			Some(true) => Some(Clear::Left),
+			Some(false) => Some(Clear::Right),
+			None => keyword(value, CLEAR),
+		}
+		.map(|clear| layout.clear = clear),
+		_ => return None,
+	};
+
+	Some(done.into())
 }
 
 /// `container` のプロパティ。
@@ -227,9 +265,14 @@ fn spacing(
 			[row, column] => cx.positive(row).zip(cx.positive(column)),
 			_ => None,
 		}
-		.map(|(row, column)| (layout.row_gap, layout.column_gap) = (row, column)),
-		"row-gap" => one(value, cx).map(|gap| layout.row_gap = gap),
-		"column-gap" => one(value, cx).map(|gap| layout.column_gap = gap),
+		.map(|(row, column)| {
+			(layout.row_gap, layout.column_gap) = (row, column);
+			(layout.own_row_gap, layout.own_column_gap) = (true, true);
+		}),
+		"row-gap" => one(value, cx).map(|gap| (layout.row_gap, layout.own_row_gap) = (gap, true)),
+		"column-gap" => {
+			one(value, cx).map(|gap| (layout.column_gap, layout.own_column_gap) = (gap, true))
+		}
 		_ => {
 			let (kind, part) = name.split_once('-')?;
 			let sides = edges(part, rtl)?;
@@ -291,6 +334,7 @@ fn flex(layout: &mut LayoutStyle, name: &str, value: &[Tok], cx: &Context<'_>) -
 		"display" => display(value).map(|(display, outer)| {
 			layout.display = display;
 			layout.outer = outer;
+			layout.flow_root = value.iter().any(|token| token.is("flow-root"));
 			// 既定が縦並びの要素でも、`display: flex` と書けばCSSの初期値の横並びになる。
 			layout.direction = Direction::Row;
 		}),

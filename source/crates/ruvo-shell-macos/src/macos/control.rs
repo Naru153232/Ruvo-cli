@@ -318,7 +318,9 @@ fn make(kind: ControlKind, variant: &str, mtm: MainThreadMarker) -> Option<Widge
 			view.setSendsWholeSearchString(true);
 			Widget::Search(view)
 		}
-		ControlKind::Pages | ControlKind::Wheel | ControlKind::Days => return None,
+		ControlKind::Pages | ControlKind::Wheel | ControlKind::Days | ControlKind::Sheet => {
+			return None;
+		}
 	})
 }
 

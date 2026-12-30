@@ -62,67 +62,94 @@ function compare(a: unknown, b: unknown): number {
 	return (a as number | string) < (b as number | string) ? -1 : 1;
 }
 
+/** 一度の操作で使い切る写しを作る。行を欠いた表や重複した ID は上書きしない。 */
+function readRows<T>(text: string | null): Map<string, T> {
+	const rows = new Map<string, T>();
+
+	if (text === null) {
+		return rows;
+	}
+
+	let data: unknown;
+
+	try {
+		// 桁あふれした数値は再保存時に null へ変わるので、入れ子でも受け付けない。
+		data = JSON.parse(text, (_key, value: unknown): unknown => {
+			if (typeof value === "number" && !Number.isFinite(value)) {
+				throw new DeviceError("corrupt");
+			}
+
+			return value;
+		});
+	} catch {
+		throw new DeviceError("corrupt");
+	}
+
+	if (!Array.isArray(data)) {
+		throw new DeviceError("corrupt");
+	}
+
+	for (const row of data) {
+		if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== "string" || !row[0]
+			|| rows.has(row[0])) {
+			throw new DeviceError("corrupt");
+		}
+
+		rows.set(row[0], row[1] as T);
+	}
+
+	return rows;
+}
+
+/** 順番待ちの Promise から前の結果やエラーへの参照を外す。 */
+function release(): void {
+	// 成功値も失敗理由も次の処理に渡さない。
+}
+
 /** 一つのファイルを読み書きする表を作る。 */
 function createTable<T>(file: string, files: TextFileSystem): Table<T> {
-	/** 行ごとの JSON。呼び出し側の変更が保存内容に混ざらないようにする。 */
-	let rows: Map<string, string> | undefined;
-	/** 操作は一つずつ順番に行う。 */
-	let queue: Promise<unknown> = Promise.resolve();
+	let queue = Promise.resolve();
 
-	/** 初回だけファイルを読む。 */
-	async function load(): Promise<Map<string, string>> {
-		if (rows) {
-			return rows;
-		}
+	/** 同じ実行環境の依頼を直列化し、読み取りにもほかの実行環境の更新を反映する。 */
+	function run<R>(work: (rows: Map<string, T>) => R, write = false): Promise<R> {
+		const result = queue.then(async () => {
+			// 再試行するのは行の追加・削除・消去だけ。利用者の検索関数は一度しか呼ばない。
+			for (let attempt = 0; attempt < 16; attempt++) {
+				const before = await files.readText(file);
+				const rows = readRows<T>(before);
+				const value = work(rows);
 
-		const text = await files.readText(file);
-		const next = new Map<string, string>();
-
-		if (text !== null) {
-			let data: unknown;
-
-			try {
-				data = JSON.parse(text);
-			} catch {
-				throw new DeviceError("corrupt");
-			}
-
-			if (!Array.isArray(data)) {
-				throw new DeviceError("corrupt");
-			}
-
-			for (const item of data) {
-				if (!Array.isArray(item) || typeof item[0] !== "string") {
-					throw new DeviceError("corrupt");
+				if (!write) {
+					return value;
 				}
 
-				next.set(item[0], JSON.stringify(item[1]));
+				const text = JSON.stringify([...rows]);
+
+				if (before === text || (before === null && rows.size === 0)) {
+					return value;
+				}
+
+				if (!files.compareAndSwapText) {
+					// 以前からある独自の保存先には、同じ表からの書き込みを直列化して渡す。
+					await files.writeText(file, text, { overwrite: true });
+					return value;
+				}
+
+				if (await files.compareAndSwapText(file, before, text)) {
+					return value;
+				}
 			}
-		}
 
-		rows = next;
-		return next;
-	}
+			throw new DeviceError("busy");
+		});
 
-	/** 保存に成功してから、手元の行を差し替える。 */
-	async function save(next: Map<string, string>): Promise<void> {
-		const body = [...next].map(([id, json]) => `[${JSON.stringify(id)},${json}]`);
-
-		await files.writeText(file, `[${body.join(",")}]`, { overwrite: true });
-		rows = next;
-	}
-
-	/** 前の操作の成否に関係なく、順番に実行する。 */
-	function run<R>(work: (current: Map<string, string>) => R | Promise<R>): Promise<R> {
-		const result = queue.then(async () => work(await load()));
-
-		queue = result.catch(() => {});
+		queue = result.then(release, release);
 		return result;
 	}
 
 	/** 条件に合う行を、指定の順に返す。 */
-	function select(current: Map<string, string>, query: Query<T>): Row<T>[] {
-		let found = [...current].map(([id, json]) => ({ id, value: JSON.parse(json) as T }));
+	function select(current: Map<string, T>, query: Query<T>): Row<T>[] {
+		let found = [...current].map(([id, value]) => ({ id, value }));
 		const { where, orderBy, descending, offset = 0, limit } = query;
 
 		if (where) {
@@ -151,39 +178,29 @@ function createTable<T>(file: string, files: TextFileSystem): Table<T> {
 		get(id) {
 			return run((current) => {
 				checkId(id);
-				const json = current.get(id);
-
-				return json === undefined ? null : (JSON.parse(json) as T);
+				return current.get(id) ?? null;
 			});
 		},
 		put(id, value) {
 			// 呼び出した時点の内容を固定する。
 			const json = JSON.stringify(value) as string | undefined;
 
-			return run(async (current) => {
+			return run((current) => {
 				checkId(id);
 
 				if (json === undefined) {
 					throw new DeviceError("invalid");
 				}
 
-				await save(new Map(current).set(id, json));
-			});
+				current.set(id, JSON.parse(json) as T);
+			}, true);
 		},
 		delete(id) {
-			return run(async (current) => {
+			return run((current) => {
 				checkId(id);
 
-				if (!current.has(id)) {
-					return false;
-				}
-
-				const next = new Map(current);
-
-				next.delete(id);
-				await save(next);
-				return true;
-			});
+				return current.delete(id);
+			}, true);
 		},
 		find(query = {}) {
 			return run((current) => select(current, query));
@@ -192,7 +209,7 @@ function createTable<T>(file: string, files: TextFileSystem): Table<T> {
 			return run((current) => (where ? select(current, { where }).length : current.size));
 		},
 		clear() {
-			return run(() => save(new Map()));
+			return run((current) => current.clear(), true);
 		},
 	};
 }

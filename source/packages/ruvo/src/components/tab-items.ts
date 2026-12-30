@@ -2,6 +2,7 @@
 import { message } from "ruvo/messages";
 import { Fragment, jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, VNode } from "ruvo/jsx-runtime";
+import { screenClassName, screenPreset } from "ruvo/routes";
 import type { ScreenAnimation } from "ruvo/routes";
 import { useRef, useState } from "ruvo/state";
 
@@ -146,28 +147,35 @@ export function useTabSelection(
 	return { selected, select };
 }
 
-/** `default.css` に出し方がある名前。 */
-const PRESETS = new Set([
-	"fade", "fade_from_bottom", "slide_from_right", "slide_from_left",
-	"slide_from_top", "slide_from_bottom", "zoom",
-]);
-
 /** 内容を出す動きの、クラスと `style`。`forward` は後ろの項目を選んだとき。 */
 function paneMotion(motion: TabAnimationProps, forward: boolean) {
 	const { animation = "none", animationDuration: duration } = motion;
 
 	if (animation === "none") {
-		return { name: "", style: {} };
+		return { name: "", keyframes: undefined, style: {} };
 	}
 
 	let name = "";
 	let custom: string | undefined;
 
+	if (typeof animation !== "string") {
+		// TS で作った動きは、現れる動きだけを使う。
+		const time = duration ?? animation.duration ?? 300;
+
+		return {
+			name: "",
+			keyframes: animation.css,
+			style: { animation: `${animation.name}-enter ${time}ms ${animation.easing} backwards` },
+		};
+	}
+
 	if (animation === "shift") {
 		name = forward ? "ruvo-tab-shift-next" : "ruvo-tab-shift-previous";
 	} else if (animation === "default") {
 		name = "ruvo-screen-fade";
-	} else if (PRESETS.has(animation)) {
+	} else if (screenPreset(animation)) {
+		name = `ruvo-screen-${screenPreset(animation)}`;
+	} else if (screenClassName(animation)) {
 		name = `ruvo-screen-${animation}`;
 	} else {
 		custom = animation;
@@ -175,6 +183,7 @@ function paneMotion(motion: TabAnimationProps, forward: boolean) {
 
 	return {
 		name,
+		keyframes: undefined,
 		style: {
 			animation: custom,
 			animationDuration: duration === undefined ? undefined : `${duration}ms`,
@@ -205,14 +214,15 @@ export function useTabPanes(
 
 	return entries.filter((entry) => visited.has(entry.name)).map((entry) => {
 		const current = entry.name === selected;
-		const { name, style } = current && shown.current.switched
+		const { name, style, keyframes } = current && shown.current.switched
 			? paneMotion({
 				animation: entry.animation ?? motion.animation,
 				animationDuration: entry.animationDuration ?? motion.animationDuration,
 			}, shown.current.forward)
-			: { name: "", style: {} };
+			: { name: "", keyframes: undefined, style: {} };
 
 		return jsx("view", {
+			ruvoKeyframes: keyframes,
 			class: name ? `ruvo-tab-pane ${name}` : "ruvo-tab-pane",
 			role: "tabpanel",
 			style: current ? style : { display: "none" },

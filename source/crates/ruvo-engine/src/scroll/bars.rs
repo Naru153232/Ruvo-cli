@@ -149,7 +149,7 @@ impl Painter<'_> {
 		let color = match options::indicator_style(self.tree, id) {
 			Some("black") => Color::rgba(0.0, 0.0, 0.0, 0.5),
 			Some("white") => Color::rgba(1.0, 1.0, 1.0, 0.6),
-			_ => COLOR,
+			_ => node.style.text.scrollbar_color.unwrap_or(COLOR),
 		};
 		// 縦横の両方があれば、角で重ならないように短くする。
 		let corner = match across && down {

@@ -438,6 +438,8 @@ impl Builder<'_> {
 				id != self.root && layout.overflow_y != initial.overflow_y,
 			),
 			("background-image", paint.has_background_image()),
+			("clip-path", paint.clip_path.is_some()),
+			("mask", paint.mask.is_some()),
 			("box-shadow", !paint.shadows.is_empty()),
 			("transform", paint.has_transform()),
 			("opacity", paint.opacity < 1.0),

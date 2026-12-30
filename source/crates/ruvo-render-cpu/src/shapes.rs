@@ -138,6 +138,65 @@ pub fn clip_path(shape: &api::RoundedRect, transform: Affine, size: (u16, u16)) 
 	result
 }
 
+/// 切り抜きに使う、直線と曲線の形。[`clip_path`] と同じ理由で、描く面の右端より外を取り除く。
+pub fn clip_outline(shape: &api::VectorPath, transform: Affine, size: (u16, u16)) -> BezPath {
+	let outline = vector_path(shape);
+	let limit = f64::from(size.0);
+	let right = vector_extent(shape).map_or(0.0, |extent| transform.transform_rect_bbox(extent).x1);
+
+	// 逆にたどれない変形では、どの部分も見えない。
+	if right < limit || transform.determinant() == 0.0 {
+		return outline;
+	}
+
+	let back = transform.inverse();
+	let mut result = BezPath::new();
+	let mut points: Vec<Point> = Vec::new();
+
+	vello_cpu::kurbo::flatten(transform * outline, TOLERANCE, |element| match element {
+		PathEl::MoveTo(p) => {
+			add_left_part(&mut result, &points, limit, back);
+			points.clear();
+			points.push(p);
+		}
+		PathEl::LineTo(p) => points.push(p),
+		_ => {}
+	});
+	add_left_part(&mut result, &points, limit, back);
+	result
+}
+
+/// 1つの閉じた多角形のうち、`limit` より左の部分を加える (Sutherland-Hodgman)。
+fn add_left_part(result: &mut BezPath, points: &[Point], limit: f64, back: Affine) {
+	let mut kept: Vec<Point> = Vec::new();
+
+	for (index, &next) in points.iter().enumerate() {
+		let last = points[(index + points.len() - 1) % points.len()];
+
+		if (last.x <= limit) != (next.x <= limit) {
+			let t = (limit - last.x) / (next.x - last.x);
+
+			kept.push(Point::new(limit, last.y + (next.y - last.y) * t));
+		}
+
+		if next.x <= limit {
+			kept.push(next);
+		}
+	}
+
+	let Some((first, rest)) = kept.split_first() else {
+		return;
+	};
+
+	result.move_to(back * *first);
+
+	for p in rest {
+		result.line_to(back * *p);
+	}
+
+	result.close_path();
+}
+
 /// 四角形の4点をパスにする。
 pub fn quad_path(points: &[api::Point; 4]) -> BezPath {
 	let mut path = BezPath::new();
@@ -272,6 +331,18 @@ pub fn brush_paint(brush: &api::Brush) -> (PaintType, Affine) {
 				with_stops(Gradient::new_radial(Point::ZERO, 1.0), stops),
 				fit,
 			)
+		}
+		api::Brush::Conic {
+			center,
+			angle,
+			stops,
+		} => {
+			// vello_cpu は右向きを0とし、1周の外の角度を扱わないので、塗り方の方を回す。
+			let turn = Affine::translate(point(*center).to_vec2())
+				* Affine::rotate(f64::from(*angle) - FRAC_PI_2);
+			let gradient = Gradient::new_sweep(Point::ZERO, 0.0, std::f32::consts::TAU);
+
+			(with_stops(gradient, stops), turn)
 		}
 	}
 }

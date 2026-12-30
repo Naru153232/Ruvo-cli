@@ -6,6 +6,8 @@ import android.content.res.AssetManager;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 /** 配布用ホストの起動元。 */
 final class AppSource {
@@ -14,15 +16,56 @@ final class AppSource {
 		return java.util.Locale.getDefault().getLanguage().equals("ja") ? japanese : english;
 	}
 
+	/** 次に作る画面のために読んでいるファイル。UI スレッドだけが触る。 */
+	private static FutureTask<byte[][]> loading;
+
 	/** 作らせない。 */
 	private AppSource() {}
+
+	/** 共有ライブラリとファイルの読み込み、JS の評価、フォントの検索を、UI スレッドの外で始める。 */
+	static void prepare(Context context) {
+		AssetManager assets = context.getAssets();
+		FutureTask<byte[][]> task = new FutureTask<>(() -> {
+			byte[][] files = readAll(assets);
+
+			Native.prepareApp(files[0], files[1]);
+			return files;
+		});
+
+		loading = task;
+		new Thread(task, "ruvo-start").start();
+	}
+
+	/** 先に読んだファイルを受け取る。失敗していれば読み直し、同じ理由を UI スレッドで出す。 */
+	private static byte[][] take(AssetManager assets) throws IOException {
+		FutureTask<byte[][]> task = loading;
+
+		loading = null;
+
+		if (task != null) {
+			try {
+				return task.get();
+			} catch (InterruptedException stopped) {
+				Thread.currentThread().interrupt();
+			} catch (ExecutionException failed) {
+				// 下で読み直す。
+			}
+		}
+
+		return readAll(assets);
+	}
+
+	/** JS、素材の順に読む。 */
+	private static byte[][] readAll(AssetManager assets) throws IOException {
+		return new byte[][] { read(assets, "application.js"), read(assets, "resources.json") };
+	}
 
 	/** ネイティブ側にバイト列を渡す。読めない場合は起動エラーを画面に返す。 */
 	static long create(Context context, HostCallbacks callbacks, WindowMetrics metrics, String language) {
 		try {
-			AssetManager assets = context.getAssets();
+			byte[][] files = take(context.getAssets());
 
-			return Native.createApp(callbacks, read(assets, "application.js"), read(assets, "resources.json"),
+			return Native.createApp(callbacks, files[0], files[1],
 					metrics.values, metrics.dark, metrics.reducedMotion, language);
 		} catch (IOException error) {
 			throw new IllegalStateException(text("同梱されたアプリを読み込めません。", "Cannot load the bundled app."), error);
@@ -32,7 +75,8 @@ final class AppSource {
 	/** API 26 で使用できる読み取り方法で、ファイル末尾まで取得する。 */
 	private static byte[] read(AssetManager assets, String name) throws IOException {
 		try (InputStream stream = assets.open(name)) {
-			ByteArrayOutputStream result = new ByteArrayOutputStream();
+			// 素材は大きいことがあるので、広げ直さないよう最初に長さを取る。
+			ByteArrayOutputStream result = new ByteArrayOutputStream(Math.max(stream.available(), 32));
 			byte[] chunk = new byte[16384];
 			int length;
 

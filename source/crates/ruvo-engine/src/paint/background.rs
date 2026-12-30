@@ -71,24 +71,41 @@ impl Track {
 
 impl Painter<'_> {
 	/// 背景の画像を、奥から順に描く。`ground` は、枠線に隠れる分を除いた、枠の外側の形。
+	/// `masked` は、文字の形に切り抜く背景の色をすでに描いていれば、その命令の位置。
 	pub(super) fn backgrounds(
 		&mut self,
 		node: &Node,
 		style: &Style,
 		rect: Rect,
 		ground: RoundedRect,
+		mut masked: Option<usize>,
 	) {
 		let Some(backgrounds) = &style.paint.backgrounds else {
 			return;
 		};
 
 		for layer in backgrounds.layers() {
+			let clips_text = layer.clip == BoxArea::Text;
+
+			// 続けて文字の形に切り抜く背景は、1度にまとめる。
+			if let Some(start) = masked.take_if(|_| !clips_text) {
+				self.clip_to_text(node, rect, start);
+			}
+
+			if clips_text {
+				masked.get_or_insert(self.commands.len());
+			}
+
 			self.background_layer(node, style, rect, ground, &layer);
+		}
+
+		if let Some(start) = masked {
+			self.clip_to_text(node, rect, start);
 		}
 	}
 
 	/// 背景の画像を1枚描く。
-	fn background_layer(
+	pub(super) fn background_layer(
 		&mut self,
 		node: &Node,
 		style: &Style,
@@ -106,10 +123,10 @@ impl Painter<'_> {
 			},
 		};
 		let inner = inner_shape(style, rect);
-		let sees_border = shows_below_border(style);
+		let sees_border = layer.is_mask || shows_below_border(style);
 		let shape = match layer.clip {
 			BoxArea::Border if sees_border => outer_shape(style, rect),
-			BoxArea::Border => ground,
+			BoxArea::Border | BoxArea::Text => ground,
 			BoxArea::Padding => inner,
 			BoxArea::Content => content_shape(node, style, rect),
 		};
@@ -208,7 +225,7 @@ impl Painter<'_> {
 		}
 
 		match layer.origin {
-			BoxArea::Border => rect,
+			BoxArea::Border | BoxArea::Text => rect,
 			BoxArea::Padding => inner,
 			BoxArea::Content => {
 				let [top, right, bottom, left] = node.layout.padding;
@@ -319,7 +336,7 @@ fn joined(gradient: &Gradient, across: Track, down: Track, seen: Rect) -> (Track
 	};
 	let (sin, cos) = angle.sin_cos();
 
-	if gradient.radial.is_some() {
+	if gradient.radial.is_some() || gradient.conic.is_some() {
 		(across, down)
 	} else if sin.abs() < 1e-4 {
 		(across.joined(seen.x, seen.right()), down)
@@ -332,6 +349,17 @@ fn joined(gradient: &Gradient, across: Track, down: Track, seen: Rect) -> (Track
 
 /// 枠の大きさに合わせて、グラデーションの塗り方を作る。
 fn brush(gradient: &Gradient, rect: Rect) -> Brush {
+	if let Some(conic) = gradient.conic {
+		return Brush::Conic {
+			center: Point {
+				x: rect.x + conic.at[0].resolve(rect.width),
+				y: rect.y + conic.at[1].resolve(rect.height),
+			},
+			angle: conic.from,
+			stops: gradient.stops_at(1.0, 1.0),
+		};
+	}
+
 	match gradient.radial {
 		Some(radial) => {
 			let x = radial.at[0].resolve(rect.width);

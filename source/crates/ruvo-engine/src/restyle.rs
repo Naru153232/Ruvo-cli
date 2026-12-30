@@ -8,8 +8,9 @@ use ruvo_platform::{NodeId, Size, Time, Viewport};
 
 use crate::css::cascade::{Around, StyleSet, apply_one, query_size};
 use crate::css::sheet::Rule;
-use crate::css::style::{ContainerType, Display, Position, Style};
+use crate::css::style::{ContainerType, Display, Position, Style, UserSelect};
 use crate::motion::{Frame, NodeMotion, PROPERTIES, covers};
+use crate::pseudo;
 use crate::tree::{Content, ElementRef, Reach, Tree};
 
 /// 根から数えて、表示する要素の深さの上限。配置、描画、当たり判定は子を再帰でたどるので、
@@ -31,7 +32,8 @@ pub fn mark_matching(tree: &mut Tree, rules: &[Rule]) {
 	let mut found = Vec::new();
 
 	for (id, node) in &tree.nodes {
-		if node.element().is_none() {
+		// 擬似要素は、もとの要素と一緒に計算し直す。
+		if node.element().is_none() || pseudo::is_generated(*id) {
 			continue;
 		}
 
@@ -194,7 +196,12 @@ impl Restyler<'_> {
 			let old = node.style.clone();
 
 			done.insert(id, reach);
-			self.element(id, depth);
+			self.element(id, depth, None);
+
+			if (self.styles.has_generated || self.tree.has_generated) && !pseudo::is_generated(id) {
+				self.generate(id, depth, done);
+			}
+
 			let node = &self.tree.nodes[&id];
 			let changed = !Rc::ptr_eq(&old, &node.style) && *old != *node.style;
 
@@ -221,6 +228,39 @@ impl Restyler<'_> {
 			let children = self.tree.nodes[&id].children.iter().rev();
 
 			stack.extend(children.map(|child| (*child, below, depth + 1)));
+		}
+	}
+
+	/// 要素の `::before` と `::after` の箱を、作るか直すか消す。
+	fn generate(&mut self, host: NodeId, depth: usize, done: &mut HashMap<NodeId, Reach>) {
+		for which in 0..2 {
+			let node = &self.tree.nodes[&host];
+			let data = node.element().filter(|data| pseudo::allows(data));
+			let found = data.and_then(|_| {
+				let element = ElementRef {
+					tree: self.tree,
+					id: host,
+				};
+
+				self.styles.compute_generated(
+					element,
+					which,
+					&node.style,
+					self.root_font_size(pseudo::id(host, which)),
+					self.viewport,
+				)
+			});
+			let child = pseudo::id(host, which);
+			let Some((text, mut style)) = found else {
+				self.tree.drop_generated(child);
+				continue;
+			};
+
+			// ブラウザと同じように、足した文字は選択もコピーもしない。
+			style.text.select = UserSelect::None;
+			self.tree.set_generated(host, which, &text);
+			self.element(child, depth + 1, Some(style));
+			done.insert(child, Reach::Subtree);
 		}
 	}
 
@@ -269,7 +309,8 @@ impl Restyler<'_> {
 	}
 
 	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
-	fn element(&mut self, id: NodeId, depth: usize) {
+	/// 擬似要素は、もとの要素のルールで作った `computed` を使う。
+	fn element(&mut self, id: NodeId, depth: usize, computed: Option<Style>) {
 		let too_deep = depth > MAX_DEPTH;
 
 		if too_deep {
@@ -288,14 +329,33 @@ impl Restyler<'_> {
 			id,
 		};
 		let query = query_size(element, self.viewport);
-		let mut new = self.styles.compute(
-			element,
-			&data.hints,
-			&data.inline,
-			&parent,
-			root_size,
-			self.viewport,
-		);
+		let mut new = match computed {
+			Some(style) => style,
+			None if pseudo::is_generated(id) => {
+				let host = ElementRef {
+					tree: self.tree,
+					id: pseudo::origin(id),
+				};
+				let which = usize::from(&*data.tag == "::after");
+				let found =
+					self.styles
+						.compute_generated(host, which, &parent, root_size, self.viewport);
+				let Some((_, mut style)) = found else {
+					return;
+				};
+
+				style.text.select = UserSelect::None;
+				style
+			}
+			None => self.styles.compute(
+				element,
+				&data.hints,
+				&data.inline,
+				&parent,
+				root_size,
+				self.viewport,
+			),
+		};
 
 		if too_deep {
 			new.layout.display = Display::None;
@@ -343,7 +403,7 @@ impl Restyler<'_> {
 		};
 
 		motion.set_animations(animations, self.now, |name| {
-			self.frames(name, &new, &parent, root_size, query)
+			self.frames(id, name, &new, &parent, root_size, query)
 		});
 		let (shown, continues) = motion.sample(&new, self.now);
 
@@ -368,13 +428,17 @@ impl Restyler<'_> {
 	/// 名前の一致するキーフレームを、この要素での値にする。
 	fn frames(
 		&self,
+		id: NodeId,
 		name: &str,
 		base: &Style,
 		parent: &Style,
 		root_size: Option<f32>,
 		query: Size,
 	) -> Option<Vec<Frame>> {
-		let keyframes = self.styles.keyframes(name)?;
+		// TS で作った画面の動きは要素が持ち、アプリの CSS より優先する。
+		let own = (self.tree.nodes[&id].element())
+			.and_then(|element| element.keyframes.iter().find(|item| &*item.name == name));
+		let keyframes = own.or_else(|| self.styles.keyframes(name))?;
 		let around = Around {
 			parent,
 			root_font_size: root_size,
@@ -412,7 +476,7 @@ impl Restyler<'_> {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
 
-		if old.paint.backgrounds != shown.paint.backgrounds {
+		if old.paint.backgrounds != shown.paint.backgrounds || old.paint.mask != shown.paint.mask {
 			let mut urls = old
 				.paint
 				.background_urls()
@@ -426,6 +490,8 @@ impl Restyler<'_> {
 		} else {
 			self.tree.out_of_flow.remove(&id);
 		}
+
+		self.tree.uses_floats |= shown.layout.is_float();
 
 		// 外すのは、ずらした位置を戻す `sticky::apply` で行う。
 		if shown.layout.position == Position::Sticky {
@@ -465,11 +531,24 @@ impl Restyler<'_> {
 
 			// 子を段落に入れるかは、親の `display` でも決まる。
 			node.layout.cache.items = None;
+
+			// 子が親の Grid の列や行を使うかも変わる。
+			for child in node.children.clone() {
+				let Some(child) = self.tree.nodes.get_mut(&child) else {
+					continue;
+				};
+
+				if child.layout.shared_tracks.iter().any(Option::is_some) {
+					child.layout.shared_tracks = Default::default();
+					child.layout.cache.clear();
+				}
+			}
 		}
 
 		// 文中の要素の余白と上下の位置は、段落が持つ。
 		let in_text = old.layout != shown.layout && self.tree.nodes[&id].may_join_run();
-		let left_flow = old.layout.is_out_of_flow() != shown.layout.is_out_of_flow();
+		let left_flow = old.layout.is_out_of_flow() != shown.layout.is_out_of_flow()
+			|| old.layout.is_float() != shown.layout.is_float();
 
 		if rearranged || in_text || left_flow {
 			self.tree.invalidate_runs(id);

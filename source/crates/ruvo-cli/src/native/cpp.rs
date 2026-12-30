@@ -6,12 +6,15 @@
 //!
 //! ヘッダー ruvo.h と C の受け口 bridge.cpp は、ruvo-desktop の cpp にある。
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, absolute};
 use std::process::Command;
 
-use anyhow::{Context, Result};
-use ruvo_compiler::{NativeFunction, NativeLanguage, NativeShape, NativeSource, NativeType};
+use anyhow::{Context, Result, ensure};
+use ruvo_compiler::{
+	NativeFunction, NativeLanguage, NativeShape, NativeSource, NativeType, NativeUnit,
+};
 
 use super::{NativeCode, compile, dependencies, guarded, reuse, same_file};
 use crate::config::Config;
@@ -178,12 +181,48 @@ fn view(name: &str, source: &NativeSource) -> Result<String> {
 	))
 }
 
+/// 別のファイルに同じ名前の構造体や列挙型があると止める。
+///
+/// 型と変換の関数はライブラリ全体で一つになるので、中身が違ってもコンパイルは通り、片方だけが
+/// 使われてメモリを壊すことがある。
+fn check_types(units: &[(&NativeUnit, &NativeSource)]) -> Result<()> {
+	let mut owners: HashMap<&str, &str> = HashMap::new();
+
+	for (_, source) in units {
+		// 部品は Windows だけに組み込む。
+		if source.view && !cfg!(windows) {
+			continue;
+		}
+
+		for item in &source.types {
+			// 部品の `Props` と `Events` はクラスの中に書くので、重ならない。
+			if source.view && matches!(item.name.as_str(), "Props" | "Events") {
+				continue;
+			}
+
+			if let Some(other) = owners.insert(&item.name, &source.id) {
+				ensure!(
+					other == source.id,
+					"{other} and {} both declare a type named {}. Use a different type name",
+					source.id,
+					item.name
+				);
+			}
+		}
+	}
+
+	Ok(())
+}
+
 /// コンパイルするファイルを `folder` に作り、その名前を返す。
 ///
 /// 同じ名前のファイルが別のフォルダーにあっても出力が重ならないように、番号を付けたファイルから
 /// 元のファイルを読み込む。
 fn generate(code: &NativeCode, folder: &Path) -> Result<Vec<String>> {
 	let units = code.sources(&[NativeLanguage::Cpp]);
+
+	check_types(&units)?;
+
 	let mut files = Vec::new();
 	let mut declared = String::new();
 	let mut listed = String::new();

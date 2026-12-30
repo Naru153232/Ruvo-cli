@@ -43,15 +43,19 @@ fn is_context(tree: &Tree, node: &Node) -> bool {
 		|| matches!(layout.position, Position::Fixed | Position::Sticky)
 		|| paint.opacity < 1.0
 		|| paint.holds_fixed()
+		|| paint.clip_path.is_some()
+		|| paint.mask.is_some()
 		|| z_index(tree, node).is_some()
 		|| (paint.hides_back && joins_space(tree, node))
-		|| is_control(node)
+		|| keeps_children(node)
 }
 
-/// OS の操作部品にする要素かを返す。中の印やつまみを、部品の外側の段で描かないようにする。
-fn is_control(node: &Node) -> bool {
-	node.element()
-		.is_some_and(|element| element.text("data-control").is_some())
+/// 中身を部品の範囲で描くか。操作部品の印やつまみ、ガラスのまとまりの子は、
+/// 変形や背景のぼかしで独立した段になっても、部品を飛び越えさせない。
+fn keeps_children(node: &Node) -> bool {
+	node.element().is_some_and(|element| {
+		element.text("data-control").is_some() || element.text("data-glass-container").is_some()
+	})
 }
 
 /// 効果のある `z-index` を返す。位置を指定した要素と、flex と grid の子にだけ効く。
@@ -68,6 +72,26 @@ fn z_index(tree: &Tree, node: &Node) -> Option<i32> {
 		.is_some_and(|parent| matches!(parent.style.layout.display, Display::Flex | Display::Grid));
 
 	node.style.paint.z_index.filter(|_| positioned || is_item)
+}
+
+/// 文章の横に寄せた要素かを返す。後に続くブロックの背景に隠れないように、普通の並びより手前に描く。
+fn is_floating(tree: &Tree, node: &Node) -> bool {
+	if !node.style.layout.is_float() {
+		return false;
+	}
+
+	let holder = node.parent.and_then(|parent| {
+		let display = tree.get(parent)?.style.layout.display;
+
+		match display {
+			Display::Contents => tree.box_parent(parent),
+			_ => Some(parent),
+		}
+	});
+
+	holder
+		.and_then(|parent| tree.get(parent))
+		.is_some_and(|parent| parent.style.layout.display == Display::Block)
 }
 
 /// 画面に固定する要素かを返す。変形や `filter` のある祖先があれば、その祖先に固定するので含まない。
@@ -268,7 +292,9 @@ impl<'a> Stacking<'a> {
 	pub fn is_layer(&self, id: NodeId) -> bool {
 		let node = &self.tree.nodes[&id];
 
-		node.style.layout.position != Position::Static || is_context(self.tree, node)
+		node.style.layout.position != Position::Static
+			|| is_context(self.tree, node)
+			|| is_floating(self.tree, node)
 	}
 
 	/// 重ね合わせの範囲を作る要素かを返す。

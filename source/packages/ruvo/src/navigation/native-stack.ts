@@ -2,15 +2,16 @@
 // 履歴、戻る操作、画面の動きは `Router` が受け持ち、ここでは名前と引数の変換と見出しを作る。
 import { message } from "ruvo/messages";
 import { styleText } from "ruvo/props";
-import { Fragment, jsx } from "ruvo/jsx-runtime";
-import type { Child, Component, Style, VNode } from "ruvo/jsx-runtime";
+import { Fragment, jsx, withParts } from "ruvo/jsx-runtime";
+import type { Child, Component, Parts, Style, VNode } from "ruvo/jsx-runtime";
 import { Router, router, Screen as RouterScreen } from "ruvo/router";
 import { definitions, formatPath, match } from "ruvo/routes";
 import type { Definition, Path, Route, ScreenAnimation } from "ruvo/routes";
 import { createContext, useContext, useMemo, useState } from "ruvo/state";
 import type { NavigationSnapshot } from "ruvo/navigation";
 
-export type { ScreenAnimation } from "ruvo/routes";
+export { screenAnimation } from "ruvo/routes";
+export type { ScreenAnimation, ScreenAnimationSpec, ScreenKeyframes } from "ruvo/routes";
 
 /** 画面の名前と、その引数の型の一覧。 */
 export type ParamList = Record<string, object | undefined>;
@@ -85,7 +86,7 @@ export type NativeStackScreenDefinition<L = any, N extends keyof L = keyof L> = 
 	path?: Path;
 };
 
-export type NativeStackNavigatorProps<L = any> = {
+export type NativeStackNavigatorProps<L = any> = Parts<"header" | "title" | "back" | "chevron" | "content"> & {
 	children: Child;
 	/** 最初の画面。省略すると最初に並べた画面。 */
 	initialRouteName?: keyof L & string;
@@ -388,6 +389,14 @@ export function createNativeStackNavigator<L = any>() {
 			}),
 		});
 	}
+
+	withParts(Navigator, {
+		header: "ruvo-native-stack-header",
+		title: "ruvo-native-stack-title",
+		back: "ruvo-native-stack-back",
+		chevron: "ruvo-native-stack-chevron",
+		content: "ruvo-native-stack-content",
+	});
 
 	return { Navigator, Screen };
 }

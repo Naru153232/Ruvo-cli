@@ -31,8 +31,9 @@ const IOS_BODY_FONT_SIZE = 17;
  * ページの拡大は CSS ピクセルの大きさを変えるだけなので、ここには含まれない。
  *
  * @param {(scale: number) => void} onChange 標準を 1 とした倍率の通知先
+ * @param {AbortSignal} [signal] ホスト停止時に監視を終える
  */
-export function watchFontScale(onChange) {
+export function watchFontScale(onChange, signal) {
 	const probe = document.createElement("div");
 	const isIos = /iPhone|iPad/.test(navigator.platform)
 		|| (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -50,9 +51,15 @@ export function watchFontScale(onChange) {
 	probe.style.height = "1em";
 	document.body.append(probe);
 
-	new ResizeObserver(() => {
+	const observer = new ResizeObserver(() => {
 		onChange(parseFloat(getComputedStyle(probe).fontSize) / standard || 1);
-	}).observe(probe);
+	});
+
+	signal?.addEventListener("abort", () => {
+		observer.disconnect?.();
+		probe.remove?.();
+	}, { once: true });
+	observer.observe(probe);
 }
 
 /**
@@ -105,8 +112,9 @@ export function measureViewport(canvas, safeAreaProbe) {
  * @param {HTMLCanvasElement} canvas 描画面
  * @param {HTMLElement} safeAreaProbe padding に env() を持つ要素
  * @param {(viewport: Viewport) => void} onChange 通知先
+ * @param {AbortSignal} [signal] ホスト停止時に監視を終える
  */
-export function watchViewport(canvas, safeAreaProbe, onChange) {
+export function watchViewport(canvas, safeAreaProbe, onChange, signal) {
 	let previous = "";
 	/** 前回から変わったときだけ通知する。 */
 	const update = () => {
@@ -127,13 +135,14 @@ export function watchViewport(canvas, safeAreaProbe, onChange) {
 			watchScale();
 		};
 
-		query.addEventListener("change", handleChange, { once: true });
+		query.addEventListener("change", handleChange, { once: true, signal });
 	};
 	const observer = new ResizeObserver(update);
 
+	signal?.addEventListener("abort", () => observer.disconnect?.(), { once: true });
 	observer.observe(canvas);
 	observer.observe(safeAreaProbe, { box: "border-box" });
-	window.visualViewport?.addEventListener("resize", update);
-	window.visualViewport?.addEventListener("scroll", update);
+	window.visualViewport?.addEventListener("resize", update, { signal });
+	window.visualViewport?.addEventListener("scroll", update, { signal });
 	watchScale();
 }

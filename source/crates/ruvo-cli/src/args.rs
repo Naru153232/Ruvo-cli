@@ -72,6 +72,9 @@ pub enum Command {
 	},
 	/// Update the ruvo CLI itself to the latest version
 	Upgrade,
+	// `upgrade` の直後に起動役が呼ぶ。ヘルプには出さない。
+	#[command(hide = true)]
+	Consolidate,
 	/// Update the ruvo SDK of a generated project to the latest version
 	Update {
 		#[arg(long, default_value = ".")]
@@ -128,6 +131,12 @@ pub enum Command {
 		/// Create the store submission format (AAB for Android, IPA for iOS), signed with the given key
 		#[arg(long)]
 		release: bool,
+		/// Upload the release build to App Store Connect or Google Play
+		#[arg(long, requires = "release")]
+		submit: bool,
+		/// Google Play track to upload to
+		#[arg(long, default_value = "internal", requires = "submit")]
+		track: String,
 		/// Output results and diagnostics as JSON
 		#[arg(long)]
 		json: bool,
@@ -166,7 +175,7 @@ impl Command {
 	/// 始める前に、表示言語を尋ねてよいかを返す。出力を機械が読む場合は尋ねない。
 	pub fn asks_language(&self) -> bool {
 		match self {
-			Command::Language { .. } | Command::Version => false,
+			Command::Language { .. } | Command::Version | Command::Consolidate => false,
 			Command::Inspect { json, .. }
 			| Command::Benchmark { json, .. }
 			| Command::Lint { json, .. }
@@ -191,6 +200,20 @@ impl Command {
 			| Command::Dev { root, .. }
 			| Command::Format { root, .. } => Some(root),
 			_ => None,
+		}
+	}
+
+	/// 始める前に、PATH の `ruvo` をまとめるコマンドか。JSON の出力中と `--frozen` はしない。
+	pub fn consolidates(&self) -> bool {
+		match self {
+			Command::Dev { frozen, .. } => !frozen,
+			Command::Setup { .. } => true,
+			Command::Test(test) => !test.json,
+			Command::Build { json, .. }
+			| Command::Check { json, .. }
+			| Command::Lint { json, .. }
+			| Command::Doctor { json, .. } => !json,
+			_ => false,
 		}
 	}
 

@@ -43,17 +43,17 @@ function connectViewport(host, canvas) {
 			}
 		};
 
-		settings.forEach((query) => query.addEventListener("change", send));
+		settings.forEach((query) => query.addEventListener("change", send, { signal: host.signal }));
 		watchFontScale((value) => {
 			if (value !== fontScale) {
 				fontScale = value;
 				send();
 			}
-		});
+		}, host.signal);
 		watchViewport(canvas, probe, (viewport) => {
 			latest = viewport;
 			send();
-		});
+		}, host.signal);
 	});
 }
 
@@ -98,13 +98,11 @@ function connectInput(host, canvas, textInput, selection) {
 			host.run("ruvo_wheel", x, y, deltaX, deltaY);
 		},
 		isMenuUsed: () => host.run("ruvo_menu_used") !== 0,
-	});
+	}, host.signal);
 	watchKeyboard((event, isDown) => {
-		const key = host.memory.writeString(event.key);
-		const code = host.memory.writeString(event.code);
 		const flags = [Number(isDown), Number(event.repeat), modifierBits(event)];
 
-		if (host.run("ruvo_key", ...key, ...code, ...flags) !== 0) {
+		if (host.run("ruvo_key", event.key, event.code, ...flags) !== 0) {
 			return true;
 		}
 
@@ -145,9 +143,9 @@ function connectInput(host, canvas, textInput, selection) {
 		}
 
 		return motion >= 0;
-	});
-	window.addEventListener("focus", () => host.run("ruvo_focus", 1));
-	window.addEventListener("blur", () => host.run("ruvo_focus", 0));
+	}, host.signal);
+	window.addEventListener("focus", () => host.run("ruvo_focus", 1), { signal: host.signal });
+	window.addEventListener("blur", () => host.run("ruvo_focus", 0), { signal: host.signal });
 }
 
 /**
@@ -169,7 +167,7 @@ function connectCopy(host, textInput) {
 		if (!isNative() && host.run("ruvo_has_selection") !== 0) {
 			event.preventDefault();
 		}
-	});
+	}, { signal: host.signal });
 	document.addEventListener("copy", (event) => {
 		if (isNative() || !event.clipboardData) {
 			return;
@@ -181,7 +179,7 @@ function connectCopy(host, textInput) {
 		if (hasCopied) {
 			event.preventDefault();
 		}
-	});
+	}, { signal: host.signal });
 }
 
 /**
@@ -192,15 +190,19 @@ function connectCopy(host, textInput) {
  * @param {() => void} [onResume] 表示時の通知
  */
 function connectLifecycle(host, canvas, onResume) {
+	let initial = true;
+
 	watchLifecycle((isVisible) => {
 		host.run("ruvo_lifecycle", Number(isVisible));
 
-		if (isVisible) {
+		if (isVisible && !initial && !host.hasFailed) {
 			host.requestFrame();
 			onResume?.();
 		}
-	});
-	canvas.addEventListener("contextrestored", () => host.requestFrame());
+
+		initial = false;
+	}, host.signal);
+	canvas.addEventListener("contextrestored", () => host.requestFrame(), { signal: host.signal });
 }
 
 /**
@@ -215,10 +217,9 @@ export async function mount(initial, services = {}, onResume) {
 	const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("ruvo-surface"));
 	const textInput = new TextInput(canvas, {
 		onEdit: (edit) => {
-			const text = host.memory.writeString(edit.value);
 			const selection = [edit.selectionStart, edit.selectionEnd, Number(edit.isBackward)];
 
-			host.run("ruvo_edit", ...text, ...selection, edit.compositionStart, edit.compositionEnd);
+			host.run("ruvo_edit", edit.value, ...selection, edit.compositionStart, edit.compositionEnd);
 		},
 		onRestore: (isRedo) => host.run("ruvo_restore_edit", Number(isRedo)),
 		onBlur: () => host.run("ruvo_edit_end"),
@@ -236,20 +237,41 @@ export async function mount(initial, services = {}, onResume) {
 		selectText: (numbers) => selection.update(readCarets(numbers)),
 	});
 
-	await host.load(new URL("ruvo-shell-web.wasm", import.meta.url));
-	await connectViewport(host, canvas);
+	/** アプリの非同期処理が画面を変えたとき、共通の JS がこれを呼ぶ。 */
+	const wake = () => host.wakeAfter(0);
+	const globals = /** @type {any} */ (globalThis);
 
-	host.run("ruvo_language", ...host.memory.writeString(navigator.language));
+	host.signal.addEventListener("abort", () => {
+		if (globals.__ruvoWake === wake) {
+			delete globals.__ruvoWake;
+		}
 
-	if (!host.run("ruvo_start", ...host.memory.writeString(initial))) {
-		return null;
+		textInput.dispose();
+		selection.root.remove?.();
+	}, { once: true });
+
+	try {
+		await host.load(new URL("ruvo-shell-web.wasm", import.meta.url));
+		await connectViewport(host, canvas);
+		host.run("ruvo_language", navigator.language);
+
+		if (!host.run("ruvo_start", initial)) {
+			host.stop();
+			return null;
+		}
+
+		globals.__ruvoWake = wake;
+		connectInput(host, canvas, textInput, selection);
+		connectCopy(host, textInput);
+		connectLifecycle(host, canvas, onResume);
+
+		if (!host.hasFailed) {
+			canvas.focus({ preventScroll: true });
+		}
+
+		return host.hasFailed ? null : host;
+	} catch (error) {
+		host.stop();
+		throw error;
 	}
-
-	// アプリの非同期処理が画面を変えたとき、共通の JS がこれを呼ぶ。
-	/** @type {any} */ (globalThis).__ruvoWake = () => host.wakeAfter(0);
-	connectInput(host, canvas, textInput, selection);
-	connectCopy(host, textInput);
-	connectLifecycle(host, canvas, onResume);
-	canvas.focus({ preventScroll: true });
-	return host;
 }

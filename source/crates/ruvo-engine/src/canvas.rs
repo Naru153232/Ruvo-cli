@@ -273,7 +273,7 @@ fn read_box(shape: RoundedRect, look: RawLook) -> Result<Shape, String> {
 		Some((Paint::Solid(ink), stroke))
 			if stroke.dash.is_empty() && (!shape.is_sharp() || keeps_corners(stroke)) =>
 		{
-			Some((*ink, stroke.width))
+			Some((ink.clone(), stroke.width))
 		}
 		// 破線、グラデーションの線、角を尖らせない線は、パスに沿って引く。
 		Some(_) => return Ok(outline(vector::rounded_rect(&shape), Rule::NonZero, look)),

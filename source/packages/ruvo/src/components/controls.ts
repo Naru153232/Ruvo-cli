@@ -323,10 +323,13 @@ export function arc(middle: number, radius: number, from: number, sweep: number)
 	return `M${point(from)}A${radius} ${radius} 0 ${sweep > 0.5 ? 1 : 0} 1 ${point(from + sweep)}`;
 }
 
+/** 輪の下地の色。アプリの CSS は `--ruvo-track-color` で変える。 */
+const RING_TRACK = "var(--ruvo-track-color, rgba(118, 118, 128, 0.24))";
+
 /** 36px の輪と、真上から割合だけ進んだ弧。 */
-function circleRing(part: number, color = "#2563eb", track?: string): string {
+function circleRing(part: number, color = "currentColor", track = RING_TRACK): string {
 	const base = { type: "circle", x: 18, y: 18, radius: 16, lineWidth: 4 };
-	const under = { ...base, stroke: track ?? "rgba(118, 118, 128, 0.24)" };
+	const under = { ...base, stroke: track };
 	const over = part >= 1
 		? { ...base, stroke: color }
 		: { type: "path", d: arc(18, 16, 0, part), stroke: color, lineWidth: 4, cap: "round" };
@@ -335,7 +338,7 @@ function circleRing(part: number, color = "#2563eb", track?: string): string {
 }
 
 /** 灰色の輪の上に、青い4分の1の弧を描く。部品ごと回して使う。 */
-function spinnerRing(length: number, color = "#2563eb", track = "rgba(118, 118, 128, 0.24)"): string {
+function spinnerRing(length: number, color = "currentColor", track = RING_TRACK): string {
 	const middle = length / 2;
 	const lineWidth = Math.max(length / 8, 2);
 	const radius = Math.max(middle - lineWidth / 2, 0);
@@ -382,8 +385,13 @@ export const Spinner: Component<SpinnerProps> = (props) => {
 
 /** 読み込み中の内容の形を、点滅する面で先に示す。飾りなので読み上げない。 */
 export const Skeleton: Component<SkeletonProps> = (props) => {
-	const { width, height = 16, radius, lines = 1, color, animated = true, style, ...rest } = props;
-	const box: Record<string, string | number> = { height: px(height) };
+	const { width, height, radius, lines = 1, color, animated = true, style, ...rest } = props;
+	const box: Record<string, string | number> = {};
+
+	// 指定がない大きさは default.css が決め、アプリの CSS で変えられる。
+	if (height !== undefined) {
+		box.height = px(height);
+	}
 
 	if (width !== undefined) {
 		box.width = px(width);
@@ -412,7 +420,8 @@ export const Skeleton: Component<SkeletonProps> = (props) => {
 	const bars = Array.from({ length: lines }, (_, i) =>
 		view("ruvo-skeleton", {
 			key: i,
-			style: i === lines - 1 ? { ...box, width: "60%" } : box,
+			// 幅の指定がないときは、default.css が最後の行を短くする。
+			style: i === lines - 1 && width !== undefined ? { ...box, width: "60%" } : box,
 		}),
 	);
 

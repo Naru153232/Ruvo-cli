@@ -19,7 +19,7 @@ use objc2_quartz_core::CALayer;
 use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;
-use ruvo_platform::{Event, ImageId, Scene, ScriptError, Viewport};
+use ruvo_platform::{Event, ImageId, NodeId, Scene, ScriptError, Size, Viewport};
 use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
 
@@ -93,9 +93,20 @@ impl Host {
 		})
 	}
 
+	/// 開発サーバーから届いた診断を預かる。`None` なら消す。
+	#[cfg(feature = "development")]
+	pub fn diagnose(&mut self, message: Option<String>) {
+		self.requests.borrow_mut().update = Some(message.map_or(Ok(()), Err));
+	}
+
 	/// 初回起動で画面が操作可能になるまで、通知センターへの設定照会を保留する。
 	/// 照会は元の待ち行列に残すので、前面に出る前の中止にも同じ番号を使える。
 	pub fn take_requests(&mut self, active: bool) -> Requests {
+		// エラーは OS の警告で出す。借用は Engine を呼ぶ前に終える。
+		let update = self.requests.borrow_mut().update.take();
+		let update = self.engine.present_diagnostic(update);
+		self.requests.borrow_mut().update = update;
+
 		#[cfg(feature = "notifications")]
 		if !active {
 			let mut ready = self.requests.take();
@@ -112,8 +123,10 @@ impl Host {
 		#[cfg(not(feature = "notifications"))]
 		let _ = active;
 
-		let mut ready = self.requests.take();
+		let ready = self.requests.take();
 
+		#[cfg(feature = "native")]
+		let mut ready = ready;
 		#[cfg(feature = "native")]
 		for (overlay, _) in ready.overlays.iter_mut().flatten() {
 			attach_icons(&mut self.renderer, &mut overlay.content);
@@ -159,8 +172,14 @@ impl Host {
 	/// 今の画面を描き、レイヤーに渡せたかを返す。
 	///
 	/// 画面が動いている間は、命令が前と同じ面を描き直さず、手前のレイヤーを動かすだけにする。
-	pub fn draw(&mut self, layer: &CALayer) -> bool {
+	///
+	/// OS に任せる移り変わりがあれば、新しい画素を渡す前に `leaving` を呼ぶ。
+	pub fn draw(&mut self, layer: &CALayer, leaving: impl FnOnce(&str)) -> bool {
 		self.engine.frame();
+
+		if let Some(kind) = self.engine.take_transition() {
+			leaving(&kind);
+		}
 
 		let scene = self.engine.last_frame();
 		let front = self.engine.front();
@@ -193,6 +212,14 @@ impl Host {
 
 	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。前のままでよければ None、
 	/// ガラスがなければ中の値が None。
+	/// メニューの `preview` を画像にする。大きさは論理ピクセル。指定がなければ `None`。
+	pub fn menu_preview(&mut self, id: NodeId) -> Option<(CFRetained<CGImage>, Size, f32)> {
+		let scene = self.engine.context_menu_preview(id)?;
+		let image = surface::image(&mut self.renderer, &scene)?;
+
+		Some((image, scene.size, scene.scale))
+	}
+
 	pub fn glass_top(&mut self) -> Option<Option<CFRetained<CGImage>>> {
 		let moving = self.engine.front().is_some();
 		let Some(top) = self.engine.glass_layer() else {

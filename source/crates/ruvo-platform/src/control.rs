@@ -48,11 +48,13 @@ pub enum ControlKind {
 	Rating,
 	/// 許可を尋ねずに貼り付けるボタン。押すと、クリップボードの文字を `Text` で返す。
 	Paste,
+	/// OS のシートで見せる面の印。`items` は止まる高さ (px)、`value` は最初の番号。
+	Sheet,
 }
 
 impl ControlKind {
 	/// すべての種類。
-	pub const ALL: [Self; 23] = [
+	pub const ALL: [Self; 24] = [
 		Self::Switch,
 		Self::Checkbox,
 		Self::Radio,
@@ -76,6 +78,7 @@ impl ControlKind {
 		Self::Search,
 		Self::Rating,
 		Self::Paste,
+		Self::Sheet,
 	];
 
 	/// SDK と共通の名前。
@@ -104,6 +107,7 @@ impl ControlKind {
 			Self::Search => "search",
 			Self::Rating => "rating",
 			Self::Paste => "paste",
+			Self::Sheet => "sheet",
 		}
 	}
 

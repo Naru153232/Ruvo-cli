@@ -11,6 +11,9 @@ use ruvo_render_cpu::CpuRenderer;
 
 use super::surface;
 
+/// 手前の面の重なりの位置。重ねた OS の部品 (0) より上にする。
+pub const FRONT_Z: f64 = 1000.0;
+
 /// 切り抜くレイヤーと、その中で動かすレイヤー。手放すと画面から外す。
 pub struct Moving {
 	clip: Retained<CALayer>,
@@ -28,15 +31,16 @@ fn frame(x: f32, y: f32, width: f32, height: f32) -> CGRect {
 }
 
 impl Moving {
-	/// `parent` の画素のすぐ上に、重ねた OS の部品とガラスよりは奥のレイヤーを作る。
-	/// 描画面の画素の続きと同じ重なりになる。
+	/// `parent` の上に、下の画面の OS の部品 (タブバーやガラス) よりも手前のレイヤーを作る。
+	/// 動いている画面は後に描くので、下の画面のすべてを覆う。
 	pub fn new(parent: &CALayer) -> Self {
 		let clip = CALayer::new();
 		let content = CALayer::new();
 
 		clip.setMasksToBounds(true);
 		clip.addSublayer(&content);
-		parent.insertSublayer_atIndex(&clip, 0);
+		clip.setZPosition(FRONT_Z);
+		parent.addSublayer(&clip);
 		Self {
 			clip,
 			content,

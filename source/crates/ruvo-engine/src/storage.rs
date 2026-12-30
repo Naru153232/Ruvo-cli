@@ -52,6 +52,18 @@ fn operation(args: &[Value]) -> Result<StorageOp, StorageError> {
 			file.validate()?;
 			file
 		}
+		("compareAndSwapText", 4) => {
+			let text = strings(2)?;
+			let expected = (!args[3].is_null()).then(|| strings(3)).transpose()?;
+
+			FileOp::validate_text(key, text)?;
+			FileOp::validate_text(key, expected.unwrap_or_default())?;
+			FileOp::CompareAndSwap {
+				name: key.to_owned(),
+				expected: expected.map(str::to_owned),
+				text: text.to_owned(),
+			}
+		}
 		("writeText" | "overwriteText", 3) => {
 			let text = strings(2)?;
 

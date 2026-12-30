@@ -45,7 +45,7 @@ unsafe extern "C" {
 	/// 指定された画像の読み込みを開始する。
 	pub fn load_image(id: f64, source: *const u8, len: usize);
 	/// 画像のバイト列をブラウザでデコードする。
-	pub fn load_image_data(id: f64, data: *const u8, len: usize);
+	pub fn load_image_data(id: f64, data: *const u8, len: usize, shared: u32);
 	/// 画像 ID に対応するブラウザ側の資源を解放する。
 	pub fn release_image(id: f64);
 	#[cfg(not(feature = "packaged"))]
@@ -65,6 +65,21 @@ unsafe extern "C" {
 		data: *const u8,
 		len: usize,
 		key: u32,
+	) -> u32;
+	/// `@font-face` の書体を、ファイルか端末の書体の名前から登録する。
+	pub fn font_face(
+		key: u32,
+		family: *const u8,
+		family_len: usize,
+		weight: *const u8,
+		weight_len: usize,
+		is_italic: u32,
+		range: *const u8,
+		range_len: usize,
+		local: *const u8,
+		local_len: usize,
+		data: *const u8,
+		len: usize,
 	) -> u32;
 	/// 素材の番号を指定し、その書体を取り除く。
 	pub fn font_release(key: u32);
@@ -90,6 +105,15 @@ unsafe extern "C" {
 	pub fn draw_brush_gradient(
 		is_radial: u32,
 		place: *const f32,
+		offsets: *const f32,
+		colors: *const u32,
+		count: usize,
+	);
+	/// 続く図形を、中心のまわりを1周するグラデーションで塗るように選ぶ。
+	pub fn draw_brush_conic(
+		x: f32,
+		y: f32,
+		angle: f32,
 		offsets: *const f32,
 		colors: *const u32,
 		count: usize,
@@ -126,6 +150,12 @@ unsafe extern "C" {
 	pub fn draw_image(id: f64, rect: *const f32, clip: *const f32);
 	/// クリップ領域を設定して以前の状態を保存する。
 	pub fn draw_push_clip(shape: *const f32);
+	/// 描く範囲をパスの内側に狭める。
+	pub fn draw_push_clip_path(path: *const f32, length: usize);
+	/// 描く範囲を、重なりの規則を選んでパスの内側に狭める。
+	pub fn draw_push_clip_shape(path: *const f32, length: usize, is_even_odd: u32);
+	/// まとめた描画に掛けるマスクのレイヤーを開始する。
+	pub fn draw_begin_mask();
 	/// 座標変換を追加し以前の状態を保存する。
 	pub fn draw_push_transform(matrix: *const f32);
 	/// 奥行きのある平面の中身を描くレイヤーを開始する。

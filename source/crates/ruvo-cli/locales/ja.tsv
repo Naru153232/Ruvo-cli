@@ -573,6 +573,9 @@ Could not download everything. The first build needs a network connection	すべ
 Update the ruvo CLI itself to the latest version	ruvo の CLI 本体を最新の版にする
 Another ruvo comes first on PATH, so the version you run does not change	PATH で別の ruvo が先に見つかるため、実行される版は変わりません
 Remove the ones you do not use, then open a new terminal	使わないものを削除して、端末を開き直してください
+Removed ruvo {} at {}. Using ruvo {} at {}	古い ruvo {} ({}) を削除しました。ruvo {} ({}) を使います
+Could not remove the old ruvo at {}. Run: {}	古い ruvo ({}) を削除できませんでした。実行してください: {}
+If the old version still runs, open a new terminal	古い版がまだ実行される場合は、端末を開き直してください
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	入れたときの方法で更新してください: @ruvodev/cli@latest を npm install -g、bun add -g、pnpm add -g、yarn global add のいずれかで入れます
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	この ruvo をビルドしたソースがありません。cargo uninstall ruvo-cli の後に npm install -g @ruvodev/cli を実行してください
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} で git pull の後に cargo install --locked --path crates/ruvo-cli を実行してください
@@ -602,13 +605,13 @@ Could not update the lock file: {}	ロックファイルを更新できません
 Cannot read package.json	package.json を読めません
 Private folder inside the project for the JS source map and the file digests of this build	このビルドの JS のソースマップとファイルの照合値を置く、配布しないフォルダー (プロジェクト内)
 Choose a --symbols folder outside the output so it is not distributed	配布されないように、--symbols には出力先の外のフォルダーを選んでください
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r で再読み込み、R でアプリを再起動、c で再コンパイル、h でヘルプ、q で終了
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	r で再読み込み、R で再コンパイルしてアプリを再起動、c で再コンパイル、h でヘルプ、q で終了
 r: reload the screen from the start	r: 画面を最初の状態から読み込み直す
-R: restart the app	R: アプリを再起動する
+R: recompile everything and restart the app	R: 全部を再コンパイルしてアプリを再起動する
 c: recompile everything and reload	c: 全部を再コンパイルして読み込み直す
 q: quit	q: 終了する
 Reloading	再読み込みしています
-Restarting the app	アプリを再起動しています
+Recompiling everything and restarting the app	全部を再コンパイルしてアプリを再起動しています
 Recompiling everything	全部を再コンパイルしています
 Recompiled in {:.0} ms	{} ms で再コンパイルしました
 No Engine is connected	接続している Engine がありません
@@ -620,3 +623,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	アプリの依存に使うパッケージ管理の道具（省略時は package.json とロックファイルから判断）
 Preparing the Yarn PnP packages for Ruvo	yarn の PnP のパッケージを Ruvo 用に準備しています
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	yarn の PnP のパッケージを準備できません。yarn install を実行してから、もう一度試してください
+Upload the release build to App Store Connect or Google Play	配布版を App Store Connect か Google Play に送る
+Google Play track to upload to	送る先の Google Play のトラック
+Submitted to the store	ストアに送りました
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect の API キーには signing.ios.apiKey、apiKeyId、apiIssuerId がすべて必要です
+The Apple team ID must be 10 letters and digits	Apple のチーム ID は英数字 10 桁です
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Xcode にログインするか、ruvo.config.ts の signing.ios.teamId を指定してください
+Enter the email address of your Apple Developer account:	Apple Developer アカウントのメールアドレスを入力してください:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Xcode の Settings > Accounts でログインしてください。必要なのは一度だけです
+Type ok after signing in:	ログインしたら ok と入力してください:
+Set signing.ios.teamId in ruvo.config.ts	ruvo.config.ts の signing.ios.teamId を指定してください
+Enter your Apple team ID (developer.apple.com, Membership details):	Apple のチーム ID を入力してください (developer.apple.com の Membership details):
+Enter the number of the team to use:	使うチームの番号を入力してください:
+Enter a number from the list	一覧の番号を入力してください
+xcodebuild failed. {}	xcodebuild が失敗しました。{}
+Cannot run xcodebuild. Install Xcode	xcodebuild を実行できません。Xcode をインストールしてください
+Upload failed. The app must first be created in App Store Connect with the same appId	送信に失敗しました。先に App Store Connect で同じ appId のアプリを作る必要があります
+xcodebuild did not create an IPA	xcodebuild が IPA を作りませんでした
+Cannot run keytool. Install a JDK	keytool を実行できません。JDK をインストールしてください
+keytool could not create the upload key	keytool がアップロード鍵を作れませんでした
+Created a new upload key. Back up this folder, because updates need the same key:	新しいアップロード鍵を作りました。更新には同じ鍵が必要なので、このフォルダーを控えてください:
+Enter the keystore password:	キーストアの合言葉を入力してください:
+Cannot open the keystore with this password	この合言葉ではキーストアを開けません
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Google Play に送るには、ruvo.config.ts の signing.android.serviceAccount を指定してください
+Enter the path of the Google Play service account JSON file:	Google Play のサービスアカウントの JSON ファイルの場所を入力してください:
+Cannot run java. Install a JDK	java を実行できません。JDK をインストールしてください
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	送信に失敗しました。先に Play Console でアプリを作り、サービスアカウントにリリースの権限を付けてください
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity と signing.ios.provisioningProfile は両方指定するか、自動署名のために両方省いてください
+No answer was entered	何も入力されませんでした

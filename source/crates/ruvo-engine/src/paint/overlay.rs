@@ -87,6 +87,22 @@ impl Stack {
 		self.found.len()
 	}
 
+	/// `from` 番目より後の表示に、手前の面の上に重ねる印を付ける。
+	/// ガラスは面の上に重ねられないので、含むときは何もせず `false` を返す。
+	pub fn lift(&mut self, from: usize) -> bool {
+		let inside = &mut self.found[from..];
+		let glass = (inside.iter())
+			.any(|(overlay, _)| matches!(overlay.content, OverlayContent::Glass { .. }));
+
+		if !glass {
+			inside
+				.iter_mut()
+				.for_each(|(overlay, _)| overlay.lifted = true);
+		}
+
+		!glass
+	}
+
 	/// 固定の要素を描き始める。`rect` は画面上の範囲。
 	pub fn begin_fixed(&mut self, rect: Rect) {
 		self.fixed.push(rect);
@@ -118,6 +134,7 @@ impl Stack {
 		let clip = clip.intersect(&frame);
 		let opaque = self.opacity.last().copied().unwrap_or(1.0) > 0.01;
 		let overlay = Overlay {
+			lifted: false,
 			node,
 			content,
 			frame,

@@ -2,6 +2,10 @@
 
 use super::{HOSTS, JavaServices, LAST_ID, metrics, write_log};
 use crate::host::Host;
+#[cfg(not(feature = "development"))]
+use crate::startup;
+#[cfg(not(feature = "development"))]
+use jni::errors::ThrowRuntimeExAndDefault;
 use jni::errors::{Error, Result};
 #[cfg(feature = "development")]
 use jni::jni_sig;
@@ -80,7 +84,34 @@ fn register(host: Host) -> jlong {
 	id
 }
 
+/// 画面の大きさが決まる前に、JS の評価とフォントの検索を別のスレッドで始める。どのスレッドから呼んでもよい。
+///
+/// 失敗は伝えない。次の [`create_app`] が同じ内容を読み直し、理由を返す。
+#[cfg(not(feature = "development"))]
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn prepare_app<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	script: JByteArray<'a>,
+	resources: JByteArray<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		install_panic_hook();
+		let script = env.convert_byte_array(script)?;
+		let resources = env.convert_byte_array(resources)?;
+
+		if let Ok(script) = String::from_utf8(script) {
+			startup::begin(script, &resources);
+		}
+
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// APK の assets から読み込んだ内容で起動する。開発用の設定や通知は受け取らない。
+///
+/// [`prepare_app`] の結果があれば使い、なければここで評価する。
 #[cfg(not(feature = "development"))]
 #[jni_mangle("dev.ruvo.shell.Native")]
 pub extern "system" fn create_app<'a>(
@@ -102,6 +133,13 @@ pub extern "system" fn create_app<'a>(
 			vm: env.get_java_vm()?,
 			callbacks: env.new_global_ref(&callbacks)?,
 		});
+
+		if let Some(parts) = startup::take() {
+			let host = Host::from_parts(services, &metrics, &language, parts)?;
+
+			return Ok(register(host));
+		}
+
 		let script = String::from_utf8(env.convert_byte_array(script)?)
 			.map_err(|_| CreateError(msg!("app.bad_encoding").to_owned()))?;
 		let resources = env.convert_byte_array(resources)?;

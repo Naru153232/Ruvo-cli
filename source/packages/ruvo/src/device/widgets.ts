@@ -5,7 +5,7 @@ import { DeviceError, byteLength, host, submit, task } from "ruvo/operation";
 import type { DeviceTask } from "ruvo/operation";
 import { diffProps } from "ruvo/props";
 import { runAll, untracked } from "ruvo/reactive";
-import type { Scope } from "ruvo/reactive";
+import type { Provided, Scope } from "ruvo/reactive";
 import type { Hooks, Pass, Phases } from "ruvo/runtime";
 import { effect, runComponent } from "ruvo/state";
 
@@ -26,15 +26,18 @@ type Snapshot = {
 	after: Tree;
 	/** 中身が決まった後に行う処理。 */
 	phases: Phases;
+	providers: Map<Scope, Provided>;
 	/** `<WidgetElement>` ごとの名前と中身。置けない所では持たない。 */
 	widgets?: Map<string, string>;
 };
 
 /** 空の記録を作る。`before` を渡すと、同じ場所の部品の state と effect を引き継ぐ。 */
-function createSnapshot(before: Tree = new Map()): Snapshot {
-	const phases: Phases = { detach: [], attach: [], cleanups: [], effects: [] };
+function createSnapshot(
+	before: Tree = new Map(), providers: Map<Scope, Provided> = new Map(),
+): Snapshot {
+	const phases: Phases = { publish: [], detach: [], attach: [], cleanups: [], effects: [] };
 
-	return { ops: [], nextId: 1, before, after: new Map(), phases };
+	return { ops: [], nextId: 1, before, after: new Map(), phases, providers };
 }
 
 /** 部品を呼び出して中身の番号を集める。画面の状態や描画には触れない。 */
@@ -84,11 +87,12 @@ function appendComponent(
 	const found = snapshot.before.get(here);
 	const previous = found?.type === node.type ? found : undefined;
 	// Provider の値を子孫が読めるよう、部品ごとに範囲を作る。
-	const scope: Scope = previous?.scope ?? { parent, dependencies: new Map() };
+	const scope: Scope = previous?.scope.parent === parent
+		? previous.scope : { parent, dependencies: new Map() };
 	const work: Array<[keyof Phases, () => void]> = [];
 	const component = node.type as unknown as Component<any>;
 	const { rendered, hooks } = runComponent(
-		component, node.props, previous?.hooks ?? new Map(), false, work, scope,
+		component, node.props, previous?.hooks ?? new Map(), false, work, scope, snapshot.providers,
 	);
 
 	snapshot.after.set(here, { type: node.type, hooks, scope });
@@ -131,7 +135,7 @@ function appendWidget(
 	}
 
 	const here = `${place}/w:${name}`;
-	const inner = createSnapshot(snapshot.before);
+	const inner = createSnapshot(snapshot.before, snapshot.providers);
 
 	try {
 		if (widgets.has(name)) {
@@ -196,7 +200,7 @@ function send(name: string, encoded: () => string): DeviceTask<void> {
 }
 
 export const Widgets = {
-	/** このアプリがウィジェットを持ち、端末も対応しているか。開発版では false。 */
+	/** このアプリがウィジェットを持ち、端末も対応しているか。開発版は iOS だけ対応する。 */
 	isAvailable(): boolean {
 		return !!host()?.hostInfo?.widgets;
 	},
@@ -314,11 +318,11 @@ function start(component: Component): void {
 		}
 
 		sendAll();
-		const { detach, attach, cleanups, effects } = snapshot.phases;
+		const { publish, detach, attach, cleanups, effects } = snapshot.phases;
 		const errors: unknown[] = [];
 
 		// effect が読む state で、中身まで作り直さない。
-		untracked(() => runAll([...detach, ...attach, ...cleanups, ...effects], errors));
+		untracked(() => runAll([...publish, ...detach, ...attach, ...cleanups, ...effects], errors));
 		errors.forEach((error) => report("registerWidget()", error));
 	});
 }

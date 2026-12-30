@@ -33,6 +33,8 @@ use crate::motion::{ACTION_DOWN, Motion, Pointers};
 use crate::output::Output;
 use crate::platform::{AndroidPlatform, Requests};
 use crate::services::{Services, Surface};
+#[cfg(not(feature = "development"))]
+use crate::startup::Parts;
 use crate::text::{ImeSession, TextState};
 use crate::viewport::WindowMetrics;
 
@@ -162,7 +164,7 @@ impl Host {
 		))
 	}
 
-	/// APK の中のファイルを一度だけ評価し、開発サーバーを持たないホストを作る。
+	/// APK の中のファイルをこの場で評価し、開発サーバーを持たないホストを作る。
 	#[cfg(not(feature = "development"))]
 	pub fn from_files(
 		services: Rc<dyn Services>,
@@ -173,15 +175,29 @@ impl Host {
 	) -> Result<Self, String> {
 		// 起動に失敗したときの文も、端末の言語で出す。
 		ruvo_platform::message::set_language(language);
+		let parts =
+			Parts::read(script, resources).map_err(|error| msg!("engine.start", error.message))?;
+
+		Self::from_parts(services, metrics, language, parts)
+	}
+
+	/// 用意の済んだ材料から、開発サーバーを持たないホストを作る。
+	#[cfg(not(feature = "development"))]
+	pub fn from_parts(
+		services: Rc<dyn Services>,
+		metrics: &WindowMetrics,
+		language: &str,
+		parts: Parts,
+	) -> Result<Self, String> {
+		ruvo_platform::message::set_language(language);
 		let viewport = metrics.viewport().ok_or(msg!("screen.unknown_size"))?;
 		let requests = Rc::<RefCell<Requests>>::default();
 		let mut platform = AndroidPlatform::new(requests.clone(), services.clone());
 		platform.set_locale(language);
-		let mut text = ParleyText::new();
+		let mut text = ParleyText::with_fonts(parts.fonts);
 
 		text.set_language(language);
-		let engine = QuickJsEngine::new()
-			.and_then(|js| Engine::from_files(platform, js, text, viewport, script, resources))
+		let engine = Engine::from_package(platform, parts.js, text, viewport, parts.resources)
 			.map_err(|error| msg!("engine.start", error.message))?;
 
 		Ok(Self::assemble(engine, requests, services, viewport, None))
@@ -255,8 +271,7 @@ impl Host {
 	pub fn receive(&mut self, json: &str) {
 		match ServerMessage::from_json(json) {
 			Ok(ServerMessage::Diagnostic { message }) => {
-				self.requests.borrow_mut().update = None;
-				self.set_status(message);
+				self.requests.borrow_mut().update = Some(message.map_or(Ok(()), Err));
 			}
 			Ok(ServerMessage::Update(update)) => {
 				self.set_status(None);
@@ -787,6 +802,10 @@ impl Host {
 	/// ここまでの処理で、Java 側に頼むことになったものを取り出す。
 	pub fn take_output(&mut self) -> Output {
 		self.load_images();
+		// エラーは OS の警告で出す。借用は Engine を呼ぶ前に終える。
+		let update = self.requests.borrow_mut().update.take();
+		let update = self.engine.present_diagnostic(update);
+		self.requests.borrow_mut().update = update;
 		let mut requests = self.requests.take();
 
 		if let Some(result) = requests.update {

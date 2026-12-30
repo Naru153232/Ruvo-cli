@@ -83,7 +83,7 @@ impl NodeMotion {
 				continue;
 			};
 			let from = (property.get)(shown);
-			let mut timing = spec.timing;
+			let mut timing = spec.timing.clone();
 
 			if timing.duration + timing.delay <= 0.0 || mix(&from, &to, 0.5).is_none() {
 				continue;
@@ -180,7 +180,7 @@ impl Running {
 		let elapsed = (now - self.start) as f32 - self.timing.delay;
 		let linear = (elapsed / self.timing.duration.max(0.001)).clamp(0.0, 1.0);
 
-		ease(self.timing.easing, linear)
+		ease(self.timing.easing.clone(), linear)
 	}
 }
 
@@ -214,7 +214,7 @@ impl Playing {
 				true => ((progress - start) / (end - start)).clamp(0.0, 1.0),
 				false => 0.0,
 			};
-			let eased = ease(self.spec.timing.easing, local);
+			let eased = ease(self.spec.timing.easing.clone(), local);
 			let discrete = || {
 				if eased < 0.5 {
 					from.clone()
@@ -274,6 +274,20 @@ impl Playing {
 pub fn ease(easing: Easing, t: f32) -> f32 {
 	match easing {
 		Easing::Linear => t,
+		Easing::Points(points) => {
+			// `t` 以下の最後の点から次の点へ引いた直線を使う。端の外は端の直線を延ばす。
+			let after = points.partition_point(|(input, _)| *input <= t);
+			let end = after.clamp(1, points.len() - 1);
+			let [(x1, y1), (x2, y2)] = [points[end - 1], points[end]];
+
+			if x2 > x1 {
+				y1 + (y2 - y1) * (t - x1) / (x2 - x1)
+			} else if t < x1 {
+				y1
+			} else {
+				y2
+			}
+		}
 		Easing::Steps(steps, jump) => {
 			let steps = steps.max(1) as f32;
 			// 始まりですぐ跳ぶ数と、全体で跳ぶ回数。

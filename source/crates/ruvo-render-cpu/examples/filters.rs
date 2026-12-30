@@ -124,6 +124,7 @@ fn main() {
 		.collect();
 
 	stripes.push(Command::Backdrop {
+		outline: None,
 		shape: square(20.0, 20.0, 60.0, 60.0),
 		filters: vec![Filter::Blur(6.0)],
 	});

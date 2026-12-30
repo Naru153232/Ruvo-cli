@@ -1,8 +1,11 @@
 //! Engine がブラウザに頼む処理。
 
+use std::collections::HashMap;
+
 use ruvo_platform::{
-	Cursor, DeviceError, DeviceSupport, ImageId, Impact, LogLevel, OverscrollStyle, Platform,
-	ScreenOptions, ScreenOrientation, ScreenSupport, ScrollStyle, TextInput, TextSelection, Time,
+	AssetBytes, Cursor, DeviceError, DeviceSupport, ImageId, Impact, LogLevel, OverscrollStyle,
+	Platform, ScreenOptions, ScreenOrientation, ScreenSupport, ScrollStyle, TextInput,
+	TextSelection, Time,
 };
 use ruvo_protocol::EngineMessage;
 
@@ -16,6 +19,8 @@ const KEEP_AWAKE: u32 = 4;
 /// ブラウザのページを1つのアプリとして扱う。
 #[derive(Default)]
 pub struct BrowserPlatform {
+	/// 利用中の同梱画像。最後の解放まで、素材の世代を識別する番地の再利用を防ぐ。
+	image_assets: HashMap<ImageId, AssetBytes>,
 	pub text_input: Option<TextInput>,
 	/// 入力欄の状態がブラウザ側とずれている可能性がある。
 	///
@@ -214,12 +219,20 @@ impl Platform for BrowserPlatform {
 
 	/// 形式はブラウザが見分ける。読めないときも、結果は後から届く。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		ffi::load_image_data(id, data);
+		ffi::load_image_data(id, data, false);
+		true
+	}
+
+	/// 同じ世代の画像は、元の領域の先頭をキーとしてブラウザで展開結果を共有する。
+	fn load_image_asset(&mut self, id: ImageId, data: &AssetBytes) -> bool {
+		self.image_assets.insert(id, data.clone());
+		ffi::load_image_data(id, data, true);
 		true
 	}
 
 	/// 画像を手放す。
 	fn release_image(&mut self, id: ImageId) {
 		ffi::release_image(id);
+		self.image_assets.remove(&id);
 	}
 }

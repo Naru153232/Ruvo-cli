@@ -75,6 +75,8 @@ pub enum BoxArea {
 	Border,
 	Padding,
 	Content,
+	/// 要素の文字の形。見せる範囲だけに使う。
+	Text,
 }
 
 /// 背景の、スクロールへの従い方。
@@ -99,6 +101,8 @@ pub struct Layer<'a> {
 	pub origin: BoxArea,
 	pub clip: BoxArea,
 	pub attachment: Attachment,
+	/// `mask` の画像か。不透明な枠線の下でも省かずに描く。
+	pub is_mask: bool,
 }
 
 /// 一覧の値を、足りなければ前から繰り返して返す。
@@ -121,6 +125,7 @@ impl Backgrounds {
 				origin: cycled(&self.origins, index).unwrap_or(BoxArea::Padding),
 				clip: cycled(&self.clips, index).unwrap_or(BoxArea::Border),
 				attachment: cycled(&self.attachments, index).unwrap_or_default(),
+				is_mask: false,
 			})
 	}
 
@@ -152,9 +157,14 @@ impl PaintStyle {
 		self.backgrounds = (*value != Backgrounds::default()).then_some(value);
 	}
 
-	/// 背景に使う画像の指定先を返す。
+	/// 背景とマスクに使う画像の指定先を返す。
 	pub fn background_urls(&self) -> impl Iterator<Item = &Rc<str>> {
-		self.backgrounds.iter().flat_map(|value| value.urls())
+		let mask = self.mask.iter().filter_map(|mask| mask.images.as_ref());
+
+		self.backgrounds
+			.iter()
+			.chain(mask)
+			.flat_map(|value| value.urls())
 	}
 
 	/// 背景に画像かグラデーションがあるかを返す。
@@ -213,6 +223,15 @@ pub struct Radial {
 	pub at: [Length; 2],
 }
 
+/// 中心のまわりを1周するグラデーションの、始まりの角度と中心。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Conic {
+	/// 上向きを0とする時計回りの角度(ラジアン)。
+	pub from: f32,
+	/// 枠の左上からの中心の位置。
+	pub at: [Length; 2],
+}
+
 /// 書かれた色の1つ。色がなければ、前後の色の中間の位置を表す。
 type Stop = (Option<Length>, Option<Color>);
 
@@ -222,6 +241,8 @@ pub struct Gradient {
 	pub line: GradientLine,
 	/// `radial-gradient()` の形と中心。`None` は線形。
 	pub radial: Option<Radial>,
+	/// `conic-gradient()` の角度と中心。色の位置は、1周を100%とする割合になる。
+	pub conic: Option<Conic>,
 	stops: Vec<Stop>,
 	/// 新しい書き方の色を含み、Oklab で混ぜるか。
 	oklab: bool,
@@ -252,6 +273,13 @@ const BOXES: &[(&str, BoxArea)] = &[
 	("border-box", BoxArea::Border),
 	("padding-box", BoxArea::Padding),
 	("content-box", BoxArea::Content),
+];
+/// 見せる範囲だけに書ける値。
+const CLIPS: &[(&str, BoxArea)] = &[
+	("border-box", BoxArea::Border),
+	("padding-box", BoxArea::Padding),
+	("content-box", BoxArea::Content),
+	("text", BoxArea::Text),
 ];
 const ATTACHMENTS: &[(&str, Attachment)] = &[
 	("scroll", Attachment::Scroll),
@@ -324,7 +352,9 @@ pub(super) fn background(
 		"background-size" => replace!(sizes, |part| size(part, cx)),
 		"background-repeat" => replace!(repeats, repeat),
 		"background-origin" => replace!(origins, |part| keyword(part, BOXES)),
-		"background-clip" => replace!(clips, |part| keyword(part, BOXES)),
+		"background-clip" | "-webkit-background-clip" => {
+			replace!(clips, |part| keyword(part, CLIPS))
+		}
 		"background-attachment" => replace!(attachments, |part| keyword(part, ATTACHMENTS)),
 		_ => return None,
 	})
@@ -341,6 +371,7 @@ fn shorthand(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 		let (mut picture, mut places, mut attachment) = (None, Vec::new(), None);
 		let mut repeats: Vec<Tok> = Vec::new();
 		let mut areas = Vec::new();
+		let mut clips_text = false;
 		let mut measured = None;
 		let mut tokens = part.iter().peekable();
 
@@ -366,6 +397,8 @@ fn shorthand(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 				measured = Some(size(&sizes, cx)?);
 			} else if let Some(area) = keyword(one, BOXES) {
 				areas.push(area);
+			} else if token.is("text") && !clips_text {
+				clips_text = true;
 			} else if let Some(value) = keyword(one, ATTACHMENTS) {
 				attachment = Some(value);
 			} else if keyword(one, REPEATS).is_some()
@@ -399,9 +432,10 @@ fn shorthand(style: &mut Style, value: &[Tok], cx: &Context<'_>) -> Option<()> {
 		});
 		result.origins.push(origin.unwrap_or(BoxArea::Padding));
 		// 1つだけ書いた範囲は、置く範囲と見せる範囲の両方に使う。
-		result
-			.clips
-			.push(areas.next().or(origin).unwrap_or(BoxArea::Border));
+		result.clips.push(match clips_text {
+			true => BoxArea::Text,
+			false => areas.next().or(origin).unwrap_or(BoxArea::Border),
+		});
 		result.attachments.push(attachment.unwrap_or_default());
 
 		if areas.next().is_some() {
@@ -498,7 +532,7 @@ fn position_on(part: &[Tok], axis: usize, cx: &Context<'_>) -> Option<Length> {
 }
 
 /// 横と縦の位置を読む。`center`、`10px 20%`、`right 10px bottom 20px` などの形がある。
-fn position(part: &[Tok], cx: &Context<'_>) -> Option<[Length; 2]> {
+pub(super) fn position(part: &[Tok], cx: &Context<'_>) -> Option<[Length; 2]> {
 	let half = Length::percent(0.5);
 	let axis_of = |token: &Tok| keyword(std::slice::from_ref(token), SIDES).map(|(axis, _)| axis);
 
@@ -548,24 +582,35 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 		Some(kind) => (kind, true),
 		None => (&**name, false),
 	};
-	let radial = match kind {
-		"linear-gradient" => false,
-		"radial-gradient" => true,
+	let (radial, is_conic) = match kind {
+		"linear-gradient" => (false, false),
+		"radial-gradient" => (true, false),
+		"conic-gradient" => (false, true),
 		_ => return None,
 	};
 
 	let mut parts = args.split(|token| *token == Tok::Comma).peekable();
-	let direction = match radial {
+	let direction = match radial || is_conic {
 		true => None,
 		false => parts.peek().and_then(|part| gradient_line(part)),
 	};
 	// 先頭が色でなければ、形と中心の指定。
 	let first = parts.peek().and_then(|part| part.first());
-	let has_shape = radial && first.is_some_and(|token| color(style, token).is_none());
+	let has_shape =
+		(radial || is_conic) && first.is_some_and(|token| color(style, token).is_none());
 	let shape = match (radial, has_shape) {
 		(false, _) => None,
 		(true, false) => Some(radial_shape(&[], cx)?),
 		(true, true) => Some(radial_shape(parts.peek()?, cx)?),
+	};
+	let conic = match (is_conic, has_shape) {
+		(false, _) => None,
+		(true, false) => Some(conic_shape(&[], cx)?),
+		(true, true) => Some(conic_shape(parts.peek()?, cx)?),
+	};
+	let place = |token: &Tok| match is_conic {
+		true => conic_place(token, cx),
+		false => cx.units.length(token),
 	};
 
 	if direction.is_some() || has_shape {
@@ -579,7 +624,7 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 	for part in parts {
 		// 長さだけなら、前後の色の中間の位置。色の間にだけ書ける。
 		if let [only] = part
-			&& let Some(at) = cx.units.length(only)
+			&& let Some(at) = place(only)
 		{
 			if stops.last().is_none_or(|(_, color)| color.is_none()) {
 				return None;
@@ -608,7 +653,7 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 		}
 
 		for position in positions {
-			stops.push((Some(cx.units.length(position)?), Some(color)));
+			stops.push((Some(place(position)?), Some(color)));
 		}
 	}
 
@@ -621,10 +666,36 @@ fn gradient(style: &Style, token: &Tok, cx: &Context<'_>) -> Option<Gradient> {
 	Some(Gradient {
 		line: direction.unwrap_or(GradientLine::Angle(std::f32::consts::PI)),
 		radial: shape,
+		conic,
 		stops,
 		oklab: uses_oklab,
 		repeating,
 	})
+}
+
+/// `from 45deg at 50% 0` のような指定を読む。
+fn conic_shape(tokens: &[Tok], cx: &Context<'_>) -> Option<Conic> {
+	let (from, rest) = match tokens {
+		[first, turn, rest @ ..] if first.is("from") => (angle(turn)?, rest),
+		rest => (0.0, rest),
+	};
+	let at = match rest {
+		[] => [Length::percent(0.5); 2],
+		[first, place @ ..] if first.is("at") => position(place, cx)?,
+		_ => return None,
+	};
+
+	Some(Conic { from, at })
+}
+
+/// 1周の中での色の位置を、角度か割合で読む。
+fn conic_place(token: &Tok, cx: &Context<'_>) -> Option<Length> {
+	match angle(token) {
+		Some(turn) => Some(Length::percent(turn / std::f32::consts::TAU)),
+		None => (cx.units.length(token)).filter(|place| {
+			place.px == 0.0 && (place.has_percent() || matches!(token, Tok::Percent(_)))
+		}),
+	}
 }
 
 /// `circle closest-side at 50% 0` や `40px 20px` のような指定を読む。

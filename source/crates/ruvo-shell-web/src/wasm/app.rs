@@ -10,9 +10,10 @@ use ruvo_platform::{
 use ruvo_protocol::{EngineMessage, ServerMessage};
 
 use super::ffi;
+use super::fonts::FontTable;
 use super::js::BrowserJs;
 use super::platform::BrowserPlatform;
-use super::renderer::{CanvasRenderer, FontTable};
+use super::renderer::CanvasRenderer;
 use crate::edit::{EditState, EditStep, plan_edit};
 use crate::text::BrowserText;
 

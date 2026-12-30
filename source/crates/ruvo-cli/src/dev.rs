@@ -14,7 +14,7 @@ use crate::server::{Event, Server};
 use crate::typecheck::Checker;
 use crate::watch::Changes;
 use anyhow::{Result, bail};
-use ruvo_compiler::{Compiler, PublicEnv, UpdateSet};
+use ruvo_compiler::{Compiler, PublicEnv, UpdateSet, WidgetDefinition};
 use ruvo_protocol::{EngineMessage, ServerMessage, Update};
 
 /// 監視と通信を確認する間隔。
@@ -88,7 +88,9 @@ pub fn run(
 	let keys = Keys::start();
 
 	if keys.is_some() {
-		eprintln!("Press r to reload, R to restart the app, c to recompile, h for help, q to quit");
+		eprintln!(
+			"Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit"
+		);
 	}
 
 	let mut failure = None;
@@ -134,12 +136,22 @@ pub fn run(
 					reload(&mut state, &mut server);
 				}
 				Command::Restart => {
-					eprintln!("Restarting the app");
-					relaunch(&mut state, &mut server, &options, &mut apps);
+					eprintln!("Recompiling everything and restarting the app");
+					recompile_and_relaunch(
+						&mut state,
+						source,
+						entry,
+						&mut server,
+						&options,
+						&mut apps,
+					);
+					updated = Instant::now();
 				}
 				Command::Recompile => {
 					eprintln!("Recompiling everything");
-					recompile(&mut state, source, entry, &mut server, &options, &mut apps)?;
+					if recompile(&mut state, source, entry, &mut server) {
+						restart(&mut state, source, &server, &options, &mut apps)?;
+					}
 					updated = Instant::now();
 				}
 				Command::Help => keys::help(),
@@ -147,7 +159,7 @@ pub fn run(
 			}
 		}
 
-		handle_events(&state, &mut server);
+		handle_events(&mut state, &mut server);
 		reap(&mut apps, &mut failure, &stop)?;
 	}
 
@@ -200,21 +212,8 @@ fn reload(state: &mut State, server: &mut Server) {
 	}
 }
 
-/// アプリを終了して起動し直す。ブラウザは終了できないので、画面の読み込み直しだけにする。
-fn relaunch(
-	state: &mut State,
-	server: &mut Server,
-	options: &LaunchOptions,
-	apps: &mut [Running<'_>],
-) {
-	// 起動し直す相手には、つながったときに全件を送る。ここではブラウザの画面を戻す。
-	if apps
-		.iter()
-		.any(|running| running.target.platform == Platform::Web)
-	{
-		reload(state, server);
-	}
-
+/// 再コンパイルで全件を送信済み。再起動を要するホストだけを起動し直す。
+fn relaunch(root: &Path, server: &Server, options: &LaunchOptions, apps: &mut [Running<'_>]) {
 	for running in apps
 		.iter_mut()
 		.filter(|running| running.target.platform != Platform::Web)
@@ -222,13 +221,7 @@ fn relaunch(
 		// 同じ端末で二つ動かさないように、先に古いものを終わらせる。
 		running.app = None;
 
-		match launch(
-			&state.root,
-			running.target,
-			&running.artifact,
-			server,
-			options,
-		) {
+		match launch(root, running.target, &running.artifact, server, options) {
 			Ok(started) => *running = started,
 			Err(error) => eprintln!(
 				"Cannot restart {}: {error:#}\nPress R to try again",
@@ -238,21 +231,44 @@ fn relaunch(
 	}
 }
 
-/// 変換の保存分を捨てて全部を作り直し、`.env` も読み直す。失敗した場合は前の画面を保つ。
-fn recompile(
+/// 全部を作り直してから、アプリを起動し直す。変換に失敗した場合は、動いているアプリを残す。
+fn recompile_and_relaunch(
 	state: &mut State,
 	source: &Path,
 	entry: &str,
 	server: &mut Server,
 	options: &LaunchOptions,
-	apps: &mut Vec<Running<'_>>,
-) -> Result<()> {
+	apps: &mut [Running<'_>],
+) {
+	if !recompile(state, source, entry, server) {
+		return;
+	}
+
+	let targets: Vec<&Target> = apps.iter().map(|running| running.target).collect();
+
+	// ネイティブコードの変更の有無にかかわらず、ホストも用意し直す。
+	match state.develop(source, &targets) {
+		Ok(artifacts) => {
+			for (running, artifact) in apps.iter_mut().zip(artifacts) {
+				running.artifact = artifact;
+			}
+		}
+		Err(error) => eprintln!("{error:#}\nContinuing with the previous native code"),
+	}
+
+	relaunch(&state.root, server, options, apps);
+}
+
+/// 変換の保存分を捨てて全部を作り直し、`.env` も読み直す。
+///
+/// 成功すれば true。失敗した場合は前の画面を保つ。ホストの作り直しは呼び出し側で行う。
+fn recompile(state: &mut State, source: &Path, entry: &str, server: &mut Server) -> bool {
 	let started = Instant::now();
 	let settings = match app_settings(&state.root) {
 		Ok(settings) => settings,
 		Err(error) => {
 			eprintln!("{error:#}");
-			return Ok(());
+			return false;
 		}
 	};
 	// 保存分がなくても失敗ではないので、結果は見ない。
@@ -264,7 +280,7 @@ fn recompile(
 	let Some(mut update) = next.compile(&[]) else {
 		state.diagnostic = next.diagnostic;
 		server.send(None, &state.diagnostic_json());
-		return Ok(());
+		return false;
 	};
 
 	// 作り直すと前の内容を忘れるので、なくなったものをここで調べる。
@@ -272,8 +288,8 @@ fn recompile(
 		update.removed = missing_ids(&before, &update);
 	}
 
-	// ネイティブコードをやめた場合も、ホストを作り直す。
-	next.native_changed |= !state.native.is_empty();
+	// ネイティブコードや最後のウィジェットを外したときも、ホストを作り直す。
+	next.native_changed |= !state.native.is_empty() || state.widgets != next.widgets;
 	*state = next;
 	update.reset_state = true;
 	update.full_assets = true;
@@ -284,7 +300,7 @@ fn recompile(
 	server.send(None, &state.diagnostic_json());
 	server.send(None, &ServerMessage::Update(update).to_json());
 
-	restart(state, source, server, options, apps)
+	true
 }
 
 /// `before` にあって `after` にない ID。残すと、消した CSS などが端末に残る。
@@ -428,7 +444,7 @@ fn send_changes(state: &mut State, server: &mut Server, paths: &[PathBuf]) {
 }
 
 /// 新しい接続には全件を送り、返事は表示する。
-fn handle_events(state: &State, server: &mut Server) {
+fn handle_events(state: &mut State, server: &mut Server) {
 	for event in server.poll() {
 		match event {
 			Event::Joined(id, platform) => {
@@ -448,6 +464,7 @@ fn handle_events(state: &State, server: &mut Server) {
 				}
 			}
 			Event::Left(platform) => eprintln!("Disconnected: {platform}"),
+			Event::Message(_, EngineMessage::Reload) => reload(state, server),
 			Event::Message(platform, message) => report(&platform, message),
 		}
 	}
@@ -499,6 +516,8 @@ struct State {
 	native: BTreeSet<String>,
 	/// ホストを作り直していない変更があるか。
 	native_changed: bool,
+	/// ソースの `<WidgetElement>`。種類が変わると、開発用のアプリを作り直す。
+	widgets: Vec<WidgetDefinition>,
 }
 
 impl State {
@@ -523,6 +542,7 @@ impl State {
 			rev: 0,
 			native: BTreeSet::new(),
 			native_changed: false,
+			widgets: Vec::new(),
 		}
 	}
 
@@ -531,7 +551,11 @@ impl State {
 		// 失敗した場合も、次に保存するまでは同じコンパイルを繰り返さない。
 		self.native_changed = false;
 
-		let code = NativeCode::load(&self.root, self.native.iter().map(String::as_str))?;
+		let mut code = NativeCode::load(&self.root, self.native.iter().map(String::as_str))?;
+		let config = crate::config::Config::load(&self.root)?;
+
+		code.widgets = config.all_widgets(&self.widgets)?;
+		code.name = config.name;
 
 		targets
 			.iter()
@@ -556,6 +580,14 @@ impl State {
 		}
 	}
 
+	/// ウィジェットの追加、削除、名前などの変更を覚える。中身の変更は作り直しがいらない。
+	fn track_widgets(&mut self, widgets: Vec<WidgetDefinition>) {
+		if widgets != self.widgets {
+			self.widgets = widgets;
+			self.native_changed = true;
+		}
+	}
+
 	/// 初回に失敗した場合にも、接続してきた端末に診断を送る。
 	fn diagnostic_json(&self) -> String {
 		ServerMessage::Diagnostic {
@@ -577,8 +609,15 @@ impl State {
 			.validate(paths)
 			.and_then(|pending| self.compiler.apply_changes(&pending))
 		{
-			Ok(set) if set.is_empty() => None,
-			Ok(set) => {
+			Ok(mut set) => {
+				// 差分にもウィジェットは全件含まれる。未変更の素材を複製せず、定義だけを移す。
+				self.track_widgets(std::mem::take(&mut set.widgets));
+
+				if set.is_empty() {
+					self.report_entry();
+					return None;
+				}
+
 				self.rev += 1;
 				let mut update = set.into_update(self.rev);
 
@@ -668,7 +707,7 @@ fn report(platform: &str, message: EngineMessage) {
 		EngineMessage::Log { level, message } => {
 			eprintln!("[{platform}] {}: {}", level.name(), printable(&message));
 		}
-		EngineMessage::Hello { .. } => {}
+		EngineMessage::Hello { .. } | EngineMessage::Reload => {}
 	}
 }
 
@@ -774,22 +813,125 @@ mod tests {
 			artifact: root.join("shared"),
 		};
 		let targets = [target(Platform::Ios), target(Platform::Web)];
-		let mut server = Server::start().unwrap();
+		let server = Server::start().unwrap();
 		let options = LaunchOptions::default();
-		let mut state = State::new(root, root, "app.ts", true, Default::default());
 		let mut apps: Vec<Running<'_>> = targets
 			.iter()
 			.map(|item| launch(root, item, &item.artifact, &server, &options).unwrap())
 			.collect();
 
-		relaunch(&mut state, &mut server, &options, &mut apps);
+		relaunch(root, &server, &options, &mut apps);
 		assert_eq!(launches.load(Ordering::SeqCst), 3);
 		assert!(apps[0].app.is_none());
 		assert!(apps[1].app.is_some());
 
-		relaunch(&mut state, &mut server, &options, &mut apps);
+		relaunch(root, &server, &options, &mut apps);
 		assert!(apps[0].app.is_some());
 		assert_eq!(launches.load(Ordering::SeqCst), 4);
+	}
+
+	/// CSS だけの差分で定義を失わず、定義を削除したときだけネイティブ側の変更を知らせる。
+	#[test]
+	fn widgets_survive_css_only_changes() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let app = root.join("app.tsx");
+		let css = root.join("theme.css");
+		let mut state = State::new(root, root, "app.tsx", true, Default::default());
+
+		fs::write(
+			&app,
+			r#"import './theme.css';
+			import { WidgetElement } from "ruvo/widgets";
+			export default () => <WidgetElement name="memo" title="メモ" />;"#,
+		)
+		.unwrap();
+		fs::write(&css, "text { color: red; }").unwrap();
+		state.compile(&[]).unwrap();
+		assert_eq!(state.widgets[0].name, "memo");
+		assert!(state.native_changed);
+		state.native_changed = false;
+		fs::write(&css, "text { color: blue; }").unwrap();
+		let update = state.compile(&[css]).unwrap();
+
+		assert!(update.modules.is_empty() && update.assets.is_empty());
+		assert_eq!(state.widgets.len(), 1);
+		assert!(!state.native_changed);
+
+		// 同じ削除を、保存時の差分と c による全変換の両方に渡す。
+		let mut rebuilt = State::new(root, root, "app.tsx", true, Default::default());
+		let mut server = Server::start().unwrap();
+
+		rebuilt.compile(&[]).unwrap();
+		rebuilt.native_changed = false;
+		fs::write(&app, "import './theme.css';export default () => null;").unwrap();
+		state.compile(&[app]).unwrap();
+		assert!(state.widgets.is_empty() && state.native_changed);
+		assert!(recompile(&mut rebuilt, root, "app.tsx", &mut server));
+		assert!(rebuilt.widgets.is_empty() && rebuilt.native_changed);
+	}
+
+	/// R で Web に送る初期化は、再コンパイルした 1 回だけ。ブラウザの代わりにテスト用の接続を使う。
+	#[test]
+	fn web_restart_sends_one_snapshot() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let target = Target {
+			platform: Platform::Web,
+			driver: Box::new(Fake {
+				launches: Default::default(),
+				fail_at: 0,
+				made: Default::default(),
+			}),
+			artifact: root.join("shared"),
+		};
+		let mut state = State::new(root, root, "app.ts", true, Default::default());
+		let mut server = Server::start().unwrap();
+		let options = LaunchOptions::default();
+		let mut apps = vec![launch(root, &target, &target.artifact, &server, &options).unwrap()];
+
+		fs::write(
+			root.join("app.ts"),
+			"export default function App() { return null; }",
+		)
+		.unwrap();
+		state.compile(&[]).unwrap();
+		let first = state.rev;
+		let (mut client, _) = tungstenite::connect(server.url()).unwrap();
+		let tungstenite::stream::MaybeTlsStream::Plain(socket) = client.get_ref() else {
+			panic!("テスト用のローカル接続が必要");
+		};
+
+		socket
+			.set_read_timeout(Some(Duration::from_secs(3)))
+			.unwrap();
+		client
+			.send(tungstenite::Message::text(
+				EngineMessage::hello(&server.token, "web").to_json(),
+			))
+			.unwrap();
+		let deadline = Instant::now() + Duration::from_secs(3);
+		while !server.has_clients() {
+			assert!(Instant::now() < deadline, "テスト用の接続が未完了");
+			server.poll();
+			std::thread::sleep(Duration::from_millis(2));
+		}
+
+		recompile_and_relaunch(&mut state, root, "app.ts", &mut server, &options, &mut apps);
+		assert_eq!(state.rev, first + 1);
+		let read = |client: &mut tungstenite::WebSocket<_>| {
+			ServerMessage::from_json(client.read().unwrap().to_text().unwrap()).unwrap()
+		};
+
+		assert!(matches!(
+			read(&mut client),
+			ServerMessage::Diagnostic { .. }
+		));
+		let ServerMessage::Update(update) = read(&mut client) else {
+			panic!("全件の更新が必要")
+		};
+		assert!(update.is_snapshot() && update.reset_state);
+		assert_eq!(update.rev, state.rev);
 	}
 
 	/// 再コンパイルで、外した CSS を端末から消せる。
@@ -889,7 +1031,7 @@ mod tests {
 		assert!(state.css_warnings.is_empty());
 
 		// 保存した CSS を Engine が読めないときは、CLI にもファイルと行を知らせる。
-		fs::write(&style, "text {\n\tfloat: left;\n}").unwrap();
+		fs::write(&style, "text {\n\tcolumn-count: 2;\n}").unwrap();
 		state.compile(&[style]).unwrap();
 
 		assert_eq!(state.css_warnings.len(), 1);

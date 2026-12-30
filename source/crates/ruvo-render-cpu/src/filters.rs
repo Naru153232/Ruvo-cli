@@ -6,6 +6,8 @@
 use ruvo_platform::{Color, Filter};
 use vello_cpu::kurbo::Affine;
 
+use crate::workspace::MAX_REACH;
+
 /// 1画素のバイト数。
 const PIXEL: usize = 4;
 
@@ -83,7 +85,8 @@ pub fn apply(pixels: &mut [u8], width: u16, height: u16, filter: &Filter, transf
 
 /// ガウスぼかしの重みを返す。中央から両側へ `3σ` まで並べ、合計を1にする。
 fn kernel(sigma: f32) -> Vec<f32> {
-	let radius = (3.0 * sigma).ceil() as isize;
+	// 極端な倍率でも、作業領域の余白より長い重みの列は作らない。
+	let radius = (3.0 * sigma).ceil().min(MAX_REACH as f32) as isize;
 	let mut weights: Vec<f32> = (-radius..=radius)
 		.map(|step| {
 			let distance = step as f32;
@@ -122,6 +125,8 @@ fn smear(
 				Some(lean) => (lean * step as f32, step),
 				None => (step as f32, 0),
 			};
+			// 極端な傾きでも、幅を超えた位置は端の画素を参照する。
+			let across = across.clamp(-(width as f32), width as f32);
 			let left = across.floor();
 			let rest = across - left;
 
@@ -186,6 +191,11 @@ fn shadow(
 	(sigma, spread): (f32, Spread),
 	color: Color,
 ) {
+	// ずらした形が面の外なら、ぼかす元になる画素はない。巨大なずれの減算も避ける。
+	if dx.unsigned_abs() >= width || dy.unsigned_abs() >= height {
+		return;
+	}
+
 	let mut shape = vec![0u8; pixels.len()];
 
 	// 影の形は、内容のアルファだけで決まる。色は後で塗る。

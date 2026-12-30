@@ -9,6 +9,7 @@ const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 
 export type Request = ["listFiles"] | ["readText", string] | ["removeFile", string]
 	| ["writeText" | "overwriteText", string, string]
+	| ["compareAndSwapText", string, string, string | null]
 	| ["readBytes", string] | ["writeBytes" | "overwriteBytes", string, string];
 export type WriteOptions = { overwrite?: boolean };
 
@@ -44,15 +45,24 @@ export function validate(op: Request): void {
 		return;
 	}
 
-	if (op[0] !== "writeText" && op[0] !== "overwriteText") {
+	if (op[0] !== "writeText" && op[0] !== "overwriteText" && op[0] !== "compareAndSwapText") {
 		return;
 	}
 
-	if (typeof op[2] !== "string") {
+	validateText(op[2]);
+
+	if (op[0] === "compareAndSwapText" && op[3] !== null) {
+		validateText(op[3]);
+	}
+}
+
+/** 比較元も書き込む本文と同じ上限で受け取る。 */
+function validateText(text: string): void {
+	if (typeof text !== "string") {
 		throw new DeviceError("invalid");
 	}
 
-	if (byteLength(op[2], MAX_TEXT) > MAX_TEXT) {
+	if (byteLength(text, MAX_TEXT) > MAX_TEXT) {
 		throw new DeviceError("too_large");
 	}
 }
@@ -104,6 +114,25 @@ export function names(text: string | null): string[] {
 	}
 }
 
+/** 本文の読み込みと条件付き保存の比較で、同じ上限と UTF-8 の検査を使う。 */
+function readMemoryText(content: string | undefined): string | null {
+	if (content === undefined) {
+		return null;
+	}
+
+	if (content.length > Math.ceil(MAX_TEXT / 3) * 4) {
+		throw new DeviceError("corrupt");
+	}
+
+	const bytes = decodeBase64(content);
+
+	if (bytes.length > MAX_TEXT) {
+		throw new DeviceError("corrupt");
+	}
+
+	return utf8Text(bytes);
+}
+
 /** 実際の保存先がなくても同じ上限で読み書きや失敗を試せるようにする。内容は Base64 で持つ。 */
 export function memory(data: Map<string, string>, op: Request): string | null {
 	if (op[0] === "listFiles") {
@@ -112,19 +141,21 @@ export function memory(data: Map<string, string>, op: Request): string | null {
 
 	const name = op[1];
 
-	if (op[0] === "readText" || op[0] === "readBytes") {
-		const content = data.get(name);
+	if (op[0] === "readText") {
+		return readMemoryText(data.get(name));
+	}
 
-		if (content === undefined) {
-			return null;
-		}
-
-		return op[0] === "readBytes" ? content : utf8Text(decodeBase64(content));
+	if (op[0] === "readBytes") {
+		return data.get(name) ?? null;
 	}
 
 	if (op[0] === "removeFile") {
 		data.delete(name);
 	} else {
+		if (op[0] === "compareAndSwapText" && readMemoryText(data.get(name)) !== op[3]) {
+			return null;
+		}
+
 		if (data.has(name)) {
 			if (op[0] === "writeText" || op[0] === "writeBytes") {
 				throw new DeviceError("exists");
@@ -133,33 +164,45 @@ export function memory(data: Map<string, string>, op: Request): string | null {
 			throw new DeviceError("too_large");
 		}
 
-		const bytes = op[0] === "writeText" || op[0] === "overwriteText";
+		const text = op[0] === "writeText" || op[0] === "overwriteText" || op[0] === "compareAndSwapText";
 
-		data.set(name, bytes ? encodeBase64(utf8Bytes(op[2])) : op[2]);
+		data.set(name, text ? encodeBase64(utf8Bytes(op[2])) : op[2]);
 	}
 
-	return null;
+	return op[0] === "compareAndSwapText" ? "1" : null;
 }
 
-/** atob がない JavaScript エンジンでも同じ結果にする。 */
+/** 途中の文字列を一文字ずつ連結せず、4096 文字ずつまとめて確定する。 */
 export function encodeBase64(bytes: Uint8Array): string {
-	let output = "";
+	const parts: string[] = [];
+	const chunk: string[] = [];
 
 	for (let i = 0; i < bytes.length; i += 3) {
 		const value = (bytes[i]! << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
-		const size = Math.min(bytes.length - i, 3);
 
-		for (let digit = 0; digit < 4; digit++) {
-			output += digit <= size ? DIGITS[(value >> (18 - digit * 6)) & 63] : "=";
+		chunk.push(
+			DIGITS[value >> 18]!,
+			DIGITS[(value >> 12) & 63]!,
+			i + 1 < bytes.length ? DIGITS[(value >> 6) & 63]! : "=",
+			i + 2 < bytes.length ? DIGITS[value & 63]! : "=",
+		);
+
+		if (chunk.length === 4096) {
+			parts.push(chunk.join(""));
+			chunk.length = 0;
 		}
 	}
 
-	return output;
+	if (chunk.length) {
+		parts.push(chunk.join(""));
+	}
+
+	return parts.join("");
 }
 
 /** ホストやこの実装が作った Base64 を読む。形式が違えば corrupt。 */
 export function decodeBase64(text: string): Uint8Array {
-	if (text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) {
+	if (text.length % 4 !== 0) {
 		throw new DeviceError("corrupt");
 	}
 
@@ -169,8 +212,15 @@ export function decodeBase64(text: string): Uint8Array {
 	let bits = 0;
 	let position = 0;
 
-	for (const digit of text.slice(0, text.length - padding)) {
-		value = ((value << 6) | DIGITS.indexOf(digit)) & 0xffffff;
+	// 正規表現の直前の入力にファイル全体を残さず、復号と一緒に文字を検査する。
+	for (let i = 0; i < text.length - padding; i++) {
+		const digit = DIGITS.indexOf(text[i]!);
+
+		if (digit < 0) {
+			throw new DeviceError("corrupt");
+		}
+
+		value = ((value << 6) | digit) & 0xffffff;
 		bits += 6;
 
 		if (bits >= 8) {

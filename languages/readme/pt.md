@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · **Português** · [Русский](ru.md) · [Italiano](it.md) · [हिन्दी](hi.md) · [Bahasa Indonesia](id.md) · [Tiếng Việt](vi.md) · [ไทย](th.md) · [Türkçe](tr.md) · [العربية](ar.md)
 
-Use a CLI do Ruvo para criar, verificar, executar e compilar apps com TypeScript, TSX e CSS. Este repositório contém o código da versão **0.1.23** publicada no npm.
+Use a CLI do Ruvo para criar, verificar, executar e compilar apps com TypeScript, TSX e CSS. Este repositório contém o código da versão **0.1.24** publicada no npm.
 
 ## Criar um app
 
@@ -11,7 +11,7 @@ Use a CLI do Ruvo para criar, verificar, executar e compilar apps com TypeScript
 - Apps iOS e macOS precisam de um Mac com Xcode. Apps Linux e Windows precisam do respectivo sistema operacional.
 
 ```sh
-npm install -g @ruvodev/cli@0.1.23
+npm install -g @ruvodev/cli@0.1.24
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ Edite e salve `src/App.tsx` para ver as mudanças. Defina `RUVO_NO_UPDATE=1` par
 
 ## Código-fonte
 
-- [cli/](../../cli/) — Inicializador do Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.23)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.23)
+- [cli/](../../cli/) — Inicializador do Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.24)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.24)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — Comandos e modelos de apps
 
 ## Compilar a CLI

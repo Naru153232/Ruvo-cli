@@ -426,58 +426,17 @@ impl Platform for IosPlatform {
 
 	/// 映すレイヤーを用意し、ビューへの反映は Engine の処理が終わってから行う。
 	fn set_overlays(&mut self, overlays: &[ruvo_platform::Overlay]) {
-		let list = overlays
-			.iter()
-			.filter_map(|overlay| {
-				let layer = match &overlay.content {
-					#[cfg(feature = "video")]
-					ruvo_platform::OverlayContent::Video { media, fit, .. } => {
-						Some(self.media.video_layer(*media, *fit)?)
-					}
-					#[cfg(not(feature = "video"))]
-					ruvo_platform::OverlayContent::Video { .. } => return None,
-					ruvo_platform::OverlayContent::Native { .. }
-					| ruvo_platform::OverlayContent::Control(_)
-					| ruvo_platform::OverlayContent::Glass { .. } => None,
-				};
-
-				Some((overlay.clone(), layer))
-			})
-			.collect();
+		#[cfg(feature = "video")]
+		let video = |media, fit| self.media.video_layer(media, fit);
+		#[cfg(not(feature = "video"))]
+		let video = |_, _| None;
+		let list = ruvo_render_apple::overlays(overlays, video);
 
 		self.requests.borrow_mut().overlays = Some(list);
 	}
 
-	/// 目的の説明を持つ同梱版だけが対応する。共用の開発ホストには説明を入れない。
 	#[cfg(feature = "location")]
-	fn supports_location(&self) -> bool {
-		ruvo_location_apple::available()
-	}
-
-	/// 許可画面も測位も始めずに、今の許可状態だけを返す。
-	#[cfg(feature = "location")]
-	fn location_permission(
-		&self,
-	) -> Result<ruvo_platform::LocationPermission, ruvo_platform::DeviceError> {
-		ruvo_location_apple::permission()
-	}
-
-	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
-	#[cfg(feature = "location")]
-	fn start_location(&mut self, token: u64) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().location = Some(token);
-		Ok(())
-	}
-
-	/// 預かったままの依頼も、許可待ちや測位中の依頼も取り消す。
-	#[cfg(feature = "location")]
-	fn cancel_location(&mut self, token: u64) {
-		self.requests
-			.borrow_mut()
-			.location
-			.take_if(|waiting| *waiting == token);
-		ruvo_location_apple::cancel(token);
-	}
+	ruvo_location_apple::platform_location!(requests);
 
 	/// 実機の機能を知らせる。シミュレーターでは触覚を提供しない。
 	fn device_support(&self) -> ruvo_platform::DeviceSupport {

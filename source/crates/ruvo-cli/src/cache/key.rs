@@ -36,7 +36,10 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			(build.optimize.is_none() || build.features.native.any())
 				&& matches!(build.platform, "macos" | "ios")
 		}
-		"ruvo-widgets-apple" => build.features.widgets && matches!(build.platform, "macos" | "ios"),
+		"ruvo-widgets-apple" => {
+			(build.features.widgets && matches!(build.platform, "macos" | "ios"))
+				|| (build.optimize.is_none() && build.platform == "ios")
+		}
 		"ruvo-services-apple" => {
 			let used = &build.features;
 

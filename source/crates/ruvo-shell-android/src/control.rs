@@ -158,6 +158,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 			"value": input.value, "placeholder": input.placeholder, "secure": input.secure,
 		})),
 		"at": request.at,
+		"anchor": request.anchor,
 		"value": request.moment.value,
 		"min": request.moment.min,
 		"max": request.moment.max,
@@ -202,6 +203,7 @@ mod tests {
 			frame: area,
 			clip: area,
 			visible: true,
+			lifted: false,
 		};
 		let items: Value = serde_json::from_str(&list(&[overlay])).expect("JSON");
 
@@ -231,6 +233,7 @@ mod tests {
 			frame: area,
 			clip: area,
 			visible: true,
+			lifted: false,
 		};
 		let items: Value = serde_json::from_str(&list(&[overlay])).expect("JSON");
 

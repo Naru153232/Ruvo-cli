@@ -46,6 +46,8 @@ public final class MainActivity extends Activity
 	/** 画面を作る。 */
 	@Override
 	protected void onCreate(Bundle state) {
+		// View を組み立てている間に進むよう、最初に始める。
+		AppSource.prepare(this);
 		super.onCreate(state);
 		view = new RuvoView(this, this, this);
 		status = new TextView(this);

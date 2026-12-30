@@ -150,6 +150,8 @@ pub struct DialogRequest {
 	pub input: Option<DialogInput>,
 	/// メニューを出す位置と、iPad で操作の一覧が指す位置。論理ピクセル。
 	pub at: Option<[f32; 2]>,
+	/// メニューのもとの要素の枠 `[x, y, 幅, 高さ]`。あれば、OS が位置を決める。
+	pub anchor: Option<[f32; 4]>,
 	/// 日付と時刻の選択の値。ほかの種類では使わない。
 	pub moment: DialogMoment,
 }

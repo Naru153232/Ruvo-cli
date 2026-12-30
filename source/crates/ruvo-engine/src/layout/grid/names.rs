@@ -1,6 +1,7 @@
 //! 子に書かれた線の名前と番号を、指定された範囲の最初の線を0とする番号にする。
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use super::placement::Edge;
 use crate::css::grid::{Areas, GridLine, LineName};
@@ -42,6 +43,19 @@ impl LineMap {
 			named,
 			last: count as i32,
 		}
+	}
+
+	/// 2つの線の間にある線の名前を、`from` を0とする番号と合わせて返す。
+	pub fn within(&self, from: i32, to: i32) -> Vec<LineName> {
+		let mut found = Vec::new();
+
+		for (name, lines) in &self.named {
+			let inside = lines.iter().filter(|line| (from..=to).contains(*line));
+
+			found.extend(inside.map(|line| ((line - from) as usize, Rc::from(name.as_str()))));
+		}
+
+		found
 	}
 
 	/// 同じ名前の線を返す。

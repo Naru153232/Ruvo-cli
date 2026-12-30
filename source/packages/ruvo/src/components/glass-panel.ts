@@ -30,17 +30,38 @@ function translucent(color: string | undefined): string | undefined {
 	return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, 0.35)`;
 }
 
-/** 見出しと説明を持つガラスの板。大きさは CSS で変える。 */
+/** 非推奨の警告を出したか。一度だけ知らせる。 */
+let warned = false;
+
+/**
+ * 見出しと説明を持つガラスの板。大きさは CSS で変える。
+ *
+ * @deprecated 次の版で削除します。`GlassView` の中に `Text` で見出しを置いてください。
+ */
 export const GlassPanel: Component<GlassPanelProps> = (props) => {
+	if (!warned) {
+		warned = true;
+		console.warn("GlassPanel は非推奨で、次の版で削除します。GlassView の中に Text で見出しを置いてください。");
+	}
+
 	const {
-		title, subtitle, clear, tint, radius = 24, onTap, children,
+		title, subtitle, clear, tint, radius, onTap, children, style,
 		class: given, className, ...rest
 	} = props;
 
+	let shown = style;
+
+	// 角の丸みは `style` で渡す。後に書いた `style` の指定が勝つ。
+	if (radius !== undefined) {
+		shown = typeof style === "string"
+			? `border-radius: ${radius}px; ${style}`
+			: { borderRadius: radius, ...style };
+	}
+
 	return jsx(GlassView, {
 		role: onTap ? "button" : undefined,
-		borderRadius: radius,
 		...rest,
+		style: shown,
 		class: ["ruvo-glass-panel", className ?? given].filter(Boolean).join(" "),
 		variant: clear ? "clear" : "regular",
 		tint: translucent(tint),

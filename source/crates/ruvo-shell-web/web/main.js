@@ -36,9 +36,9 @@ async function start() {
 	 * @returns {Promise<string | null>} 接続先。今はつなげなければ null
 	 */
 	const findUrl = async () => {
-		const next = await loadSettings();
+		const next = await loadSettings(host?.signal);
 
-		if (!next) {
+		if (!next || host?.hasFailed) {
 			return null;
 		}
 
@@ -55,7 +55,7 @@ async function start() {
 	const connection = new Connection(findUrl, {
 		onOpen: () => {
 			if (host && settings) {
-				host.run("ruvo_connected", ...host.memory.writeString(settings.token));
+				host.run("ruvo_connected", settings.token);
 			}
 		},
 		onMessage: (text) => {
@@ -65,7 +65,7 @@ async function start() {
 				showDiagnostic(null);
 			}
 
-			host?.run("ruvo_message", ...host.memory.writeString(text));
+			host?.run("ruvo_message", text);
 		},
 		onClose: (failures) => {
 			if (failures === FAILURES_BEFORE_NOTICE) {
@@ -74,6 +74,9 @@ async function start() {
 			}
 		},
 	});
+
+	/** @type {Set<number>} 表示の完了通知を待っている描画。 */
+	const notices = new Set();
 
 	openPath();
 	host = await mount("", {
@@ -111,7 +114,12 @@ async function start() {
 			const rev = pending;
 
 			pending = null;
-			requestAnimationFrame(() => connection.send(JSON.stringify({ type: "presented", rev })));
+			const notice = requestAnimationFrame(() => {
+				notices.delete(notice);
+				connection.send(JSON.stringify({ type: "presented", rev }));
+			});
+
+			notices.add(notice);
 		},
 	}, () => {
 		if (host) {
@@ -120,6 +128,16 @@ async function start() {
 	});
 
 	if (host) {
+		host.signal.addEventListener("abort", () => {
+			connection.stop();
+
+			for (const notice of notices) {
+				cancelAnimationFrame(notice);
+			}
+
+			notices.clear();
+		}, { once: true });
+
 		// 同じポートを別のプロジェクトに再利用しても、以前の設定を引き継がない。
 		if (storageScope) {
 			/** @type {any} */ (globalThis).__ruvo.storageScope = storageScope;

@@ -10,7 +10,7 @@ use crate::bounds::{Area, Fonts};
 use crate::{PIXEL, damage, filters};
 
 /// 見える範囲から四方へ広げる画素の数の上限。大きなぼかしで、作業領域が増えすぎないようにする。
-const MAX_REACH: f64 = 1024.0;
+pub(crate) const MAX_REACH: f64 = 1024.0;
 
 /// 作業領域。座標は、見える範囲の左上から `margin` だけ外側を原点とする。
 pub struct Workspace {
@@ -68,30 +68,45 @@ impl Workspace {
 	}
 
 	/// `source` の画素から、見える部分だけを切り出す。
-	pub fn cut(&self, pixels: &[u8]) -> Vec<u8> {
+	pub fn cut(&self, pixels: Vec<u8>) -> Vec<u8> {
 		let part = self.shown.shifted(-self.offset.0, -self.offset.1);
-		let row = usize::from(self.source.width()) * PIXEL;
-		let left = usize::from(part.left - self.source.left) * PIXEL;
-		let width = usize::from(part.width()) * PIXEL;
 
-		pixels
-			.chunks_exact(row)
-			.skip(usize::from(part.top - self.source.top))
-			.take(usize::from(part.height()))
-			.flat_map(|line| &line[left..left + width])
-			.copied()
-			.collect()
+		crop(pixels, self.source, part)
 	}
 }
 
-/// `start` の `PushFilter` か `PushProjection` を閉じる命令の位置を返す。なければ末尾。
+/// 効果の計算に使った余白を手放す。もとから必要な大きさなら、同じ領域を返す。
+pub(super) fn crop(pixels: Vec<u8>, source: Area, part: Area) -> Vec<u8> {
+	if part == source {
+		return pixels;
+	}
+
+	let row = usize::from(source.width()) * PIXEL;
+	let left = usize::from(part.left - source.left) * PIXEL;
+	let width = usize::from(part.width()) * PIXEL;
+	let rows = pixels
+		.chunks_exact(row)
+		.skip(usize::from(part.top - source.top))
+		.take(usize::from(part.height()));
+	let mut output = Vec::with_capacity(part.pixels() * PIXEL);
+
+	for line in rows {
+		output.extend_from_slice(&line[left..left + width]);
+	}
+
+	output
+}
+
+/// `start` の `PushFilter`、`PushProjection`、`PushMask` を閉じる命令の位置を返す。なければ末尾。
 pub fn closing(commands: &[Command], start: usize) -> usize {
 	let mut depth = 0usize;
 
 	for (index, command) in commands.iter().enumerate().skip(start) {
 		match command {
-			Command::PushFilter(_) | Command::PushProjection { .. } => depth += 1,
-			Command::PopFilter | Command::PopProjection => {
+			Command::PushFilter(_) | Command::PushProjection { .. } | Command::PushMask(_) => {
+				depth += 1;
+			}
+			Command::PopFilter | Command::PopProjection | Command::PopMask => {
 				depth -= 1;
 
 				if depth == 0 {

@@ -47,8 +47,8 @@ pub struct AnimationLists {
 }
 
 /// 一覧の値を、足りなければ先頭から繰り返して返す。
-fn cycled<T: Copy>(list: &[T], index: usize) -> T {
-	list[index % list.len()]
+fn cycled<T: Clone>(list: &[T], index: usize) -> T {
+	list[index % list.len()].clone()
 }
 
 impl Default for TimingLists {
@@ -123,7 +123,7 @@ impl TransitionLists {
 	pub fn split(list: &[Transition]) -> Self {
 		Self {
 			property: list.iter().map(|item| item.property.clone()).collect(),
-			timing: TimingLists::split(list.iter().map(|item| item.timing)),
+			timing: TimingLists::split(list.iter().map(|item| item.timing.clone())),
 		}
 	}
 
@@ -147,7 +147,7 @@ impl AnimationLists {
 
 		Self {
 			name: list.iter().map(|item| Some(item.name.clone())).collect(),
-			timing: TimingLists::split(list.iter().map(|item| item.timing)),
+			timing: TimingLists::split(list.iter().map(|item| item.timing.clone())),
 			iterations: list.iter().map(|item| item.iterations).collect(),
 			direction: (list.iter())
 				.map(|item| (item.reverse, item.alternate))

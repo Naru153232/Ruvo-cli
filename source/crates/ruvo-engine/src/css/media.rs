@@ -578,6 +578,8 @@ fn units(viewport: &Viewport) -> Units<'_> {
 	Units {
 		font_size: 16.0,
 		root_font_size: 16.0,
+		line_height: 19.2,
+		root_line_height: 19.2,
 		viewport,
 		query: Size::default(),
 	}

@@ -26,6 +26,11 @@ pub fn copy_property(style: &mut Style, name: &str, from: &Style) -> Applied {
 		return Applied::Yes;
 	}
 
+	// `accent-color` は変数で持つので、写す値はない。
+	if name == "accent-color" {
+		return Applied::Yes;
+	}
+
 	let rtl = style.text.rtl;
 	let found = text(style, name, from)
 		|| layout(&mut style.layout, name, &from.layout)
@@ -98,6 +103,8 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		"direction" => rtl;
 		"white-space" => white_space;
 		"tab-size" => tab_size;
+		"text-shadow" => shadows;
+		"text-transform" => transform;
 		"cursor" => cursor;
 		"visibility" => hidden;
 		"pointer-events" => no_pointer;
@@ -105,13 +112,16 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		"-ruvo-selection-color" => selection_color;
 		"caret-color" => caret_color;
 		"-ruvo-placeholder-color" => placeholder_color;
+		"scrollbar-color" => scrollbar_color;
 	})
 }
 
 /// 大きさと並べ方。
 fn layout(layout: &mut LayoutStyle, name: &str, from: &LayoutStyle) -> bool {
 	copy!(layout, from, name, {
-		"display" => display, outer;
+		"display" => display, outer, flow_root;
+		"float" => float;
+		"clear" => clear;
 		"width" => width;
 		"height" => height;
 		"min-width" => min_width;
@@ -120,9 +130,9 @@ fn layout(layout: &mut LayoutStyle, name: &str, from: &LayoutStyle) -> bool {
 		"max-height" => max_height;
 		"aspect-ratio" => aspect_ratio;
 		"box-sizing" => border_box;
-		"gap" => row_gap, column_gap;
-		"row-gap" => row_gap;
-		"column-gap" => column_gap;
+		"gap" => row_gap, column_gap, own_row_gap, own_column_gap;
+		"row-gap" => row_gap, own_row_gap;
+		"column-gap" => column_gap, own_column_gap;
 		"flex-direction" => direction;
 		"flex-wrap" => wrap;
 		"flex-flow" => direction, wrap;
@@ -247,7 +257,9 @@ fn border(style: &mut Style, name: &str, from: &Style) -> bool {
 		}
 
 		if matches!(kind, "" | "style") {
-			(style.layout).set_border(side, |to| to.visible = line.visible);
+			(style.layout).set_border(side, |to| {
+				(to.visible, to.kind) = (line.visible, line.kind);
+			});
 		}
 
 		if matches!(kind, "" | "color") {
@@ -291,13 +303,23 @@ fn background(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 
 /// 見た目だけの値。
 fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
+	let name = match name {
+		"-webkit-background-clip" => "background-clip",
+		name => name,
+	};
+
 	if name.starts_with("background-") && name != "background-color" {
 		return background(paint, name, from);
+	}
+
+	if super::mask::is_mask(name) {
+		return super::mask::copy_mask(paint, name, from, background);
 	}
 
 	copy!(paint, from, name, {
 		"background" => background, wide_background, backgrounds;
 		"background-color" => background, wide_background;
+		"clip-path" | "-webkit-clip-path" => clip_path;
 		"filter" => filter;
 		"backdrop-filter" | "-webkit-backdrop-filter" => backdrop_filter;
 		"box-shadow" => shadows;
@@ -308,7 +330,7 @@ fn paint(paint: &mut PaintStyle, name: &str, from: &PaintStyle) -> bool {
 		"text-decoration-thickness" => text_line.thickness;
 		"outline" => outline_line, outline_color;
 		"outline-width" => outline_line.width;
-		"outline-style" => outline_line.visible;
+		"outline-style" => outline_line.visible, outline_line.kind;
 		"outline-color" => outline_color;
 		"outline-offset" => outline_offset;
 		"opacity" => opacity;

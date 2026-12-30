@@ -1,14 +1,17 @@
 //! 隣り合う文字列を1つの段落にまとめる。`text` の中の `text` は、同じ段落の書式の違う部分になる。
 
+use std::ops::Range;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Color, InlineAlign, InlineBox, NodeId, Paragraph, Rect, Size, Span, TextLayout, TextSystem,
+	Color, Exclusion, InlineAlign, InlineBox, NodeId, Paragraph, Rect, Size, Span, TextLayout,
+	TextSystem,
 };
 
 use crate::css::length::Length;
 use crate::css::style::{Display, Outer, Style, VerticalAlign, WhiteSpace};
 use crate::layout::Item;
+use crate::text_transform::{Case, Shifts, ends_in_word};
 use crate::tree::{Content, Node, NodeLayout, Tree};
 
 /// 1つの段落。
@@ -20,16 +23,28 @@ pub struct Run {
 	pub paragraph: Paragraph,
 	/// 文中の要素。`paragraph.boxes` と同じ順に並べる。
 	pub boxes: Vec<Enclosing>,
+	/// `text-transform` で変えた部分の、元の文字。前から順に並べる。
+	originals: Vec<Original>,
 	/// 右から左へ書く段落か。
 	pub rtl: bool,
 	/// 使った幅ごとの配置の結果。
 	layouts: Vec<(Option<u32>, Rc<dyn TextLayout>)>,
+	/// 文章の途中にある浮動要素と、その前にある文字の終わりの位置。
+	pub floats: Vec<(NodeId, usize)>,
 	/// いま見せている配置。
 	pub shown: Option<Rc<dyn TextLayout>>,
 	/// 親の枠の左上を原点とする位置。
 	pub rect: Rect,
 	/// 配置した後に変わった色。`shown` が描く色の代わりに使う。
 	pub tint: Option<Color>,
+}
+
+/// 表示する前に変えた文字の、元の文字。
+struct Original {
+	/// 段落の中での、変えた後の範囲。
+	range: Range<usize>,
+	text: String,
+	shifts: Shifts,
 }
 
 /// 段落の一部を囲む、文中の要素。
@@ -75,6 +90,8 @@ struct Pieces {
 	segments: Vec<Segment>,
 	/// 要素と、外側の要素の番号。外側を先に並べる。
 	nested: Vec<(NodeId, Option<usize>)>,
+	/// 浮動要素と、その前にある `segments` の数。
+	floats: Vec<(NodeId, usize)>,
 }
 
 /// 配置の結果として覚えておく幅の数。
@@ -109,6 +126,22 @@ impl Run {
 		layout
 	}
 
+	/// 行ごとに `exclusions` を避けて配置する。避け方は毎回変わりうるので、結果は覚えない。
+	pub fn layout_around(
+		&mut self,
+		text: &mut dyn TextSystem,
+		width: f32,
+		exclusions: &[Exclusion],
+	) -> Rc<dyn TextLayout> {
+		for (item, inner) in self.boxes.iter().zip(&mut self.paragraph.boxes) {
+			if item.has_percent() {
+				[inner.before, inner.after] = item.widths(width);
+			}
+		}
+
+		text.layout_around(&self.paragraph, width, exclusions)
+	}
+
 	/// 折り返さないときの大きさを返す。
 	pub fn natural_size(&mut self, text: &mut dyn TextSystem) -> Size {
 		let size = self.layout(text, None).size();
@@ -134,6 +167,13 @@ impl Run {
 			return false;
 		}
 
+		let has_shadows = |(id, _): &(NodeId, usize)| !tree.nodes[id].style.text.shadows.is_empty();
+
+		// 影は文字とは別の色で描くので、まとめて塗り替えられない。
+		if self.sources.iter().any(has_shadows) {
+			return false;
+		}
+
 		for span in &mut self.paragraph.spans {
 			span.style.color = color;
 		}
@@ -149,6 +189,32 @@ impl Run {
 			.iter()
 			.map(|span| span.text.as_str())
 			.collect()
+	}
+
+	/// 範囲の文字を、`text-transform` で変える前の文字で返す。文字の途中を指す範囲では `None`。
+	pub fn source_text(&self, range: Range<usize>) -> Option<String> {
+		let shown = self.text();
+		let mut text = String::new();
+		let mut at = range.start;
+
+		for original in &self.originals {
+			let start = original.range.start.max(range.start);
+			let end = original.range.end.min(range.end);
+
+			if start >= end {
+				continue;
+			}
+
+			let from = original.shifts.to_source(start - original.range.start);
+			let to = original.shifts.to_source_end(end - original.range.start);
+
+			text.push_str(shown.get(at..start)?);
+			text.push_str(original.text.get(from..to)?);
+			at = end;
+		}
+
+		text.push_str(shown.get(at..range.end)?);
+		Some(text)
 	}
 
 	/// 段落の中の位置にある文字列の、元の要素を返す。
@@ -245,8 +311,12 @@ fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>,
 
 	for (holder, child) in flat_children(tree, id) {
 		let child_node = &tree.nodes[&child];
+		let floats = pieces.floats.len();
 
-		if is_inline(tree, node, child_node) {
+		if node.style.layout.display == Display::Block && floats_in_text(child_node) {
+			// 前後の文字は、1つの段落のままにする。
+			pieces.floats.push((child, pieces.segments.len()));
+		} else if is_inline(tree, node, child_node) {
 			// 箱のない要素の文字は、その要素の書式で並べる。
 			collect(
 				tree,
@@ -266,11 +336,22 @@ fn split_children(tree: &Tree, id: NodeId) -> (Vec<Item>, Vec<Run>, Vec<NodeId>,
 		} else if child_node.style.layout.display != Display::None {
 			finish(&mut pieces, &mut items);
 			items.push(Item::Node(child));
+			continue;
 		}
+
+		// 文中の要素の中にある浮動要素も、段落を持つ要素が置く。
+		let found = pieces.floats.get(floats..).unwrap_or_default();
+
+		items.extend(found.iter().map(|(id, _)| Item::Node(*id)));
 	}
 
 	finish(&mut pieces, &mut items);
 	(items, runs, joined, dissolved)
+}
+
+/// 文章の横に寄せる要素かを返す。
+fn floats_in_text(node: &Node) -> bool {
+	node.style.layout.is_float() && node.style.layout.display != Display::None
 }
 
 /// 段落の一部になるかを返す。表示しない要素は段落を分けないので、中を調べない。
@@ -288,12 +369,19 @@ fn is_inline(tree: &Tree, parent: &Node, node: &Node) -> bool {
 			// `<Text>` の中の `<Text>` と、ブロックの中の `display: inline` の要素。
 			let nested = parent.tag() == "text" || parent.style.layout.outer == Outer::Inline;
 			let in_text = nested && node.tag() == "text" && layout.outer != Outer::InlineBox;
-			let inline =
-				layout.outer == Outer::Inline && parent.style.layout.display == Display::Block;
+			// `::before` などは、文章の中ならブロックの親でなくても段落に入る。
+			let generated = node.tag().starts_with("::");
+			let inline = layout.outer == Outer::Inline
+				&& (parent.style.layout.display == Display::Block || generated && nested);
 
 			(in_text || inline)
 				&& !layout.is_out_of_flow()
-				&& (node.children.iter()).all(|child| is_inline(tree, node, &tree.nodes[child]))
+				&& !layout.is_float()
+				&& (node.children.iter()).all(|child| {
+					let child = &tree.nodes[child];
+
+					floats_in_text(child) || is_inline(tree, node, child)
+				})
 		}
 	}
 }
@@ -317,6 +405,9 @@ fn collect(
 			owner,
 		}),
 		Content::Element(_) if node.style.layout.display == Display::None => {}
+		Content::Element(_) if floats_in_text(node) => {
+			pieces.floats.push((id, pieces.segments.len()));
+		}
 		Content::Element(_) => {
 			// 箱のない要素は、何も囲まない。
 			let owner = match node.style.layout.display {
@@ -386,9 +477,10 @@ fn enclosing(
 
 /// 空白をまとめて段落を作る。見える文字がなければ `None`。
 fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
-	let mut spans = Vec::with_capacity(pieces.segments.len());
+	let mut spans: Vec<Span> = Vec::with_capacity(pieces.segments.len());
 	let mut sources = Vec::with_capacity(pieces.segments.len());
 	let mut selection_colors: Vec<(usize, Option<Color>)> = Vec::new();
+	let mut originals = Vec::new();
 	let mut end = 0;
 	// 文中の要素ごとの、囲む範囲の始まりと終わり。文字がなければ、始まりが終わりより後になる。
 	let mut ranges = vec![(usize::MAX, 0); pieces.nested.len()];
@@ -402,7 +494,22 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		owner,
 	} in pieces.segments
 	{
-		let text = collapse(&text, style.text.white_space, &mut after_space);
+		let mut text = collapse(&text, style.text.white_space, &mut after_space);
+		let transform = style.text.transform;
+		// 単語は、要素の境目でも続く。
+		let in_word = transform.case != Case::Keep
+			&& ends_in_word(spans.iter().rev().flat_map(|span| span.text.chars().rev()));
+
+		if let Some((shown, shifts)) =
+			transform.apply(&text, keeps_spaces(style.text.white_space), in_word)
+		{
+			originals.push(Original {
+				range: end..end + shown.len(),
+				text: std::mem::replace(&mut text, shown),
+				shifts,
+			});
+		}
+
 		let mut next = owner.filter(|_| !text.is_empty());
 
 		while let Some(index) = next {
@@ -426,6 +533,7 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		// 色を決めた線も、文字と一緒に隠す。
 		if style.text.hidden {
 			font.decorations.clear();
+			font.shadows.clear();
 		}
 
 		spans.push(Span { text, style: font });
@@ -485,9 +593,20 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		})
 		.unzip();
 
+	// 文字より前にある浮動要素は、段落の上端に置くので含めない。
+	let floats = (pieces.floats.into_iter())
+		.filter_map(|(id, count)| {
+			let end = sources.get(count.checked_sub(1)?)?.1;
+
+			(end > 0).then_some((id, end))
+		})
+		.collect();
+
 	Some(Run {
+		floats,
 		sources,
 		selection_colors,
+		originals,
 		paragraph: Paragraph {
 			spans,
 			align: container.text.align,

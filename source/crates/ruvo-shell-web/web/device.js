@@ -39,15 +39,20 @@ function lockableOrientation() {
 
 /** 画面の設定を覚え、ブラウザが取り消したものを付け直す。 */
 export class Device {
-	/** タブが再び見えたときに備えて監視する。 */
-	constructor() {
+	/**
+	 * タブが再び見えたときに備えて監視する。
+	 *
+	 * @param {AbortSignal} [signal] ホスト停止時に設定を戻す
+	 */
+	constructor(signal) {
 		this.keepsAwake = false;
 		this.orientation = "";
 		/** @type {WakeLockSentinel | null} */
 		this.wakeLock = null;
 		this.isRequesting = false;
 		// タブが隠れると、ブラウザは画面を消さない設定を取り消す。
-		document.addEventListener("visibilitychange", () => this.updateWakeLock());
+		document.addEventListener("visibilitychange", () => this.updateWakeLock(), { signal });
+		signal?.addEventListener("abort", () => this.setScreen(0, false), { once: true });
 	}
 
 	/**

@@ -5,6 +5,7 @@
 
 mod bounds;
 mod damage;
+mod effects;
 mod filters;
 mod images;
 mod project;
@@ -15,10 +16,7 @@ mod workspace;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ruvo_platform::{
-	Brush, Color, Command, FillRule, Filter, GlyphRun, ImageId, Projection, Rect, RoundedRect,
-	Scene,
-};
+use ruvo_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
 use vello_cpu::{
@@ -29,13 +27,12 @@ use vello_cpu::{
 pub use bounds::Area;
 pub use images::{DecodedImage, ImageBatch};
 
-use bounds::{Fonts, cover};
+use bounds::Fonts;
 use damage::{Mark, Side, Survey};
 use shapes::{
-	affine, brush_paint, clip_path, color, fit_image, path, quad_path, rect, shadow_path, stroke,
-	vector_path,
+	affine, brush_paint, clip_outline, clip_path, color, fit_image, path, quad_path, rect,
+	shadow_path, stroke, vector_path,
 };
-use workspace::{Workspace, closing};
 
 /// `vello_cpu` のぼかした四角形に渡す、標準偏差に対する倍率。
 ///
@@ -91,6 +88,9 @@ pub struct CpuRenderer {
 	/// 最後に描いてから、中身が変わった画像。
 	replaced: HashSet<ImageId>,
 	redrawn: Vec<Area>,
+	/// 背景から読み取った領域。1枚の中での処理回数と画素数を試験する。
+	#[cfg(test)]
+	backdrops: Vec<Area>,
 }
 
 impl Default for CpuRenderer {
@@ -113,6 +113,8 @@ impl CpuRenderer {
 			shown: None,
 			replaced: HashSet::new(),
 			redrawn: Vec::new(),
+			#[cfg(test)]
+			backdrops: Vec::new(),
 		}
 	}
 
@@ -334,13 +336,16 @@ impl CpuRenderer {
 	) {
 		let row = usize::from(size.0) * PIXEL;
 
+		#[cfg(test)]
+		self.backdrops.clear();
+
 		for area in areas {
 			let rows = usize::from(area.top) * row..usize::from(area.bottom) * row;
 
 			self.prepare(scene, survey, *area, size);
 
 			if area.width() == size.0 {
-				self.rasterize(scene, *area, &mut pixels[rows]);
+				self.rasterize(scene.background, *area, &mut pixels[rows]);
 				continue;
 			}
 
@@ -348,7 +353,7 @@ impl CpuRenderer {
 			let left = usize::from(area.left) * PIXEL;
 			let mut part = vec![0; area.pixels() * PIXEL];
 
-			self.rasterize(scene, *area, &mut part);
+			self.rasterize(scene.background, *area, &mut part);
 
 			for (target, source) in pixels[rows]
 				.chunks_exact_mut(row)
@@ -371,298 +376,28 @@ impl CpuRenderer {
 		self.context.reset();
 
 		let base = Affine::scale(scene.scale.into());
-		let mut transforms = vec![base];
 		let places = Places {
 			areas: &survey.areas,
 			drawn: area,
 		};
 
-		self.context.set_transform(base);
 		self.run(
 			&scene.commands,
 			Some(places),
 			Area::whole(size),
 			scene.background,
-			&mut transforms,
+			base,
 		);
 		self.context.flush();
-	}
-
-	/// 命令を順に描く。効果をかけるまとまりと、背後への効果は、別の作業領域で描いてから重ねる。
-	///
-	/// `places` があれば、描く範囲に触れる命令だけを描く。`limit` は画素を読む範囲の上限で、
-	/// `background` は背後への効果が読む、何も描いていない画素の色。
-	/// 閉じていない `Push*` を閉じる命令を、閉じる順に返す。
-	fn run(
-		&mut self,
-		commands: &[Command],
-		places: Option<Places>,
-		limit: Area,
-		background: Color,
-		transforms: &mut Vec<Affine>,
-	) -> Vec<Command> {
-		let mut open = Vec::new();
-		let mut index = 0;
-
-		while index < commands.len() {
-			let command = &commands[index];
-			let touches = places.is_none_or(|places| places.areas[index].touches(&places.drawn));
-
-			if !touches {
-				index += 1;
-				continue;
-			}
-
-			match command {
-				Command::PushFilter(filters) => {
-					let end = closing(commands, index);
-					let region =
-						places.map_or(limit, |places| places.areas[index].intersect(&limit));
-
-					self.filtered(&commands[index + 1..end], filters, region, transforms);
-					index = end + 1;
-					continue;
-				}
-				Command::PushProjection { area, matrix } => {
-					let end = closing(commands, index);
-					let region =
-						places.map_or(limit, |places| places.areas[index].intersect(&limit));
-
-					self.projected(&commands[index + 1..end], *area, matrix, region, transforms);
-					index = end + 1;
-					continue;
-				}
-				Command::Backdrop { shape, filters } => {
-					self.backdrop(
-						&commands[..index],
-						*shape,
-						filters,
-						limit,
-						background,
-						transforms,
-					);
-				}
-				Command::PushClip(_) => open.push(Command::PopClip),
-				Command::PushOpacity(_) => open.push(Command::PopOpacity),
-				Command::PopClip | Command::PopOpacity => {
-					open.pop();
-				}
-				_ => {}
-			}
-
-			self.command(command, transforms);
-			index += 1;
-		}
-
-		open.reverse();
-		open
-	}
-
-	/// まとまりの中身を透明な作業領域に描き、効果を順にかけてから、`limit` の中に重ねる。
-	fn filtered(
-		&mut self,
-		commands: &[Command],
-		filters: &[Filter],
-		limit: Area,
-		transforms: &[Affine],
-	) {
-		let transform = transforms.last().copied().unwrap_or_default();
-		let transparent = Color {
-			r: 0.0,
-			g: 0.0,
-			b: 0.0,
-			a: 0.0,
-		};
-
-		let Some(space) = Workspace::new(commands, filters, transform, limit, &mut self.fonts)
-		else {
-			return;
-		};
-		let region = space.source;
-		let mut pixels = self.offscreen(commands, space.transform, space.size, region, transparent);
-
-		for filter in filters {
-			crate::filters::apply(
-				&mut pixels,
-				region.width(),
-				region.height(),
-				filter,
-				transform,
-			);
-		}
-
-		self.paste(space.cut(&pixels), space.shown, None, transform);
-	}
-
-	/// まとまりの中身を平らなまま別の作業領域に描き、奥行きのある平面として `limit` の中に重ねる。
-	fn projected(
-		&mut self,
-		commands: &[Command],
-		area: Rect,
-		matrix: &Projection,
-		limit: Area,
-		transforms: &[Affine],
-	) {
-		let transform = transforms.last().copied().unwrap_or_default();
-		let matrix = project::placed(transform, matrix);
-		let shown = project::touched(&matrix, area, limit);
-
-		if shown.is_empty() {
-			return;
-		}
-
-		let Some(sheet) = matrix.sheet(area, project::screen_of(shown)) else {
-			return;
-		};
-		let size = sheet.size.map(|length| length as u16);
-		let whole = Area::whole((size[0], size[1]));
-		let place = affine(&sheet.place);
-		let pixels = self.offscreen(
-			commands,
-			place,
-			(size[0], size[1]),
-			whole,
-			Color::TRANSPARENT,
-		);
-
-		self.paste(
-			project::project(&pixels, &sheet, shown),
-			shown,
-			None,
-			transform,
-		);
-	}
-
-	/// ここまでに描いた内容を読み、`shape` の中に効果をかけて描き直す。
-	fn backdrop(
-		&mut self,
-		before: &[Command],
-		shape: RoundedRect,
-		filters: &[Filter],
-		limit: Area,
-		background: Color,
-		transforms: &[Affine],
-	) {
-		let transform = transforms.last().copied().unwrap_or_default();
-		let base = transforms.first().copied().unwrap_or_default();
-		let reach = crate::filters::reach(filters, transform);
-		let region = cover(rect(shape.rect), transform, 1.0 + reach, limit);
-
-		if region.is_empty() || filters.is_empty() {
-			return;
-		}
-
-		let size = (self.context.width(), self.context.height());
-		let mut pixels = self.offscreen(before, base, size, region, background);
-
-		for filter in filters {
-			crate::filters::apply(
-				&mut pixels,
-				region.width(),
-				region.height(),
-				filter,
-				transform,
-			);
-		}
-
-		self.paste(pixels, region, Some(&shape), transform);
-	}
-
-	/// 命令を `size` の大きさの新しい作業領域に描き、`region` の画素を返す。
-	///
-	/// 今の作業領域と字形のキャッシュは、描き終えるまで脇へ置く。
-	fn offscreen(
-		&mut self,
-		commands: &[Command],
-		transform: Affine,
-		size: (u16, u16),
-		region: Area,
-		background: Color,
-	) -> Vec<u8> {
-		let context = std::mem::replace(&mut self.context, RenderContext::new(size.0, size.1));
-		let resources = std::mem::replace(&mut self.resources, Resources::new());
-		let mut transforms = vec![transform];
-		let mut pixels = vec![0; region.pixels() * PIXEL];
-
-		self.context.set_transform(transform);
-
-		let open = self.run(commands, None, region, background, &mut transforms);
-
-		for pop in &open {
-			self.command(pop, &mut transforms);
-		}
-
-		self.context.flush();
-
-		if let Some(target) = PixmapMut::new(region.width(), region.height(), &mut pixels) {
-			let settings = RasterizerSettings {
-				target_init: TargetInit::Clear(color(background)),
-				offset: (-i32::from(region.left), -i32::from(region.top)),
-				..RasterizerSettings::default()
-			};
-
-			self.context
-				.render_with(target, &mut self.resources, settings);
-		}
-
-		self.context = context;
-		self.resources = resources;
-		pixels
-	}
-
-	/// 画素を `region` の位置へ重ねる。`clip` があれば、その形の中だけに描く。
-	fn paste(
-		&mut self,
-		pixels: Vec<u8>,
-		region: Area,
-		clip: Option<&RoundedRect>,
-		transform: Affine,
-	) {
-		let metadata = PixelMetadata {
-			may_have_transparency: true,
-			alpha_type: ImageAlphaType::AlphaPremultiplied,
-		};
-		let pixmap = Pixmap::from_parts(pixels, region.width(), region.height(), metadata);
-		let (left, top) = (f64::from(region.left), f64::from(region.top));
-		let place = vello_cpu::kurbo::Rect::new(
-			left,
-			top,
-			f64::from(region.right),
-			f64::from(region.bottom),
-		);
-		let context = &mut self.context;
-
-		// 画素の位置に合わせるため、変形を外して描く。
-		context.set_transform(Affine::IDENTITY);
-		context.set_paint(Image {
-			image: ImageSource::Pixmap(Arc::new(pixmap)),
-			sampler: ImageSampler::default(),
-		});
-		context.set_paint_transform(Affine::translate((left, top)));
-
-		if let Some(shape) = clip {
-			let outline = clip_path(shape, transform, (context.width(), context.height()));
-
-			context.push_clip_path(&(transform * outline));
-		}
-
-		context.fill_rect(&place);
-
-		if clip.is_some() {
-			context.pop_clip();
-		}
-
-		context.reset_paint_transform();
-		context.set_transform(transform);
 	}
 
 	/// 準備した命令のうち、`area` の部分を `pixels` に描く。
-	fn rasterize(&mut self, scene: &Scene, area: Area, pixels: &mut [u8]) {
+	fn rasterize(&mut self, background: Color, area: Area, pixels: &mut [u8]) {
 		let Some(target) = PixmapMut::new(area.width(), area.height(), pixels) else {
 			return;
 		};
 		let settings = RasterizerSettings {
-			target_init: TargetInit::Clear(color(scene.background)),
+			target_init: TargetInit::Clear(color(background)),
 			offset: (-i32::from(area.left), -i32::from(area.top)),
 			..RasterizerSettings::default()
 		};
@@ -813,6 +548,17 @@ impl CpuRenderer {
 					));
 				}
 			},
+			Command::PushClipPath { path, rule } => {
+				let transform = transforms.last().copied().unwrap_or_default();
+				let size = (context.width(), context.height());
+
+				context.set_fill_rule(match rule {
+					FillRule::NonZero => Fill::NonZero,
+					FillRule::EvenOdd => Fill::EvenOdd,
+				});
+				context.push_clip_path(&clip_outline(path, transform, size));
+				context.set_fill_rule(Fill::NonZero);
+			}
 			Command::PopClip => context.pop_clip(),
 			Command::PushOpacity(opacity) => context.push_opacity_layer(*opacity),
 			Command::PopOpacity => context.pop_layer(),
@@ -821,6 +567,8 @@ impl CpuRenderer {
 			| Command::PopFilter
 			| Command::PushProjection { .. }
 			| Command::PopProjection
+			| Command::PushMask(_)
+			| Command::PopMask
 			| Command::Backdrop { .. } => {}
 			Command::PushTransform(transform) => {
 				let last = transforms.last().copied().unwrap_or_default();
@@ -922,7 +670,10 @@ struct Places<'a> {
 fn reads_pixels(command: &Command) -> bool {
 	matches!(
 		command,
-		Command::PushFilter(_) | Command::PushProjection { .. } | Command::Backdrop { .. }
+		Command::PushFilter(_)
+			| Command::PushProjection { .. }
+			| Command::PushMask(_)
+			| Command::Backdrop { .. }
 	)
 }
 

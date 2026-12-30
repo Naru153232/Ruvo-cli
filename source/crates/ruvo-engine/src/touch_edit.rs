@@ -97,8 +97,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			});
 		}
 
-		let element = self.tree.get(touch.input)?.element()?;
-		let shown = shown_range(element, element.editor.as_ref()?.text(), range);
+		let node = self.tree.get(touch.input)?;
+		let element = node.element()?;
+		let text = element.editor.as_ref()?.text();
+		let shown = shown_range(element, &node.style, text, range);
 		let place = |offset, line_end| {
 			let caret = layout.caret_at(TextPosition { offset, line_end });
 

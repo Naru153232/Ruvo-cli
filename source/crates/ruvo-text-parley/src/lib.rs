@@ -4,6 +4,7 @@
 //! fontconfig、WindowsではDirectWriteの一覧から探す。[`TextSystem::register_font`] で足した
 //! フォントは、名前で選べるほか、OSのフォントにない文字を表示する候補にもなる。
 
+mod around;
 mod fonts;
 mod inline;
 mod result;
@@ -18,13 +19,33 @@ use parley::{
 	Language, LayoutContext, LineHeight, StyleRunBuilder, TextStyle as ParleyStyle, TextWrapMode,
 	WhiteSpaceCollapse,
 };
-use ruvo_platform::{Color, Paragraph, Span, TextAlign, TextLayout, TextStyle, TextSystem};
+use ruvo_platform::{
+	Color, Exclusion, FontFace, FontFaceSource, Paragraph, Span, TextAlign, TextLayout, TextStyle,
+	TextSystem, has_color_glyphs,
+};
 
 use inline::{Inserts, Mark, insert, marks, vertical_align};
 use result::{Arranged, Cut, ELLIPSIS, ParleyLayout, visible_end};
 
 /// 折り返しとタブの幅は互いに影響するので、決まるまで配置し直す。その回数の上限。
 const MAX_TAB_PASSES: usize = 8;
+
+/// OS のフォントの一覧。作るには全ファイルの見出しを読むので、別のスレッドで先に用意できる。
+pub struct SystemFonts(FontContext);
+
+impl SystemFonts {
+	/// OS のフォントを探す。
+	pub fn load() -> Self {
+		// Core Text がフォントを列挙するときの一時 URL や文字列を、ここで返す。
+		// ヘッドレスでは次のイベントで自動解放する OS のプールがない。
+		#[cfg(target_vendor = "apple")]
+		let fonts = objc2::rc::autoreleasepool(|_| FontContext::new());
+		#[cfg(not(target_vendor = "apple"))]
+		let fonts = FontContext::new();
+
+		Self(fonts)
+	}
+}
 
 /// フォントの一覧と、配置に使う作業領域。
 pub struct ParleyText {
@@ -45,15 +66,13 @@ impl Default for ParleyText {
 impl ParleyText {
 	/// OSのフォントを使えるようにする。
 	pub fn new() -> Self {
-		// Core Text がフォントを列挙するときの一時 URL や文字列を、ここで返す。
-		// ヘッドレスでは次のイベントで自動解放する OS のプールがない。
-		#[cfg(target_vendor = "apple")]
-		let fonts = objc2::rc::autoreleasepool(|_| FontContext::new());
-		#[cfg(not(target_vendor = "apple"))]
-		let fonts = FontContext::new();
+		Self::with_fonts(SystemFonts::load())
+	}
 
+	/// 先に探しておいた OS のフォントを使う。
+	pub fn with_fonts(fonts: SystemFonts) -> Self {
 		Self {
-			fonts,
+			fonts: fonts.0,
 			registered: Vec::new(),
 			context: LayoutContext::new(),
 			language: None,
@@ -97,6 +116,7 @@ impl ParleyText {
 		// 書式の番号ごとの、直接囲む文中の要素。
 		let mut owners = Vec::new();
 		let mut lines = Vec::new();
+		let mut shadows = Vec::new();
 		let mut box_styles = Vec::with_capacity(paragraph.boxes.len());
 
 		// 最初の書式は、行の最小の高さを決める。
@@ -147,6 +167,10 @@ impl ParleyText {
 			lines.resize(owners.len() - 1, Vec::new());
 			lines.push(span.style.decorations.clone());
 
+			if !span.style.shadows.is_empty() {
+				shadows.push((owners.len() - 1, span.style.shadows.clone()));
+			}
+
 			for part in span.text.split_inclusive('\t') {
 				let words = part.strip_suffix('\t').unwrap_or(part);
 				let from = text.len();
@@ -167,6 +191,11 @@ impl ParleyText {
 
 					owners.push(owner);
 					lines.push(span.style.decorations.clone());
+
+					if !span.style.shadows.is_empty() {
+						shadows.push((owners.len() - 1, span.style.shadows.clone()));
+					}
+
 					text.push(' ');
 					builder.push_style_run(index, from..text.len());
 				}
@@ -200,6 +229,8 @@ impl ParleyText {
 			inserts,
 			owners,
 			lines,
+			colored: !shadows.is_empty() && has_color_glyphs(&source),
+			shadows,
 			boxes: paragraph.boxes.clone(),
 		}
 	}
@@ -250,6 +281,16 @@ impl ParleyText {
 
 	/// 行に分けて揃える。
 	fn arrange(&mut self, paragraph: &Paragraph, max_width: Option<f32>) -> Arranged {
+		self.arrange_around(paragraph, max_width, &[])
+	}
+
+	/// 行ごとに `exclusions` を避けて分け、揃える。
+	fn arrange_around(
+		&mut self,
+		paragraph: &Paragraph,
+		max_width: Option<f32>,
+		exclusions: &[Exclusion],
+	) -> Arranged {
 		// 幅の計算の誤差で、収まるはずの行が折り返すのを防ぐ。
 		let width = max_width.map(|width| width + 0.01);
 		let mut arranged = self.shape_with_tabs(paragraph, width);
@@ -263,7 +304,12 @@ impl ParleyText {
 
 		// Parley は改行位置を決めるときに、その時点の行揃えを反映する。
 		layout.set_alignment(alignment, AlignmentOptions::default());
-		layout.break_all_lines(width);
+
+		match max_width.filter(|_| !exclusions.is_empty()) {
+			Some(width) => around::break_lines(layout, width, exclusions),
+			None => layout.break_all_lines(width),
+		}
+
 		arranged
 	}
 
@@ -589,6 +635,40 @@ impl TextSystem for ParleyText {
 		Rc::new(ParleyLayout::new(arranged, Vec::new()))
 	}
 
+	/// 行ごとに範囲を避けて配置する。
+	fn layout_around(
+		&mut self,
+		paragraph: &Paragraph,
+		width: f32,
+		exclusions: &[Exclusion],
+	) -> Rc<dyn TextLayout> {
+		let mut arranged = self.arrange_around(paragraph, Some(width), exclusions);
+		let mut cuts = Vec::new();
+
+		if let Some(lines) = paragraph.max_lines.map(|lines| lines.max(1) as usize)
+			&& arranged.layout.len() > lines
+		{
+			// 省略記号は、最後に見せる行の幅に収める。
+			let room = (arranged.layout.get(lines - 1)).map(|line| {
+				let metrics = line.metrics();
+
+				metrics.inline_max_coord - metrics.inline_min_coord
+			});
+			let (shorter, hidden) = self.clamp(paragraph, &arranged, lines, room);
+
+			arranged = self.arrange_around(&shorter, Some(width), exclusions);
+			cuts = hidden;
+		}
+
+		// 行の間に空きがあるので、行の高さの合計ではなく、最後の行の下端までを高さにする。
+		let last = arranged.layout.lines().last();
+		let bottom = last.map(|line| line.metrics().block_max_coord);
+		let mut layout = ParleyLayout::new(arranged, cuts);
+
+		layout.bottom = bottom;
+		Rc::new(layout)
+	}
+
 	/// フォントを足し、書体の名前を返す。
 	fn register_font(&mut self, bytes: Vec<u8>) -> Result<Vec<String>, String> {
 		self.register(0, Arc::new(bytes))
@@ -601,6 +681,16 @@ impl TextSystem for ParleyText {
 		bytes: Arc<Vec<u8>>,
 	) -> Result<Vec<String>, String> {
 		self.register(key, bytes)
+	}
+
+	/// `@font-face` の別名と太さで登録する。
+	fn register_font_face(
+		&mut self,
+		key: u32,
+		face: &FontFace,
+		source: FontFaceSource<'_>,
+	) -> Result<(), String> {
+		self.register_face(key, face, source)
 	}
 
 	/// 書体の削除で同名の別の太さやホスト用の書体が失われないようにする。

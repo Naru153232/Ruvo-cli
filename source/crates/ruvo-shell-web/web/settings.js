@@ -58,10 +58,12 @@ export function parseSettings(input) {
 /**
  * 他のオリジンへのリダイレクトとキャッシュ利用を抑止する。
  *
+ * @param {AbortSignal} [signal] ホスト停止時に読み込みを取り消す
  * @returns {Promise<DevSettings | null>} 配信中のセッションに限り有効な情報
  */
-export async function loadSettings() {
+export async function loadSettings(signal) {
 	const response = await fetch("/__ruvo/dev.json", {
+		signal,
 		mode: "same-origin",
 		credentials: "omit",
 		cache: "no-store",

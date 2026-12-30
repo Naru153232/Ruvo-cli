@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	Her ş
 Update the ruvo CLI itself to the latest version	ruvo CLI'nin kendisini en son sürüme günceller
 Another ruvo comes first on PATH, so the version you run does not change	PATH'te önce başka bir ruvo geliyor, bu yüzden çalıştırdığınız sürüm değişmiyor
 Remove the ones you do not use, then open a new terminal	Kullanmadıklarınızı kaldırın, sonra yeni bir terminal açın
+Removed ruvo {} at {}. Using ruvo {} at {}	ruvo {} ({}) kaldırıldı. ruvo {} ({}) kullanılıyor
+Could not remove the old ruvo at {}. Run: {}	{} konumundaki eski ruvo kaldırılamadı. Şunu çalıştırın: {}
+If the old version still runs, open a new terminal	Hâlâ eski sürüm çalışıyorsa yeni bir terminal açın
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	Kurduğunuz yolla güncelleyin: npm install -g, bun add -g, pnpm add -g veya yarn global add ile @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	Bu ruvo'nun derlendiği Ruvo kaynağı artık yok. cargo uninstall ruvo-cli, ardından npm install -g @ruvodev/cli çalıştırın
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{} içinde şunları çalıştırın: git pull, sonra cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	Kilit dosyası güncellenemedi: {}
 Cannot read package.json	package.json okunamıyor
 Private folder inside the project for the JS source map and the file digests of this build	Bu derlemenin JS kaynak haritası ve dosya özetleri için proje içindeki özel klasör
 Choose a --symbols folder outside the output so it is not distributed	Dağıtılmaması için --symbols olarak çıktının dışında bir klasör seçin
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	Yeniden yüklemek için r, uygulamayı yeniden başlatmak için R, yeniden derlemek için c, yardım için h, çıkmak için q
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	Yeniden yüklemek için r, yeniden derleyip uygulamayı yeniden başlatmak için R, yeniden derlemek için c, yardım için h, çıkmak için q
 r: reload the screen from the start	r: ekranı baştan yeniden yükle
-R: restart the app	R: uygulamayı yeniden başlat
+R: recompile everything and restart the app	R: her şeyi yeniden derle ve uygulamayı yeniden başlat
 c: recompile everything and reload	c: her şeyi yeniden derle ve yükle
 q: quit	q: çık
 Reloading	Yeniden yükleniyor
-Restarting the app	Uygulama yeniden başlatılıyor
+Recompiling everything and restarting the app	Her şey yeniden derleniyor ve uygulama yeniden başlatılıyor
 Recompiling everything	Her şey yeniden derleniyor
 Recompiled in {:.0} ms	{} ms içinde yeniden derlendi
 No Engine is connected	Bağlı bir Engine yok
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	Uygulama bağımlılıkları için paket yöneticisi (varsayılan: package.json ve kilit dosyalarından belirlenir)
 Preparing the Yarn PnP packages for Ruvo	Yarn PnP paketleri Ruvo için hazırlanıyor
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Yarn PnP paketleri hazırlanamadı. yarn install çalıştırıp yeniden deneyin
+Upload the release build to App Store Connect or Google Play	Yayın derlemesini App Store Connect veya Google Play’e yükle
+Google Play track to upload to	Yüklenecek Google Play kanalı (track)
+Submitted to the store	Mağazaya gönderildi
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect API anahtarı için signing.ios.apiKey, apiKeyId ve apiIssuerId gerekir
+The Apple team ID must be 10 letters and digits	Apple ekip kimliği 10 harf ve rakam olmalıdır
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Xcode’da oturum açın veya ruvo.config.ts içinde signing.ios.teamId ayarlayın
+Enter the email address of your Apple Developer account:	Apple Developer hesabınızın e-posta adresini girin:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Xcode’da Settings > Accounts bölümünü açıp oturum açın. Bunu yalnızca bir kez yaparsınız
+Type ok after signing in:	Oturum açtıktan sonra ok yazın:
+Set signing.ios.teamId in ruvo.config.ts	ruvo.config.ts içinde signing.ios.teamId ayarlayın
+Enter your Apple team ID (developer.apple.com, Membership details):	Apple ekip kimliğinizi girin (developer.apple.com, Membership details):
+Enter the number of the team to use:	Kullanılacak ekibin numarasını girin:
+Enter a number from the list	Listeden bir numara girin
+xcodebuild failed. {}	xcodebuild başarısız oldu. {}
+Cannot run xcodebuild. Install Xcode	xcodebuild çalıştırılamıyor. Xcode’u kurun
+Upload failed. The app must first be created in App Store Connect with the same appId	Yükleme başarısız. Önce App Store Connect’te aynı appId ile uygulama oluşturulmalı
+xcodebuild did not create an IPA	xcodebuild bir IPA oluşturmadı
+Cannot run keytool. Install a JDK	keytool çalıştırılamıyor. Bir JDK kurun
+keytool could not create the upload key	keytool yükleme anahtarını oluşturamadı
+Created a new upload key. Back up this folder, because updates need the same key:	Yeni bir yükleme anahtarı oluşturuldu. Güncellemeler aynı anahtarı gerektirdiği için bu klasörü yedekleyin:
+Enter the keystore password:	Anahtar deposu parolasını girin:
+Cannot open the keystore with this password	Anahtar deposu bu parolayla açılamıyor
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Google Play’e göndermek için ruvo.config.ts içinde signing.android.serviceAccount ayarlayın
+Enter the path of the Google Play service account JSON file:	Google Play hizmet hesabı JSON dosyasının yolunu girin:
+Cannot run java. Install a JDK	java çalıştırılamıyor. Bir JDK kurun
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	Yükleme başarısız. Önce Play Console’da uygulamayı oluşturun ve hizmet hesabına yayınlama izni verin
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity ve signing.ios.provisioningProfile değerlerinin ikisini de ayarlayın veya otomatik imzalama için ikisini de boş bırakın
+No answer was entered	Hiçbir yanıt girilmedi

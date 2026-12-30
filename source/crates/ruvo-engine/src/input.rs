@@ -1,5 +1,6 @@
 //! ポインター、キーの処理。クリック、長押し、スクロールの始まり、フォーカスを判断する。
 
+mod context_menu;
 mod control;
 mod drag;
 mod focus;
@@ -9,6 +10,8 @@ mod hover;
 mod keyboard;
 mod press;
 mod release;
+
+pub use context_menu::ContextMenu;
 
 use crate::css::style::Display;
 use crate::engine::Engine;

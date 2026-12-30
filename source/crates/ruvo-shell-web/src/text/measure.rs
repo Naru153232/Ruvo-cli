@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ruvo_platform::TextStyle;
+use ruvo_platform::{FontFace, TextStyle};
 
 use super::font_file::FontFile;
 
@@ -53,6 +53,9 @@ pub struct FontMetrics {
 
 /// 文字を実際に計測するもの。テストでは固定幅の代役を使う。
 pub trait Measure {
+	/// 計測と描画で使い回す書式の番号を手放す。登録済みの書体は残す。
+	fn reset_ids(&self) {}
+
 	/// 改行を含まない文字列の幅を返す。
 	fn width(&self, font: &FontKey, letter_spacing: f32, text: &str) -> f32;
 
@@ -65,6 +68,18 @@ pub trait Measure {
 	/// ファイルごとの番号を付けて登録する。0 はホストが直接追加した書体。
 	fn add_font_for(&self, _key: u32, file: &FontFile, bytes: &[u8]) -> Result<(), String> {
 		self.add_font(file, bytes)
+	}
+
+	/// `@font-face` の別名で登録する。`file` がなければ `local` の名前の端末の書体を使う。
+	fn add_face(
+		&self,
+		_key: u32,
+		_face: &FontFace,
+		_file: Option<&FontFile>,
+		_bytes: &[u8],
+		_local: &str,
+	) -> Result<(), String> {
+		Err("@font-face is not supported".to_owned())
 	}
 
 	/// 一覧から外れたファイルの書体を取り除く。
@@ -100,6 +115,20 @@ impl<M: Measure> CachedMeasure<M> {
 		Ok(())
 	}
 
+	/// `@font-face` を加え、古いフォントで測った結果を捨てる。
+	pub fn add_face(
+		&self,
+		key: u32,
+		face: &FontFace,
+		file: Option<&FontFile>,
+		bytes: &[u8],
+		local: &str,
+	) -> Result<(), String> {
+		self.inner.add_face(key, face, file, bytes, local)?;
+		self.clear();
+		Ok(())
+	}
+
 	/// 書体を取り除き、古い幅と高さを捨てる。
 	pub fn release_fonts(&self, keys: &[u32]) {
 		self.inner.release_fonts(keys);
@@ -108,6 +137,7 @@ impl<M: Measure> CachedMeasure<M> {
 
 	/// 覚えた結果をすべて捨てる。
 	pub fn clear(&self) {
+		self.inner.reset_ids();
 		self.widths.borrow_mut().clear();
 		self.metrics.borrow_mut().clear();
 		*self.width_count.borrow_mut() = 0;
@@ -154,6 +184,10 @@ impl<M: Measure> CachedMeasure<M> {
 
 		if let Some(metrics) = self.metrics.borrow().get(&key) {
 			return *metrics;
+		}
+
+		if self.metrics.borrow().len() >= MAX_CACHED_WIDTHS {
+			self.clear();
 		}
 
 		let metrics = self.inner.metrics(&key);

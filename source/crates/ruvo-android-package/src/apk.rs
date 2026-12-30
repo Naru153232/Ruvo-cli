@@ -12,7 +12,7 @@ use std::process::Command;
 use crate::{Abi, AndroidSdk, MIN_SDK, PackageError, elf, keystore, tool};
 
 /// ネイティブライブラリの選択に合わせて Java 側の OS 呼び出しも切り替える。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy)]
 pub struct AppFeatures {
 	pub storage: bool,
 	pub haptics: bool,
@@ -55,6 +55,10 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 
 	if features.web_view || features.pdf {
 		files.push(pages.join("PageOverlays.java"));
+	}
+
+	if features.share || features.picker {
+		files.push(services.join("PendingActivity.java"));
 	}
 
 	[
@@ -630,4 +634,60 @@ pub(crate) fn find_files(folder: &Path, extension: &str) -> Result<Vec<PathBuf>,
 
 	found.sort();
 	Ok(found)
+}
+
+#[cfg(test)]
+mod service_tests {
+	use super::*;
+
+	/// 共有とファイル選択を同時に使っても、共通の Java ファイルは一つだけ渡す。
+	#[test]
+	fn includes_pending_activity_only_when_used() {
+		for (share, picker) in [(false, false), (true, false), (false, true), (true, true)] {
+			let features = AppFeatures {
+				share,
+				picker,
+				..AppFeatures::default()
+			};
+			let mut files = Vec::new();
+
+			service_factories(Path::new("shell/java"), features, &mut files);
+			let count = files
+				.iter()
+				.filter(|path| path.ends_with("PendingActivity.java"))
+				.count();
+
+			assert_eq!(count, usize::from(share || picker));
+		}
+	}
+
+	/// Java の実際の依存関係を、選択だけ・共有だけ・両方の配布構成で調べる。
+	#[test]
+	#[ignore = "Android SDK、NDK と JDK が必要"]
+	fn compiles_activity_services() {
+		let sdk = AndroidSdk::find().unwrap();
+		let shell = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvo-shell-android");
+
+		for (share, picker) in [(false, false), (true, false), (false, true), (true, true)] {
+			let work = tempfile::tempdir().unwrap();
+			let output = work.path().join("output");
+			let features = AppFeatures {
+				share,
+				picker,
+				..AppFeatures::default()
+			};
+
+			fs::create_dir(&output).unwrap();
+			sdk.compile_java(
+				&shell.join("java"),
+				&shell.join("packaged/AppSource.java"),
+				"--release",
+				features,
+				work.path(),
+				&output,
+			)
+			.unwrap();
+			assert!(output.join("classes.dex").is_file());
+		}
+	}
 }

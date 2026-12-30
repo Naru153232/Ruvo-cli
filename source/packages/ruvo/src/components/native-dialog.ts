@@ -1,6 +1,6 @@
 // OS の警告、操作の一覧、メニュー、日付と時刻の選択を開く、部品どうしで共通の処理。アプリは直接使わない。
 import { onAppEvent } from "ruvo/app";
-import { host } from "ruvo/operation";
+import { byteLength, host } from "ruvo/operation";
 
 export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "color";
 
@@ -23,6 +23,8 @@ export type DialogRequest = {
 	input?: DialogInput;
 	/** メニューを出す位置。 */
 	at?: readonly [number, number];
+	/** メニューを出すもとの要素の枠 `[x, y, 幅, 高さ]`。iOS と Android は、OS がこれを避けて位置を決める。 */
+	anchor?: readonly [number, number, number, number];
 	/** 日付(`YYYY-MM-DD`)か時刻(`HH:MM`)の最初の値と範囲、分の刻み。 */
 	moment?: { value: string; min?: string; max?: string; step?: number };
 };
@@ -30,7 +32,40 @@ export type DialogRequest = {
 /** 押したボタンの番号と、入力した文字か、選んだ日付、時刻、色。選ばずに閉じたら `button` は null。 */
 export type DialogAnswer = { button: number | null; text: string };
 
-const answers = new Map<number, (answer: DialogAnswer) => void>();
+type Pending = { sent: boolean; answer: (answer: DialogAnswer) => void };
+const answers = new Map<number, Pending>();
+
+/** 送信前に Engine と同じ単位で上限を確かめる。上限を知らせない旧ホストには従来の値を使う。 */
+function fits(request: DialogRequest): boolean {
+	const limits = host()?.hostInfo?.dialogs;
+	const bytes = limits?.maxTextBytes ?? 16 * 1024;
+	const count = limits?.maxButtons ?? 256;
+	const { title, message, input, moment, buttons } = request;
+
+	if (!Array.isArray(buttons) || buttons.length < 1 || buttons.length > count) {
+		return false;
+	}
+
+	/** 不正なサロゲートを含む文字も、JSON へ変換する前に退ける。 */
+	function valid(text?: string): boolean {
+		try {
+			return text === undefined || (typeof text === "string" && byteLength(text, bytes) <= bytes);
+		} catch {
+			return false;
+		}
+	}
+
+	return [title, message, input?.value, input?.placeholder, moment?.value, moment?.min, moment?.max]
+		.every(valid) && buttons.every((button) => button && valid(button.label));
+}
+
+/** 応答待ちから先に取り除き、再入や遅れて届いた同じ番号の結果を無視する。 */
+function finish(id: number, button: number | null, text: string): void {
+	const pending = answers.get(id);
+
+	answers.delete(id);
+	pending?.answer({ button, text });
+}
 
 /** この種類を OS が表示できるか。 */
 export function hasDialog(kind: DialogKind): boolean {
@@ -53,28 +88,34 @@ export function openDialog(
 	}
 
 	const id = engine.dialogId = (engine.dialogId ?? 0) + 1;
+	const sent = fits(request);
 
-	answers.set(id, answer);
-	engine.commit([["dialog", id, request]]);
+	answers.set(id, { sent, answer });
+
+	if (sent) {
+		engine.commit([["dialog", id, request]]);
+	} else {
+		// 呼び出し元が閉じる関数を受け取ってから、中止したことを一度だけ伝える。
+		queueMicrotask(() => finish(id, null, ""));
+	}
 
 	return () => {
-		if (answers.delete(id)) {
+		if (answers.delete(id) && sent) {
 			engine.commit([["dialog", id, null]]);
 		}
 	};
 }
 
 onAppEvent("dialog", ({ id, button, text }: DialogAnswer & { id: number }) => {
-	const answer = answers.get(id);
-
-	answers.delete(id);
-	answer?.({ button: button ?? null, text: text ?? "" });
+	finish(id, button ?? null, text ?? "");
 });
 
 /** 開発時の再読み込みで前のコードが捨てられるとき、開いた表示も閉じる。 */
 function cleanup(): void {
-	for (const id of answers.keys()) {
-		host()?.commit([["dialog", id, null]]);
+	for (const [id, { sent }] of answers) {
+		if (sent) {
+			host()?.commit([["dialog", id, null]]);
+		}
 	}
 
 	answers.clear();

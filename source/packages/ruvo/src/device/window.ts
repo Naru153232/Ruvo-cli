@@ -1,5 +1,6 @@
 // デスクトップのウィンドウの題名、大きさ、全画面。複数の画面が同時に指定しても混ざらないようにする。
 import { byteLength, DeviceError, host } from "ruvo/operation";
+import { settings } from "ruvo/settings";
 
 export type WindowOptions = {
 	/** 題名。省略するとアプリの名前になる。 */
@@ -16,34 +17,7 @@ const DEFAULTS: Settings = { title: null, width: null, height: null, fullscreen:
 const MAX_TITLE = 256;
 const MAX_SIDE = 16384;
 
-/** 解除されていない指定。後のものを優先する。 */
-const requests: WindowOptions[] = [];
-let sent = DEFAULTS;
-
-/** 有効な指定を項目ごとに重ね、変わったときだけホストに渡す。 */
-function update(): void {
-	const next = { ...DEFAULTS };
-
-	for (const request of requests) {
-		next.title = request.title ?? next.title;
-		next.width = request.width ?? next.width;
-		next.height = request.height ?? next.height;
-		next.fullscreen = request.fullscreen ?? next.fullscreen;
-	}
-
-	const isSame =
-		next.title === sent.title
-		&& next.width === sent.width
-		&& next.height === sent.height
-		&& next.fullscreen === sent.fullscreen;
-
-	if (isSame) {
-		return;
-	}
-
-	sent = next;
-	host()?.commit([["window", 0, next]]);
-}
+const register = settings("window", DEFAULTS);
 
 /** 一行で表示できる長さの題名か。 */
 export function isTitle(title: unknown): title is string {
@@ -82,25 +56,6 @@ export const Window = {
 	 * `useEffect` から返せば、その部品を表示している間だけ有効になる。
 	 */
 	apply(options: WindowOptions): () => void {
-		const request = validated(options);
-
-		requests.push(request);
-		update();
-
-		return () => {
-			const index = requests.indexOf(request);
-
-			if (index >= 0) {
-				requests.splice(index, 1);
-				update();
-			}
-		};
+		return register(validated(options));
 	},
 };
-
-/** 開発時の再読み込みで前のコードが捨てられるとき、ウィンドウの設定も初めに戻す。 */
-function cleanup(): void {
-	requests.length = 0;
-	update();
-}
-host()?.onDispose?.(cleanup);

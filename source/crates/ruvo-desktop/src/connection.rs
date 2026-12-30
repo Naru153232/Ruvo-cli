@@ -45,6 +45,11 @@ impl Connection {
 		self.link.clone()
 	}
 
+	/// エラーの画面の「再読み込み」を開発サーバーに伝える。
+	pub fn request_reload(&self) {
+		self.link.send(&ruvo_protocol::EngineMessage::Reload);
+	}
+
 	/// 届いた出来事を1つ取り出す。待たない。
 	pub fn take_event(&self) -> Option<LinkEvent> {
 		self.events.try_recv().ok()

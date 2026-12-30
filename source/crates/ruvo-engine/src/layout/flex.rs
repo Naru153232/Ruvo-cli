@@ -2,6 +2,8 @@
 //!
 //! ブロックは、伸び縮みしない縦のFlexboxとして扱う。余白の相殺はしない。
 
+mod float;
+
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -21,6 +23,7 @@ const SUB_SHIFT: f32 = 0.2;
 const SUPER_SHIFT: f32 = 1.0 / 3.0;
 
 /// 並べ方。長さは主軸(並べる向き)と交差軸で表す。
+#[derive(Clone, Copy)]
 struct Flow {
 	row: bool,
 	reverse: bool,
@@ -29,6 +32,8 @@ struct Flow {
 	block: bool,
 	/// ブロックの子に `inline-block` などがあり、行に並べる。
 	lines: bool,
+	/// 縦に並べる子の高さを、位置を決めるときまで調べない。
+	deferred: bool,
 	wrap: Wrap,
 	justify: Justify,
 	align_content: Justify,
@@ -144,6 +149,7 @@ impl Flow {
 			rtl,
 			block,
 			lines: false,
+			deferred: false,
 			wrap: if block { Wrap::NoWrap } else { style.wrap },
 			justify: if block {
 				Justify::Start
@@ -163,6 +169,20 @@ impl Flow {
 			min_height: (constraint.min_height - edges.y()).max(0.0),
 			max_height: (constraint.max_height - edges.y()).max(0.0),
 		}
+	}
+
+	/// ブロックの子を、文章と同じように行に並べる指定にする。
+	fn set_lines(&mut self, align: TextAlign) {
+		self.row = true;
+		self.lines = true;
+		self.wrap = Wrap::Wrap;
+		self.align_items = Align::Baseline;
+		self.align_content = Justify::Start;
+		self.justify = match align {
+			TextAlign::Center => Justify::Center,
+			TextAlign::End => Justify::End,
+			_ => Justify::Start,
+		};
 	}
 
 	/// 主軸の番号を返す。0は横、1は縦。
@@ -243,16 +263,7 @@ impl Layouter<'_> {
 		let mut flow = Flow::new(&style.layout, style.text.rtl, constraint, edges);
 
 		if flow.block && self.has_inline_box(id) {
-			flow.row = true;
-			flow.lines = true;
-			flow.wrap = Wrap::Wrap;
-			flow.align_items = Align::Baseline;
-			flow.align_content = Justify::Start;
-			flow.justify = match style.text.align {
-				TextAlign::Center => Justify::Center,
-				TextAlign::End => Justify::End,
-				_ => Justify::Start,
-			};
+			flow.set_lines(style.text.align);
 		}
 
 		let mut children = self.prepare(id, &flow);
@@ -428,7 +439,7 @@ impl Layouter<'_> {
 			child.cross = self.column_width(id, &child, flow);
 		}
 
-		if explicit.is_none() {
+		if explicit.is_none() && !flow.deferred {
 			child.base = match flow.lines {
 				true => {
 					let available = (flow.width() - sum(child.main_margin)).max(0.0);
@@ -880,6 +891,23 @@ impl Layouter<'_> {
 		inner: [Option<f32>; 2],
 	) -> Bounds {
 		let output = self.item_height(id, item, style, (rect.width, height), inner, Pass::Place);
+
+		if matches!(item, Item::Node(_)) {
+			rect.height = output.height;
+		}
+
+		self.settle_item(id, item, style, rect, inner)
+	}
+
+	/// 中身を配置し終えた子の位置を決め、余白まで含めた範囲を返す。
+	fn settle_item(
+		&mut self,
+		id: NodeId,
+		item: Item,
+		style: &LayoutStyle,
+		mut rect: Rect,
+		inner: [Option<f32>; 2],
+	) -> Bounds {
 		let margin = |side: usize| {
 			style.margin[side].map_or(0.0, |margin| margin.resolve(inner[0].unwrap_or(0.0)))
 		};
@@ -897,7 +925,6 @@ impl Layouter<'_> {
 		match item {
 			Item::Run(index) => self.node(id).layout.runs[index].rect = rect,
 			Item::Node(node) => {
-				rect.height = output.height;
 				(rect.x, rect.y) = relative_offset(style, rect, inner);
 				self.node(node).layout.rect = rect;
 			}

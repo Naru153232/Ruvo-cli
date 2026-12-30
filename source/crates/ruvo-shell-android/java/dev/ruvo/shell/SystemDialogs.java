@@ -50,7 +50,13 @@ final class SystemDialogs {
 	private long current;
 	/** 開いている表示を閉じる処理。 */
 	private Runnable close;
+	/** Engine が開発用の診断だけに使う番号。 */
+	private static final long DIAGNOSTIC = 0xffff_ffffL;
+	/** 中止を受けた SDK が続けて開く警告は、診断を閉じるまで待たせる。 */
+	private long waiting;
+	private String next;
 
+	/** UI スレッドで応答を受け渡す。 */
 	SystemDialogs(RuvoView view, Handler handler) {
 		this.view = view;
 		this.handler = handler;
@@ -58,38 +64,82 @@ final class SystemDialogs {
 
 	/** Engine の処理が終わってから開く。 */
 	void open(String json) {
+		handler.post(() -> show(json));
+	}
+
+	/** 診断によって閉じる警告にも、中止の応答を一度だけ返す。 */
+	private void show(String json) {
+		try {
+			JSONObject request = new JSONObject(json);
+			long id = request.getLong("id");
+
+			if (current == DIAGNOSTIC && id != DIAGNOSTIC) {
+				if (waiting != 0) {
+					view.dialogAnswered(waiting, -1, "");
+				}
+
+				waiting = id;
+				next = json;
+				return;
+			}
+
+			if (current != 0) {
+				long previous = current;
+
+				// dismiss に伴う同期・非同期の通知よりも先に番号を外す。
+				dismiss(previous);
+
+				if (previous != DIAGNOSTIC) {
+					view.dialogAnswered(previous, -1, "");
+				}
+			}
+
+			current = id;
+
+			switch (request.getString("kind")) {
+				case "menu":
+					openMenu(request);
+					break;
+				case "date":
+					openDate(request);
+					break;
+				case "time":
+					openTime(request);
+					break;
+				default:
+					openAlert(request);
+			}
+		} catch (JSONException broken) {
+			throw new IllegalStateException(broken);
+		}
+	}
+
+	/** 答えを待たずに閉じる。待機中の警告も同じ番号で取り消せる。 */
+	void cancel(long id) {
 		handler.post(() -> {
-			try {
-				JSONObject request = new JSONObject(json);
+			if (waiting == id) {
+				waiting = 0;
+				next = null;
+			} else if (current == id) {
+				dismiss(id);
 
-				if (current != 0) {
-					dismiss(current);
+				// 診断の差し替えでは、閉じる依頼の直後に新しい診断を開く依頼が届く。
+				if (next != null) {
+					handler.post(this::resume);
 				}
-
-				current = request.getLong("id");
-
-				switch (request.getString("kind")) {
-					case "menu":
-						openMenu(request);
-						break;
-					case "date":
-						openDate(request);
-						break;
-					case "time":
-						openTime(request);
-						break;
-					default:
-						openAlert(request);
-				}
-			} catch (JSONException broken) {
-				throw new IllegalStateException(broken);
 			}
 		});
 	}
 
-	/** 答えを待たずに閉じる。 */
-	void cancel(long id) {
-		handler.post(() -> dismiss(id));
+	/** 診断を閉じた後、待っていた警告を一度だけ開く。 */
+	private void resume() {
+		if (current == 0 && next != null) {
+			String json = next;
+
+			waiting = 0;
+			next = null;
+			show(json);
+		}
 	}
 
 	/** 開いている表示を、アプリに答えずに閉じる。 */
@@ -117,8 +167,10 @@ final class SystemDialogs {
 		current = 0;
 		close = null;
 		view.dialogAnswered(id, button, text);
+		resume();
 	}
 
+	/** 現在の配色が暗いかを調べる。 */
 	private boolean isDark() {
 		return (view.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
 				== Configuration.UI_MODE_NIGHT_YES;
@@ -198,8 +250,18 @@ final class SystemDialogs {
 
 		AlertDialog dialog = builder.create();
 
-		dialog.setOnDismissListener((closed) -> answer(id, -1, typed(field)));
-		close = dialog::dismiss;
+		Runnable dismiss = () -> {
+			dialog.setOnDismissListener(null);
+			dialog.dismiss();
+		};
+
+		close = dismiss;
+		dialog.setOnDismissListener((closed) -> {
+			// 診断の差し替えでは新旧の番号が同じなので、表示自体も照合する。
+			if (close == dismiss) {
+				answer(id, -1, typed(field));
+			}
+		});
 		dialog.show();
 
 		for (int at = 0; !listed && at < buttons.length(); at++) {
@@ -374,6 +436,17 @@ final class SystemDialogs {
 
 		place.leftMargin = view.getLeft() + Math.round((float) at.optDouble(0, 0) * density);
 		place.topMargin = view.getTop() + Math.round((float) at.optDouble(1, 0) * density);
+
+		// 元の要素の枠があれば重ねて置き、上下どちらに出すかは OS に任せる。
+		JSONArray rect = request.optJSONArray("anchor");
+
+		if (rect != null) {
+			place.leftMargin = view.getLeft() + Math.round((float) rect.optDouble(0) * density);
+			place.topMargin = view.getTop() + Math.round((float) rect.optDouble(1) * density);
+			place.width = Math.max(Math.round((float) rect.optDouble(2) * density), 1);
+			place.height = Math.max(Math.round((float) rect.optDouble(3) * density), 1);
+		}
+
 		parent.addView(anchor, place);
 
 		PopupMenu popup = new PopupMenu(theme(), anchor, Gravity.START);
@@ -418,6 +491,8 @@ final class SystemDialogs {
 
 	/** 画面が終わるときに、残った表示を閉じる。 */
 	void closeAll() {
+		waiting = 0;
+		next = null;
 		dismiss(current);
 	}
 }

@@ -21,6 +21,8 @@ use crate::{Diagnostic, PublicEnv, barrel, diagnostics, keys, module};
 pub(crate) struct Import {
 	pub specifier: String,
 	pub id: String,
+	/// 再公開をたどった先で読む名前。同じファイルでも、別の名前なら変換結果が変わる。
+	pub exported: Option<Box<str>>,
 }
 
 pub(crate) struct Script {
@@ -37,17 +39,25 @@ pub(crate) struct Script {
 
 /// entry 以外のモジュールを変換する。
 pub(crate) fn compile(root: &Path, id: &str, source: &str) -> Result<Script, Vec<Diagnostic>> {
-	compile_as(root, id, source, false, &PublicEnv::new())
+	compile_as(
+		&barrel::Sources::new(root),
+		id,
+		source,
+		false,
+		&PublicEnv::new(),
+	)
 }
 
 /// `entry` は default export がアプリになるモジュール。
 pub(crate) fn compile_as(
-	root: &Path,
+	sources: &barrel::Sources,
 	id: &str,
 	original: &str,
 	entry: bool,
 	env: &PublicEnv,
 ) -> Result<Script, Vec<Diagnostic>> {
+	let root = sources.root.as_path();
+
 	if is_json(id) {
 		return crate::json::compile(id, original);
 	}
@@ -126,12 +136,12 @@ pub(crate) fn compile_as(
 	}
 
 	crate::sdk::split_imports(&allocator, &mut program);
-	crate::barrel::split_imports(&allocator, root, id, &mut program);
+	crate::barrel::split_imports(&allocator, sources, id, &mut program);
 	// 公開値はアプリ自身のコードだけに入れる。SDK と依存パッケージには渡さない。
 	let env = (!barrel::is_package(id) && !root.as_os_str().is_empty()).then_some(env);
 	let (mut imports, expressions) = rewrite_imports(
 		&allocator,
-		root,
+		sources,
 		id,
 		&at,
 		required.as_ref(),
@@ -179,7 +189,7 @@ pub(crate) fn compile_as(
 /// import の指定子を解決先の id に置き換え、別に送る CSS の import は取り除く。
 fn rewrite_imports<'a>(
 	allocator: &'a Allocator,
-	root: &Path,
+	sources: &barrel::Sources,
 	id: &str,
 	at: &dyn Fn(usize, String) -> Diagnostic,
 	required: Option<&HashSet<u32>>,
@@ -197,27 +207,28 @@ fn rewrite_imports<'a>(
 
 		// `barrel` が分けた import では、依存先での名前も `module` に渡す。
 		let found = match specifier.split_once(barrel::MARK) {
-			Some((from, name)) => barrel::locate(root, id, from, name).map(|target| {
+			Some((from, name)) => barrel::locate(sources, id, from, name).map(|target| {
 				let source = format!("{}{}{}", target.id, barrel::MARK, target.name);
 
-				(target.id, source)
+				(target.id, source, Some(target.name.into_boxed_str()))
 			}),
-			None => resolve(root, id, &specifier)
+			None => resolve(&sources.root, id, &specifier)
 				.or_else(|error| {
 					(optional && barrel::is_package(id))
 						.then(|| crate::builtins::MISSING.to_string())
 						.ok_or(error)
 				})
-				.map(|target| (target.clone(), target)),
+				.map(|target| (target.clone(), target, None)),
 		};
 
 		match found {
-			Ok((target, source)) => {
+			Ok((target, source, exported)) => {
 				literal.value = allocator.alloc_str(&source).into();
 				literal.raw = None;
 				imports.push(Import {
 					specifier,
 					id: target.clone(),
+					exported,
 				});
 				Some(target)
 			}

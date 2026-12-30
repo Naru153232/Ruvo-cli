@@ -9,7 +9,7 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["svg", "storage", "files", "haptics", "notifications", "camera", "location", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "audio", "video", "ruvo-services-apple/development", "dep:ruvo-dev-client"]
+development = ["svg", "storage", "files", "haptics", "notifications", "camera", "location", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "audio", "video", "widgets", "ruvo-services-apple/development", "dep:ruvo-dev-client"]
 packaged = []
 # SVG の素材を含むアプリだけに入れる。
 svg = ["dep:ruvo-svg"]
@@ -32,7 +32,7 @@ audio = ["media"]
 video = ["media", "ruvo-media-apple/video"]
 # 音声と動画で共用する再生処理。直接は指定しない。
 media = ["dep:ruvo-media-apple"]
-# 同梱版だけが使う。開発版は全アプリで共用するため含めない。
+# 開発版にも入れる。表示する拡張機能は、ウィジェットを持つアプリの開発用アプリだけに入る。
 widgets = ["dep:ruvo-widgets-apple"]
 storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
 files = ["dep:ruvo-storage", "ruvo-storage/files"]

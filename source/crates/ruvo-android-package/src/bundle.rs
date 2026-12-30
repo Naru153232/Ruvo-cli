@@ -13,13 +13,15 @@ use crate::{AndroidSdk, ApkInputs, LIBRARY_FILE, PackageError, PackagedApp, elf,
 /// 共有ライブラリを展開せず、16 KB に整列して読み込ませる指定。
 const CONFIG: &str = r#"{"optimizations":{"uncompressNativeLibraries":{"enabled":true,"alignment":"PAGE_ALIGNMENT_16K"}}}"#;
 
-/// アップロード鍵の指定。合言葉は環境変数の名前で受け取り、値は扱わない。
+/// アップロード鍵の指定。合言葉は引数にせず、環境変数で jarsigner に渡す。
 #[derive(Debug, Clone, Copy)]
 pub struct BundleSigning<'a> {
 	pub keystore: &'a Path,
 	pub alias: &'a str,
 	pub store_password_env: &'a str,
 	pub key_password_env: &'a str,
+	/// 呼び出し元の環境変数にないキーストアの合言葉。`store_password_env` に入れる。
+	pub password: Option<&'a str>,
 }
 
 impl AndroidSdk {
@@ -155,9 +157,15 @@ impl AndroidSdk {
 			"bundletool (set RUVO_BUNDLETOOL to the jar location)",
 			&mut command,
 		)?;
+		let mut jarsigner = Command::new(self.java_tool("jarsigner"));
+
+		if let Some(password) = signing.password {
+			jarsigner.env(signing.store_password_env, password);
+		}
+
 		tool::run(
 			"jarsigner",
-			Command::new(self.java_tool("jarsigner"))
+			jarsigner
 				.arg("-keystore")
 				.arg(signing.keystore)
 				.args(["-storepass:env", signing.store_password_env])

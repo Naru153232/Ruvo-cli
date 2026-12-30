@@ -10,8 +10,9 @@
  * 表示状態を監視する。同じ状態を続けて通知しない。
  *
  * @param {(active: boolean) => void} onChange 表示中なら true
+ * @param {AbortSignal} [signal] ホスト停止時に監視を終える
  */
-export function watchLifecycle(onChange) {
+export function watchLifecycle(onChange, signal) {
 	let active = document.visibilityState === "visible";
 	/**
 	 * 変わったときだけ通知する。
@@ -27,8 +28,13 @@ export function watchLifecycle(onChange) {
 
 	document.addEventListener("visibilitychange", () => {
 		change(document.visibilityState === "visible");
-	});
+	}, { signal });
 	// ページの保存と復元では visibilitychange が届かないブラウザがある。
-	window.addEventListener("pagehide", () => change(false));
-	window.addEventListener("pageshow", () => change(document.visibilityState === "visible"));
+	window.addEventListener("pagehide", () => change(false), { signal });
+	window.addEventListener("pageshow", () => change(document.visibilityState === "visible"), { signal });
+
+	// バックグラウンドで開いたタブは、復帰するまで変化が届かない。
+	if (!signal?.aborted) {
+		onChange(active);
+	}
 }

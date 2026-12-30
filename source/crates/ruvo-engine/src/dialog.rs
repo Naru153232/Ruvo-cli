@@ -4,13 +4,19 @@ use ruvo_platform::{
 	DialogAnswer, DialogButton, DialogInput, DialogKind, DialogMoment, DialogRequest, DialogRole,
 	JsEngine, Platform, TextSystem, parse_date, parse_time,
 };
+use ruvo_protocol::{EngineMessage, msg};
 use serde_json::{Value, json};
 
 use crate::Engine;
 
 /// ボタンの数と、1つの文字列の大きさの上限。
-const MAX_BUTTONS: usize = 256;
-const MAX_TEXT: usize = 16 * 1024;
+pub(super) const MAX_BUTTONS: usize = 256;
+pub(super) const MAX_TEXT: usize = 16 * 1024;
+
+/// 開発時のエラーの警告に使う番号。SDK の番号は小さい値から数えるので重ならない。
+pub(super) const DIAGNOSTIC_ID: u32 = u32::MAX;
+/// 警告に出すエラーの文字数の上限。全文はターミナルに出る。
+const MAX_DIAGNOSTIC: usize = 4000;
 
 /// すべての値が正しい依頼だけを受け付ける。1つでも形が違えば `None`。
 pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
@@ -48,6 +54,15 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 		at: match value.get("at") {
 			None | Some(Value::Null) => None,
 			Some(at) => Some([side(at.get(0)?)?, side(at.get(1)?)?]),
+		},
+		anchor: match value.get("anchor") {
+			None | Some(Value::Null) => None,
+			Some(rect) => Some([
+				side(rect.get(0)?)?,
+				side(rect.get(1)?)?,
+				side(rect.get(2)?)?,
+				side(rect.get(3)?)?,
+			]),
 		},
 		moment: match kind {
 			DialogKind::Date => moment(value.get("moment")?, parse_date)?,
@@ -121,12 +136,76 @@ fn side(value: &Value) -> Option<f32> {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 警告、操作の一覧、メニューを利用者が閉じたことを伝える。ボタンの押下と同じく扱う。
 	pub fn answer_dialog(&mut self, id: u32, answer: DialogAnswer) {
+		if id == DIAGNOSTIC_ID {
+			// 1つ目が再読み込み。閉じた内容は覚えておき、同じエラーは出し直さない。
+			if answer.button == Some(0) {
+				self.diagnostic = None;
+				self.platform.send(EngineMessage::Reload);
+			}
+
+			return;
+		}
+
 		self.emit(
 			0,
 			"dialog",
 			json!({ "id": id, "button": answer.button, "text": answer.text }),
 		);
 		self.settle();
+	}
+
+	/// ホストがたまった依頼を取り出す前に呼ぶ。エラーを OS の警告で出せる端末では、
+	/// ここで警告を開閉し、ホストには自分の表示を消すよう返す。出せなければそのまま返す。
+	pub fn present_diagnostic(
+		&mut self,
+		update: Option<Result<(), String>>,
+	) -> Option<Result<(), String>> {
+		if !self.platform.dialog_support().alert {
+			return update;
+		}
+
+		update.map(|result| {
+			self.show_diagnostic(result.err());
+			Ok(())
+		})
+	}
+
+	/// 「再読み込み」と「閉じる」のある警告でエラーを出す。`None` なら閉じる。
+	fn show_diagnostic(&mut self, message: Option<String>) {
+		if self.diagnostic == message {
+			return;
+		}
+
+		if self.diagnostic.is_some() {
+			self.platform.close_dialog(DIAGNOSTIC_ID);
+		}
+
+		self.diagnostic.clone_from(&message);
+		let Some(message) = message else {
+			return;
+		};
+		let button = |label: &str, role| DialogButton {
+			label: label.to_owned(),
+			role,
+			disabled: false,
+			checked: false,
+		};
+
+		self.platform.open_dialog(DialogRequest {
+			id: DIAGNOSTIC_ID,
+			kind: DialogKind::Alert,
+			title: msg!("diagnostic.title").to_owned(),
+			message: message.chars().take(MAX_DIAGNOSTIC).collect(),
+			buttons: vec![
+				button(msg!("diagnostic.reload"), DialogRole::Normal),
+				button(msg!("diagnostic.dismiss"), DialogRole::Cancel),
+			],
+			cancelable: true,
+			input: None,
+			at: None,
+			anchor: None,
+			moment: DialogMoment::default(),
+		});
 	}
 }
 

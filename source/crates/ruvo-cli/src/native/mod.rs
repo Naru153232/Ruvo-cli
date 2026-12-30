@@ -27,7 +27,7 @@ use ruvo_compiler::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::config::Config;
+use crate::config::{Config, Widget};
 use crate::platform::Platform;
 
 /// 位置を使うモジュール。地図に今の位置を出す処理を入れるかを決める。
@@ -44,6 +44,10 @@ pub struct NativeCode {
 	/// 設定で Info.plist に足す項目。開発用のアプリにも書く。
 	pub ios_info_plist: serde_json::Map<String, serde_json::Value>,
 	pub macos_info_plist: serde_json::Map<String, serde_json::Value>,
+	/// 開発用のアプリに登録するウィジェット。配布版は `CompiledApp` から読む。
+	pub widgets: Vec<Widget>,
+	/// ウィジェットに出すアプリの名前。
+	pub name: String,
 }
 
 /// 開発用のアプリに書く Info.plist の項目。infoPlist の指定は、説明の置き換えより優先する。
@@ -94,6 +98,8 @@ impl NativeCode {
 			location: false,
 			ios_info_plist: development_plist(root, Platform::Ios)?,
 			macos_info_plist: development_plist(root, Platform::Macos)?,
+			widgets: Vec::new(),
+			name: String::new(),
 		};
 
 		for id in ids {
@@ -178,6 +184,12 @@ impl NativeCode {
 		// 成果物の場所には、エンジンのソースから求めたキーが含まれる。
 		feed(artifact.as_os_str().as_encoded_bytes());
 		feed(&[u8::from(self.location)]);
+
+		feed(self.name.as_bytes());
+
+		for widget in &self.widgets {
+			feed(format!("{widget:?}").as_bytes());
+		}
 
 		for name in self.modules.names() {
 			feed(name.as_bytes());

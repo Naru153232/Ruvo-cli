@@ -222,7 +222,7 @@ mod tests {
 			assert_eq!(suggest(wrong).as_deref(), Some(right), "{wrong}");
 		}
 
-		assert_eq!(suggest("float"), None);
+		assert_eq!(suggest("column-count"), None);
 	}
 
 	/// 値、セレクター、@ ルールはそれぞれ別のコードにする。
@@ -230,8 +230,8 @@ mod tests {
 	fn codes_by_kind() {
 		for (css, code) in [
 			("text { color: banana; }", "RUVO-CSS-002"),
-			("text::before { color: red; }", "RUVO-CSS-003"),
-			("@font-face { font-family: a; }", "RUVO-CSS-004"),
+			("text::first-line { color: red; }", "RUVO-CSS-003"),
+			("@page { margin: 0; }", "RUVO-CSS-004"),
 		] {
 			let found = check(css);
 

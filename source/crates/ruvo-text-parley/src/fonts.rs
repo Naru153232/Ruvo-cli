@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 use parley::GenericFamily;
-use parley::fontique::{Blob, Collection, Script};
-use ruvo_platform::{TextSystem, msg};
+use parley::fontique::{
+	Blob, Collection, FontInfoOverride, FontStyle, FontWeight, FontWidth, Script, UnicodeRangeSet,
+};
+use ruvo_platform::{FontFace, FontFaceSource, TextSystem, msg};
 
 use super::ParleyText;
 
@@ -18,6 +20,8 @@ pub(super) struct Registered {
 	data: Blob<u8>,
 	names: Vec<String>,
 	owners: Vec<u32>,
+	/// `@font-face` で登録したときの指定。
+	face: Option<FontFace>,
 }
 
 impl ParleyText {
@@ -30,7 +34,7 @@ impl ParleyText {
 		if let Some(file) = self
 			.registered
 			.iter_mut()
-			.find(|file| file.data.data() == bytes.as_slice())
+			.find(|file| file.face.is_none() && file.data.data() == bytes.as_slice())
 		{
 			if !file.owners.contains(&key) {
 				file.owners.push(key);
@@ -46,8 +50,49 @@ impl ParleyText {
 			data,
 			names: names.clone(),
 			owners: vec![key],
+			face: None,
 		});
 		Ok(names)
+	}
+
+	/// `@font-face` の書体を別名で登録する。文字の代替候補には加えない。
+	pub(super) fn register_face(
+		&mut self,
+		key: u32,
+		face: &FontFace,
+		source: FontFaceSource<'_>,
+	) -> Result<(), String> {
+		let data = match source {
+			FontFaceSource::Data(bytes) => Blob::new(bytes.clone()),
+			FontFaceSource::Local(name) => self.local_font(name, face)?,
+		};
+
+		install_face(&mut self.fonts.collection, data.clone(), face)?;
+		self.registered.push(Registered {
+			data,
+			names: Vec::new(),
+			owners: vec![key],
+			face: Some(face.clone()),
+		});
+		Ok(())
+	}
+
+	/// `local()` の名前の書体のうち、指定の太さと傾きに近いファイルを読む。名前は書体名で探す。
+	fn local_font(&mut self, name: &str, face: &FontFace) -> Result<Blob<u8>, String> {
+		let missing = || format!("local(\"{name}\") is not installed");
+		let family = (self.fonts.collection.family_by_name(name)).ok_or_else(missing)?;
+		let style = match face.italic {
+			Some(true) => FontStyle::Italic,
+			_ => FontStyle::Normal,
+		};
+		let weight =
+			(face.weight).map_or(FontWeight::NORMAL, |(low, _)| FontWeight::new(low.into()));
+		let font = (family.match_index(FontWidth::NORMAL, style, weight, false))
+			.and_then(|index| family.fonts().get(index))
+			.ok_or_else(missing)?;
+
+		font.load(Some(&mut self.fonts.source_cache))
+			.ok_or_else(missing)
 	}
 
 	/// 最後の参照が消えたら、OS の書体を維持したまま登録順に一覧と代替候補を作り直す。
@@ -68,9 +113,47 @@ impl ParleyText {
 
 		for file in &self.registered {
 			// 登録済みの不変のデータだけなので、以前と同じ書体を取り出せる。
-			let _ = install(&mut self.fonts.collection, file.data.clone());
+			let collection = &mut self.fonts.collection;
+			let _ = match &file.face {
+				Some(face) => install_face(collection, file.data.clone(), face),
+				None => install(collection, file.data.clone()).map(drop),
+			};
 		}
 	}
+}
+
+/// ファイル内の書体を、`@font-face` の別名と指定で登録する。
+///
+/// まとめたファイル (TTC) は、書体ごとの太さと傾きが失われないように名前だけを置き換える。
+fn install_face(
+	collection: &mut Collection,
+	bytes: Blob<u8>,
+	face: &FontFace,
+) -> Result<(), String> {
+	let single = !bytes.data().starts_with(b"ttcf");
+	let range = (!face.unicode_range.is_empty())
+		.then(|| UnicodeRangeSet::new(face.unicode_range.iter().map(|&(low, high)| low..=high)));
+	// 太さの範囲は可変フォントのためのもので、ファイルの軸に任せる。
+	let weight = (face.weight)
+		.filter(|(low, high)| single && low == high)
+		.map(|(low, _)| FontWeight::new(low.into()));
+	let style = (face.italic.filter(|_| single)).map(|italic| match italic {
+		true => FontStyle::Italic,
+		false => FontStyle::Normal,
+	});
+	let info = FontInfoOverride {
+		family_name: Some(&face.family),
+		weight,
+		style,
+		unicode_range: range.as_ref(),
+		..FontInfoOverride::default()
+	};
+
+	if collection.register_fonts(bytes, Some(info)).is_empty() {
+		return Err(msg!("font.unreadable").to_owned());
+	}
+
+	Ok(())
 }
 
 /// ファイル内の全書体を登録し、名前の一覧を返す。

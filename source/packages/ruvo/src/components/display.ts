@@ -105,14 +105,20 @@ function hue(name: string): number {
 
 /** 人や団体を、丸い画像か頭文字で示す。 */
 export const Avatar: Component<AvatarProps> = (props) => {
-	const { src, name, size = 40, color, class: given, className, style, ...rest } = props;
+	const { src, name, size, color, class: given, className, style, ...rest } = props;
 	const [failed, setFailed] = useState<string | null>(null);
-	const box = {
+	// 指定がない大きさと色は default.css が決め、アプリの CSS で変えられる。
+	const box: Record<string, string> = size === undefined ? {} : {
 		width: `${size}px`,
 		height: `${size}px`,
-		"background-color": color ?? `hsl(${hue(name)}, 55%, 42%)`,
 		"font-size": `${Math.round(size * 0.4)}px`,
 	};
+
+	if (color === undefined) {
+		box["--ruvo-avatar-color"] = `hsl(${hue(name)}, 55%, 42%)`;
+	} else {
+		box["background-color"] = color;
+	}
 
 	return jsx("view", {
 		role: "img",

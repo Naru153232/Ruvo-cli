@@ -1,8 +1,8 @@
 // `ruvo/markdown`。Markdown(CommonMark と GFM、脚注、HTML の一部)を画面の部品で表示する。
 // 見た目の既定値は Engine の default.css の `ruvo-md-*` にあり、アプリの CSS はいつも優先する。
 import { Clipboard } from "ruvo/clipboard";
-import { jsx } from "ruvo/jsx-runtime";
-import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
+import { jsx, withParts } from "ruvo/jsx-runtime";
+import type { Child, Component, ElementProps, Parts, VNode } from "ruvo/jsx-runtime";
 import { Linking } from "ruvo/linking";
 import { highlightCode } from "ruvo/markdown-highlight";
 import { applyHtml } from "ruvo/markdown-html";
@@ -22,7 +22,9 @@ export type {
 	MarkdownOptions,
 } from "ruvo/markdown-parser";
 
-export type MarkdownProps = Omit<ElementProps["view"], "children"> & {
+export type MarkdownProps = Omit<ElementProps["view"], "children"> & Parts<
+	"heading" | "paragraph" | "link" | "code" | "pre" | "preHead" | "lang" | "copy" | "quote" | "list" | "item" | "marker" | "check" | "table" | "row" | "cell" | "rule" | "image"
+> & {
 	/** 表示する Markdown。`children` に文字列で書いてもよい。 */
 	source?: string;
 	children?: string;
@@ -371,3 +373,24 @@ export const Markdown: Component<MarkdownProps> = (props) => {
 		],
 	});
 };
+
+withParts(Markdown, {
+	heading: "ruvo-md-heading",
+	paragraph: "ruvo-md-p",
+	link: "ruvo-md-link",
+	code: "ruvo-md-code",
+	pre: "ruvo-md-pre",
+	preHead: "ruvo-md-pre-head",
+	lang: "ruvo-md-lang",
+	copy: "ruvo-md-copy",
+	quote: "ruvo-md-quote",
+	list: "ruvo-md-list",
+	item: "ruvo-md-item",
+	marker: "ruvo-md-marker",
+	check: "ruvo-md-check",
+	table: "ruvo-md-table",
+	row: "ruvo-md-row",
+	cell: "ruvo-md-cell",
+	rule: "ruvo-md-hr",
+	image: "ruvo-md-image",
+});

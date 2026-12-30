@@ -38,7 +38,7 @@ impl Context {
 		// SAFETY: 自分のウィンドウについて借り、Drop で必ず返す。
 		let handle = unsafe { ImmGetContext(window) };
 
-		(!handle.is_invalid()).then_some(Self { window, handle })
+		(!handle.is_invalid()).then(|| Self { window, handle })
 	}
 
 	/// 文字や属性を読む。`kind` で何を読むかを選ぶ。

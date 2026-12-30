@@ -40,6 +40,37 @@ pub struct TrackList {
 	/// 線の名前。`repeat` の分を除いた番号で、小さい順に並べる。
 	pub names: Vec<LineName>,
 	pub repeat: Option<AutoRepeat>,
+	/// 親の列か行を使う(`subgrid`)なら、足す線の名前。
+	pub subgrid: Option<SubgridNames>,
+}
+
+/// `subgrid` の後に書いた、線ごとの名前。
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SubgridNames {
+	/// `repeat` の分を除いた、線の順の名前。
+	pub lines: Vec<Vec<Rc<str>>>,
+	/// `auto-fill` で繰り返す名前と、`lines` の中の挿入する位置。
+	pub repeat: Option<(usize, Vec<Vec<Rc<str>>>)>,
+}
+
+impl SubgridNames {
+	/// 列か行が `count` 個のときの、線の番号の付いた名前を返す。余った名前は使わない。
+	pub fn names(&self, count: usize) -> Vec<LineName> {
+		let (at, each) = match &self.repeat {
+			Some((at, each)) => (*at, &each[..]),
+			None => (self.lines.len(), &[][..]),
+		};
+		let room = (count + 1).saturating_sub(self.lines.len());
+		let times = room.checked_div(each.len()).unwrap_or(0);
+		let (before, after) = self.lines.split_at(at);
+		let repeated = (0..times).flat_map(|_| each);
+		let lines = before.iter().chain(repeated).chain(after);
+
+		(lines.take(count + 1).enumerate())
+			.flat_map(|(line, names)| names.iter().map(move |name| (line, name.clone())))
+			.take(MAX_NAMES)
+			.collect()
+	}
 }
 
 /// 入るだけ繰り返す列か行。

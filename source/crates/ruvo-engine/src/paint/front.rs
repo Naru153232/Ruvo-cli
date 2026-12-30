@@ -23,6 +23,42 @@ pub struct Candidate {
 	overlays: (usize, usize),
 }
 
+impl Candidate {
+	/// 命令を `at` に `added` 個入れたときに、覚えた範囲を直す。
+	pub(super) fn shift(&mut self, at: usize, added: usize) {
+		if at >= self.all.end {
+			return;
+		}
+
+		// 外枠の直前なら全体をずらす。変形や濃さの指定の内側なら、空だった中身も
+		// 後から入れたガラスの装飾を含む。特に先頭の Backdrop を読み飛ばさない。
+		if at <= self.all.start {
+			self.all.start += added;
+		}
+
+		self.all.end += added;
+
+		if at < self.inner.start {
+			self.inner.start += added;
+		}
+
+		if at <= self.inner.end {
+			self.inner.end += added;
+		}
+	}
+
+	/// 外枠と中身が正しい順に収まり、まだ振り分けていない部分だけを取り出せるか調べる。
+	fn can_separate(&self, painter: &Painter<'_>) -> bool {
+		painter.layers.unrouted_from(self.all.start)
+			&& self.all.start <= self.inner.start
+			&& self.inner.start <= self.inner.end
+			&& self.inner.end <= self.all.end
+			&& self.all.end <= painter.commands.len()
+			&& self.overlays.0 <= self.overlays.1
+			&& self.overlays.1 == painter.overlays.len()
+	}
+}
+
 /// 命令を重ねる順に調べて、`at` で開いている切り抜きの範囲を返す。ほかの効果の中なら `None`。
 fn open_clip(commands: &[Command], screen: Rect) -> Option<Rect> {
 	let mut open: Vec<Option<Rect>> = Vec::new();
@@ -38,6 +74,8 @@ fn open_clip(commands: &[Command], screen: Rect) -> Option<Rect> {
 				open.push(Some(shape.rect));
 			}
 			Command::PushClip(_)
+			| Command::PushClipPath { .. }
+			| Command::PushMask(_)
 			| Command::PushOpacity(_)
 			| Command::PushTransform(_)
 			| Command::PushFilter(_)
@@ -46,6 +84,7 @@ fn open_clip(commands: &[Command], screen: Rect) -> Option<Rect> {
 			| Command::PopOpacity
 			| Command::PopTransform
 			| Command::PopFilter
+			| Command::PopMask
 			| Command::PopProjection => {
 				open.pop();
 			}
@@ -93,7 +132,13 @@ impl Painter<'_> {
 		};
 		let fading = style.paint.opacity < 1.0 && self.tree.moving.contains(&id);
 
-		if (offset == Point::default() && !fading) || !style.paint.filter.is_empty() {
+		// 移動が 0 でも分ける。指で戻し始めた直後も、OS のタブバーより手前に保つ。
+		if (!style.paint.has_transform() && !fading) || !style.paint.filter.is_empty() {
+			return None;
+		}
+
+		// 切り抜きとマスクは OS のレイヤーで表せない。
+		if style.paint.clip_path.is_some() || style.paint.mask.is_some() {
 			return None;
 		}
 
@@ -118,15 +163,15 @@ impl Painter<'_> {
 	}
 }
 
-/// 候補を手前の面に分ける。後に描くものがあるか、OS の表示を含むときは分けない。
+/// 候補を手前の面に分ける。後に描くものがあるか、OS のガラスを含むときは分けない。
+/// 中のほかの OS の表示には、手前の面より上に重ねる印を付ける。
 pub(super) fn separate(painter: &mut Painter<'_>) -> Option<Front> {
 	let found = painter.moving.take()?;
-	let (before, after) = found.overlays;
-	let later = painter.commands[found.all.end..].iter();
 
-	if before != after
-		|| after != painter.overlays.len()
-		|| later.clone().any(|command| drawn(command).is_some())
+	if !found.can_separate(painter)
+		|| painter.commands[found.all.end..]
+			.iter()
+			.any(|command| drawn(command).is_some())
 		|| painter.commands[found.inner.clone()]
 			.iter()
 			.any(reads_below)
@@ -140,9 +185,20 @@ pub(super) fn separate(painter: &mut Painter<'_>) -> Option<Front> {
 	};
 	let screen = Rect::new(0.0, 0.0, size.width, size.height);
 	let clip = open_clip(&painter.commands[..found.all.start], screen)?;
-	let commands = painter.commands[found.inner].to_vec();
 
-	painter.commands.drain(found.all);
+	if !painter.overlays.lift(found.overlays.0) {
+		return None;
+	}
+
+	// 外枠は OS のレイヤーで表す。中身の文字やパスは複製せずに移す。
+	let skip = found.inner.start - found.all.start;
+	let commands = painter
+		.commands
+		.drain(found.all)
+		.skip(skip)
+		.take(found.inner.len())
+		.collect();
+
 	Some(Front {
 		scene: Scene {
 			size,

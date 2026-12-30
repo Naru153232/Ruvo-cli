@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	모두
 Update the ruvo CLI itself to the latest version	ruvo CLI 자체를 최신 버전으로 업데이트
 Another ruvo comes first on PATH, so the version you run does not change	PATH에 다른 ruvo가 먼저 있어 실행되는 버전이 바뀌지 않습니다
 Remove the ones you do not use, then open a new terminal	사용하지 않는 것을 삭제한 뒤 새 터미널을 여세요
+Removed ruvo {} at {}. Using ruvo {} at {}	ruvo {} ({})를 삭제했습니다. ruvo {} ({})를 사용합니다
+Could not remove the old ruvo at {}. Run: {}	{}의 이전 ruvo를 삭제하지 못했습니다. 실행하세요: {}
+If the old version still runs, open a new terminal	이전 버전이 계속 실행되면 새 터미널을 여세요
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	설치했던 방법으로 업데이트하세요: npm install -g, bun add -g, pnpm add -g 또는 yarn global add에 @ruvodev/cli@latest를 지정
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	이 ruvo를 빌드한 Ruvo 소스가 없습니다. cargo uninstall ruvo-cli를 실행한 뒤 npm install -g @ruvodev/cli를 실행하세요
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	{}에서 다음을 실행하세요: git pull, 그다음 cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	잠금 파일을 업데이트할 수 없습�
 Cannot read package.json	package.json을 읽을 수 없습니다
 Private folder inside the project for the JS source map and the file digests of this build	이 빌드의 JS 소스 맵과 파일 해시를 두는, 배포하지 않는 프로젝트 내 폴더
 Choose a --symbols folder outside the output so it is not distributed	배포되지 않도록 --symbols에는 출력 위치 밖의 폴더를 선택하세요
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	r 다시 불러오기, R 앱 다시 시작, c 다시 컴파일, h 도움말, q 종료
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	r 다시 불러오기, R 다시 컴파일 후 앱 다시 시작, c 다시 컴파일, h 도움말, q 종료
 r: reload the screen from the start	r: 화면을 처음부터 다시 불러오기
-R: restart the app	R: 앱 다시 시작
+R: recompile everything and restart the app	R: 모두 다시 컴파일하고 앱 다시 시작
 c: recompile everything and reload	c: 전부 다시 컴파일하고 불러오기
 q: quit	q: 종료
 Reloading	다시 불러오는 중
-Restarting the app	앱을 다시 시작하는 중
+Recompiling everything and restarting the app	모두 다시 컴파일하고 앱을 다시 시작하는 중
 Recompiling everything	전부 다시 컴파일하는 중
 Recompiled in {:.0} ms	{} ms 만에 다시 컴파일했습니다
 No Engine is connected	연결된 Engine이 없습니다
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	앱 의존성에 사용할 패키지 관리자 (기본값: package.json과 잠금 파일에서 판단)
 Preparing the Yarn PnP packages for Ruvo	Ruvo용 Yarn PnP 패키지를 준비하는 중입니다
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	Yarn PnP 패키지를 준비할 수 없습니다. yarn install을 실행한 뒤 다시 시도하세요
+Upload the release build to App Store Connect or Google Play	배포 빌드를 App Store Connect 또는 Google Play에 업로드
+Google Play track to upload to	업로드할 Google Play 트랙
+Submitted to the store	스토어에 제출했습니다
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect API 키에는 signing.ios.apiKey, apiKeyId, apiIssuerId가 필요합니다
+The Apple team ID must be 10 letters and digits	Apple 팀 ID는 영문자와 숫자 10자리여야 합니다
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	Xcode에 로그인하거나 ruvo.config.ts의 signing.ios.teamId를 설정하세요
+Enter the email address of your Apple Developer account:	Apple Developer 계정의 이메일 주소를 입력하세요:
+In Xcode, open Settings > Accounts and sign in. You only do this once	Xcode의 Settings > Accounts에서 로그인하세요. 한 번만 하면 됩니다
+Type ok after signing in:	로그인한 뒤 ok를 입력하세요:
+Set signing.ios.teamId in ruvo.config.ts	ruvo.config.ts의 signing.ios.teamId를 설정하세요
+Enter your Apple team ID (developer.apple.com, Membership details):	Apple 팀 ID를 입력하세요 (developer.apple.com의 Membership details):
+Enter the number of the team to use:	사용할 팀 번호를 입력하세요:
+Enter a number from the list	목록의 번호를 입력하세요
+xcodebuild failed. {}	xcodebuild가 실패했습니다. {}
+Cannot run xcodebuild. Install Xcode	xcodebuild를 실행할 수 없습니다. Xcode를 설치하세요
+Upload failed. The app must first be created in App Store Connect with the same appId	업로드에 실패했습니다. 먼저 App Store Connect에서 같은 appId로 앱을 만들어야 합니다
+xcodebuild did not create an IPA	xcodebuild가 IPA를 만들지 않았습니다
+Cannot run keytool. Install a JDK	keytool을 실행할 수 없습니다. JDK를 설치하세요
+keytool could not create the upload key	keytool이 업로드 키를 만들지 못했습니다
+Created a new upload key. Back up this folder, because updates need the same key:	새 업로드 키를 만들었습니다. 업데이트에는 같은 키가 필요하므로 이 폴더를 백업하세요:
+Enter the keystore password:	키 저장소 비밀번호를 입력하세요:
+Cannot open the keystore with this password	이 비밀번호로는 키 저장소를 열 수 없습니다
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	Google Play에 제출하려면 ruvo.config.ts의 signing.android.serviceAccount를 설정하세요
+Enter the path of the Google Play service account JSON file:	Google Play 서비스 계정 JSON 파일 경로를 입력하세요:
+Cannot run java. Install a JDK	java를 실행할 수 없습니다. JDK를 설치하세요
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	업로드에 실패했습니다. 먼저 Play Console에서 앱을 만들고 서비스 계정에 출시 권한을 주세요
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity와 signing.ios.provisioningProfile은 둘 다 설정하거나, 자동 서명을 위해 둘 다 생략하세요
+No answer was entered	입력한 내용이 없습니다

@@ -18,6 +18,7 @@ private struct TabProps: Decodable {
 	let items: [TabItem]
 	let selected: String?
 	let tint: String?
+	let inactiveTint: String?
 	let labels: Bool?
 }
 
@@ -78,12 +79,70 @@ private func tabColor(_ text: String?) -> Color? {
 	)
 }
 
+/// 指定の SF Symbols を、ただの画像にする。
+///
+/// シンボルのままタブバーに渡すと、OS が塗りの形 (`.fill`) に置き換えることがあり、
+/// 切り替えのたびに塗りと線が変わる。描いた画像なら、指定した名前の形のまま出る。
+private func tabSymbol(_ name: String, label: String) -> UIImage? {
+	let size = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium, scale: .large)
+
+	guard let symbol = UIImage(systemName: name, withConfiguration: size) else {
+		return nil
+	}
+
+	let image = UIGraphicsImageRenderer(size: symbol.size)
+		.image { _ in symbol.draw(at: .zero) }
+		.withRenderingMode(.alwaysTemplate)
+
+	// 見出しを隠しても、読み上げで区別できるようにする。
+	image.accessibilityLabel = label
+
+	return image
+}
+
+/// 絵柄と見出しを 1 枚の画像にする。
+///
+/// iOS 26 は選んでいないタブの見出しの色を変えられないので、見出しも画像に描く。
+/// 選択の有無で大きさが変わらないように、絵柄の場所の高さは固定する。
+private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UIImage {
+	let style = NSMutableParagraphStyle()
+
+	style.alignment = .center
+	style.lineBreakMode = .byTruncatingTail
+
+	let attributes: [NSAttributedString.Key: Any] = [
+		.font: UIFont.systemFont(ofSize: 10, weight: .medium),
+		.foregroundColor: color,
+		.paragraphStyle: style,
+	]
+	let text = label as NSString
+	let textSize = text.size(withAttributes: attributes)
+	let iconSize = icon?.size ?? .zero
+	let iconHeight = max(iconSize.height, 28)
+	let size = CGSize(
+		width: max(iconSize.width, min(ceil(textSize.width), 80)),
+		height: iconHeight + ceil(textSize.height)
+	)
+
+	return UIGraphicsImageRenderer(size: size).image { _ in
+		icon?.withTintColor(color, renderingMode: .alwaysOriginal).draw(at: CGPoint(
+			x: (size.width - iconSize.width) / 2,
+			y: (iconHeight - iconSize.height) / 2
+		))
+		text.draw(
+			in: CGRect(x: 0, y: iconHeight, width: size.width, height: ceil(textSize.height)),
+			withAttributes: attributes
+		)
+	}
+}
+
 /// TabView に見せる状態。
 @MainActor private final class TabModel: ObservableObject {
 	@Published var items: [TabItem] = []
 	@Published var images: [UIImage?] = []
 	@Published var selected = ""
 	@Published var tint: Color?
+	@Published var inactiveTint: UIColor?
 	@Published var labels = true
 	var instance = 0
 
@@ -99,13 +158,43 @@ private func tabColor(_ text: String?) -> Color? {
 		Bridge.emit("tabBar", "v\(instance)_select", value)
 	}
 
-	/// 絵柄。SF Symbols の名前があれば優先する。
+	/// 見出しを画像に描くか。選んでいないタブの色を指定した時だけ描く。
+	var drawsLabels: Bool {
+		labels && inactiveTint != nil
+	}
+
+	/// 表示する画像。選んでいないタブに色の指定があれば、その色で塗る。
+	/// iOS 26 は選んでいないタブの色の設定を使わないので、画像に色を付ける。
 	func image(_ index: Int) -> UIImage? {
+		let item = items[index]
+		let icon = picture(index)
+
+		guard let color = inactiveTint else {
+			return icon
+		}
+
+		let chosen = item.value == selected
+
+		if !drawsLabels {
+			return chosen ? icon : icon?.withTintColor(color, renderingMode: .alwaysOriginal)
+		}
+
+		// 選んだタブは `tint` に任せ、ほかは指定の色のまま出す。
+		let drawn = tabTitled(icon, item.label, color: chosen ? .black : color)
+			.withRenderingMode(chosen ? .alwaysTemplate : .alwaysOriginal)
+
+		drawn.accessibilityLabel = item.label
+
+		return drawn
+	}
+
+	/// 絵柄。SF Symbols の名前があれば優先する。
+	private func picture(_ index: Int) -> UIImage? {
 		let item = items[index]
 		let chosen = item.value == selected
 
 		if let name = (chosen ? item.selectedIcon : nil) ?? item.icon {
-			return UIImage(systemName: name)
+			return tabSymbol(name, label: item.label)
 		}
 
 		let slot = index * 2 + (chosen ? 1 : 0)
@@ -127,12 +216,13 @@ private struct TabsView: View {
 		TabView(selection: Binding(get: { model.selected }, set: { model.select($0) })) {
 			ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
 				Color.clear
+					.background(ClearBehind())
 					.tabItem {
 						if let image = model.image(index) {
 							Image(uiImage: image)
 						}
 
-						if model.labels {
+						if model.labels && !model.drawsLabels {
 							Text(item.label)
 						}
 					}
@@ -141,13 +231,55 @@ private struct TabsView: View {
 			}
 		}
 		.tint(model.tint)
+		// 見出しの有無は、作り直さないと項目に反映されない。
+		.id("\(model.labels) \(model.drawsLabels)")
+	}
+}
+
+/// タブの中身の下にある面を透かす。
+///
+/// TabView はタブの面を、そのタブを初めて選んだ時に不透明な地色で作る。作られた面の
+/// 側から親をたどって透かさないと、ガラスのタブバーの後ろに白い帯が残る。
+private struct ClearBehind: UIViewRepresentable {
+	func makeUIView(context: Context) -> ClearingView {
+		ClearingView()
+	}
+
+	func updateUIView(_ view: ClearingView, context: Context) {
+		view.setNeedsLayout()
+	}
+}
+
+private final class ClearingView: UIView {
+	override func didMoveToWindow() {
+		super.didMoveToWindow()
+		clearAncestors()
+
+		// 親の地色は、画面に載った後に入ることがある。
+		DispatchQueue.main.async { [weak self] in
+			self?.clearAncestors()
+		}
+	}
+
+	override func layoutSubviews() {
+		super.layoutSubviews()
+		clearAncestors()
+	}
+
+	/// TabView を載せる面までの、すべての親を透かす。
+	private func clearAncestors() {
+		var next = superview
+
+		while let view = next, !(view is TabHostView) {
+			view.backgroundColor = .clear
+			next = view.superview
+		}
 	}
 }
 
 /// TabView を載せる面。タブバー以外の背景を透かし、後ろの Ruvo の画面を見せる。
 private final class TabHostView: UIView {
 	private let host: UIHostingController<TabsView>
-
 	init(model: TabModel) {
 		host = UIHostingController(rootView: TabsView(model: model))
 		super.init(frame: .zero)
@@ -225,6 +357,7 @@ private final class TabHostView: UIView {
 		model.selected = props.selected ?? ""
 		model.tint = tabColor(props.tint)
 		model.labels = props.labels ?? true
+		model.inactiveTint = tabColor(props.inactiveTint).map { UIColor($0) }
 
 		if view == nil {
 			view = TabHostView(model: model)

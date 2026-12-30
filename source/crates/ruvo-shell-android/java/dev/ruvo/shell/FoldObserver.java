@@ -10,7 +10,9 @@
 package dev.ruvo.shell;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Handler;
 import java.util.List;
 import java.util.function.Consumer;
@@ -31,16 +33,46 @@ final class FoldObserver {
 	/** 解除には、登録と同じものを渡す。拡張は別のスレッドから呼ぶことがある。 */
 	private final Consumer<Object> listener = this::receive;
 
+	/** 購読を始めたか。 */
+	private boolean started;
+
 	private Object component;
 	private Rect bounds;
 	private boolean halfOpened;
 	private boolean separating;
 
-	/** 購読を始める。変化は、UI スレッドで `changed` に知らせる。 */
+	/**
+	 * 変化は、UI スレッドで `changed` に知らせる。
+	 *
+	 * 拡張の読み込みは時間がかかるので、開き具合のセンサーがある端末だけがすぐに購読する。ほかの端末では、
+	 * 最初の画面の後に startLater で始める。
+	 */
 	FoldObserver(Activity activity, Handler handler, Runnable changed) {
 		this.activity = activity;
 		this.handler = handler;
 		this.changed = changed;
+
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+				&& activity.getPackageManager()
+						.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)) {
+			start();
+		}
+	}
+
+	/** まだなら、今の処理が終わった後に購読を始める。 */
+	void startLater() {
+		if (!started) {
+			handler.post(this::start);
+		}
+	}
+
+	/** 購読を始める。 */
+	private void start() {
+		if (started) {
+			return;
+		}
+
+		started = true;
 
 		try {
 			Object extensions =

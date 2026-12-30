@@ -33,6 +33,14 @@ struct Target {
 	triple: String,
 }
 
+/// 拡張機能を入れる相手の名前と、一覧に出すウィジェット。
+pub(super) struct Extension<'a> {
+	pub identifier: &'a str,
+	pub name: &'a str,
+	pub version: &'a str,
+	pub widgets: &'a [Widget],
+}
+
 /// ウィジェットがあれば、ライブラリと拡張機能を作って署名し、本体に名前の一覧を書く。
 pub(super) fn add(
 	source: &Path,
@@ -45,10 +53,32 @@ pub(super) fn add(
 	// ライブアクティビティの表示も同じ拡張機能に入れる。ActivityKit は iOS だけ。
 	let live = !macos && data.native.live_activities;
 
+	let extension = Extension {
+		identifier: data.identifier,
+		name: data.name,
+		version: data.version,
+		widgets: data.widgets,
+	};
+
 	if data.widgets.is_empty() && !live {
 		return Ok(());
 	}
 
+	let framework = device.then_some(data);
+
+	install(source, &extension, app, plist, macos, live, framework)
+}
+
+/// ライブラリと拡張機能を作る。実機向けなら `device` にアプリを渡す。
+pub(super) fn install(
+	source: &Path,
+	data: &Extension,
+	app: &Path,
+	plist: &Path,
+	macos: bool,
+	live: bool,
+	device: Option<&CompiledApp>,
+) -> Result<()> {
 	let swift = source.join("crates/ruvo-widgets-apple/swift");
 	let native = source.join("crates/ruvo-native-apple/swift");
 	let contents = if macos {
@@ -56,22 +86,22 @@ pub(super) fn add(
 	} else {
 		app.to_path_buf()
 	};
-	let target = target(macos, live, device);
+	let target = target(macos, live, device.is_some());
 	// App Store は Frameworks の直下の dylib を受け付けないので、実機向けは framework にする。
 	let framework = contents.join("Frameworks/RuvoWidgets.framework");
-	let library = if device {
+	let library = if device.is_some() {
 		framework.join("RuvoWidgets")
 	} else {
 		contents.join("Frameworks/libRuvoWidgets.dylib")
 	};
 	let appex = contents.join("PlugIns").join(format!("{EXTENSION}.appex"));
 
-	compile_library(&target, &swift, &library, device)?;
+	compile_library(&target, &swift, &library, device.is_some())?;
 
-	if device {
+	if let Some(app) = device {
 		fs::write(
 			framework.join("Info.plist"),
-			super::apple_native::framework_info(data, "RuvoWidgets"),
+			super::apple_native::framework_info(app, "RuvoWidgets"),
 		)?;
 		sign(&framework, None)?;
 	} else {
@@ -213,7 +243,7 @@ fn build_extension(
 	target: &Target,
 	swift: &Path,
 	native: &Path,
-	data: &CompiledApp,
+	data: &Extension,
 	appex: &Path,
 	work: &Path,
 	macos: bool,
@@ -325,7 +355,7 @@ fn plist_document(body: &str) -> String {
 }
 
 /// 拡張機能の Info.plist。識別子は、本体の識別子に `.widgets` を付ける。
-fn info(data: &CompiledApp, macos: bool, live: bool) -> String {
+fn info(data: &Extension, macos: bool, live: bool) -> String {
 	let identifier = format!("{}.widgets", data.identifier);
 	let values = [
 		("CFBundleIdentifier", identifier.as_str()),

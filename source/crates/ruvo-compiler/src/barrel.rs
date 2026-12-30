@@ -10,7 +10,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::time::SystemTime;
 
 use oxc::allocator::{Allocator, CloneIn, Vec as ArenaVec};
 use oxc::ast::ast::{
@@ -95,36 +94,37 @@ pub(crate) fn is_package(id: &str) -> bool {
 
 /// `importer` に書かれた `specifier` の公開名 `name` を、定義のあるモジュールに解決する。
 pub(crate) fn locate(
-	root: &Path,
+	sources: &Sources,
 	importer: &str,
 	specifier: &str,
 	name: &str,
 ) -> Result<Target, String> {
-	let id = resolve(root, importer, specifier)?;
+	let id = resolve(&sources.root, importer, specifier)?;
 
-	Ok(trace(root, &id, name).unwrap_or(Target {
+	Ok(trace(sources, &id, name).unwrap_or(Target {
 		id,
 		name: name.to_string(),
 	}))
 }
 
 /// `id` の公開名をたどる。元のモジュールを読み込むしかなければ None。
-fn trace(root: &Path, id: &str, name: &str) -> Option<Target> {
-	match find(root, id, name, 0) {
+fn trace(sources: &Sources, id: &str, name: &str) -> Option<Target> {
+	match find(sources, id, name, 0) {
 		Search::Found(target) if target.id != id => Some(target),
 		_ => None,
 	}
 }
 
 /// 定義のある場所まで再公開をたどる。
-fn find(root: &Path, id: &str, name: &str, depth: usize) -> Search {
-	let is_open = depth < MAX_DEPTH && is_package(id) && is_script(id) && is_pure(root, id);
+fn find(sources: &Sources, id: &str, name: &str, depth: usize) -> Search {
+	let is_open =
+		depth < MAX_DEPTH && is_package(id) && is_script(id) && is_pure(&sources.root, id);
 
 	if !is_open {
 		return Search::Unknown;
 	}
 
-	let Some(surface) = load(root, id) else {
+	let Some(surface) = sources.load(id) else {
 		return Search::Unknown;
 	};
 
@@ -154,11 +154,11 @@ fn find(root: &Path, id: &str, name: &str, depth: usize) -> Search {
 			});
 		}
 		Some(Export::From { specifier, name }) => {
-			let Ok(next) = resolve(root, id, specifier) else {
+			let Ok(next) = resolve(&sources.root, id, specifier) else {
 				return Search::Unknown;
 			};
 
-			return match find(root, &next, name, depth + 1) {
+			return match find(sources, &next, name, depth + 1) {
 				Search::Found(target) => Search::Found(target),
 				Search::Missing => Search::Unknown,
 				// 中を調べられなくても、名前を書いた再公開の行き先は決まっている。
@@ -177,11 +177,11 @@ fn find(root: &Path, id: &str, name: &str, depth: usize) -> Search {
 	}
 
 	for specifier in &surface.stars {
-		let Ok(next) = resolve(root, id, specifier) else {
+		let Ok(next) = resolve(&sources.root, id, specifier) else {
 			return Search::Unknown;
 		};
 
-		match find(root, &next, name, depth + 1) {
+		match find(sources, &next, name, depth + 1) {
 			Search::Missing => {}
 			found => return found,
 		}
@@ -222,44 +222,59 @@ fn is_pure(root: &Path, id: &str) -> bool {
 	false
 }
 
-/// 読んだファイルの更新時刻、長さ、内容。
-type Known = (Option<SystemTime>, u64, Option<Arc<Surface>>);
+/// 一つのファイルは並列変換中も最初の一度だけ解析する。ほかのファイルとは待ち合わせない。
+type Parsed = Arc<OnceLock<Option<Arc<Surface>>>>;
 
-/// ファイルを調べる。アイコン集は大きいので、変わらない間は結果を使い回す。
-fn load(root: &Path, id: &str) -> Option<Arc<Surface>> {
-	static CACHE: OnceLock<Mutex<HashMap<PathBuf, Known>>> = OnceLock::new();
+/// 1 回の全変換または差分変換にだけ属する。終了時はエラーの場合もソースを手放す。
+pub(crate) struct Sources {
+	pub root: PathBuf,
+	files: Mutex<HashMap<PathBuf, Parsed>>,
+}
 
-	let path = local_file(root, id).ok()?;
-	let metadata = fs::metadata(&path).ok()?;
-	let stamp = (metadata.modified().ok(), metadata.len());
-	let cache = CACHE.get_or_init(Mutex::default);
-
-	if let Some((modified, length, surface)) = cache
-		.lock()
-		.unwrap_or_else(PoisonError::into_inner)
-		.get(&path)
-		&& (*modified, *length) == stamp
-	{
-		return surface.clone();
+impl Sources {
+	/// 前回と更新時刻・長さが同じでも、新しい変換では必ず読み直す。
+	pub fn new(root: &Path) -> Self {
+		Self {
+			root: root.to_owned(),
+			files: Mutex::default(),
+		}
 	}
 
-	// 時間のかかる解析の間は、ほかのスレッドを待たせない。
-	let surface = fs::read_to_string(&path)
-		.ok()
-		.and_then(|source| Surface::parse(id, source))
-		.map(Arc::new);
+	/// ソースを共有する単位は、同じプロジェクトの同じファイル。
+	fn load(&self, id: &str) -> Option<Arc<Surface>> {
+		let path = local_file(&self.root, id).ok()?;
+		let cell = self
+			.files
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.entry(path.clone())
+			.or_default()
+			.clone();
 
-	cache
-		.lock()
-		.unwrap_or_else(PoisonError::into_inner)
-		.insert(path, (stamp.0, stamp.1, surface.clone()));
-	surface
+		cell.get_or_init(|| {
+			let source = fs::read_to_string(&path).ok()?;
+
+			Surface::parse(id, source).map(Arc::new)
+		})
+		.clone()
+	}
+
+	/// 分割時と同じ名前から再公開をたどり、ファイルとその中で読む公開名を照合する。
+	pub fn same_target(&self, importer: &str, import: &crate::script::Import) -> bool {
+		if let Some((from, name)) = import.specifier.split_once(MARK) {
+			return locate(self, importer, from, name).is_ok_and(|target| {
+				target.id == import.id && Some(target.name.as_str()) == import.exported.as_deref()
+			});
+		}
+
+		resolve(&self.root, importer, &import.specifier).is_ok_and(|target| target == import.id)
+	}
 }
 
 /// 公開名を一つだけ取り出したモジュールのソース。通常の id なら None。
-pub(crate) fn part(root: &Path, id: &str) -> Option<String> {
+pub(crate) fn part(sources: &Sources, id: &str) -> Option<String> {
 	let (_, name) = id.split_once(PART)?;
-	let surface = load(root, file_of(id))?;
+	let surface = sources.load(file_of(id))?;
 	let Export::Local(binding) = surface.exports.get(name)? else {
 		return None;
 	};
@@ -590,21 +605,21 @@ impl<'a> Visit<'a> for Uses<'_> {
 /// 分けた文の指定子は `元の指定子 + MARK + 公開名` とし、行き先は後の解決に任せる。
 pub(crate) fn split_imports<'a>(
 	allocator: &'a Allocator,
-	root: &Path,
+	sources: &Sources,
 	id: &str,
 	program: &mut Program<'a>,
 ) {
 	// SDK はプロジェクトの外にある。
-	if root.as_os_str().is_empty() {
+	if sources.root.as_os_str().is_empty() {
 		return;
 	}
 
-	name_namespaces(allocator, root, id, program);
+	name_namespaces(allocator, sources, id, program);
 
 	let body = ArenaVec::with_capacity_in(program.body.len(), &allocator);
 
 	for statement in std::mem::replace(&mut program.body, body) {
-		let names = divisible_names(root, id, &statement);
+		let names = divisible_names(sources, id, &statement);
 
 		if names.is_empty() {
 			program.body.push(statement);
@@ -623,7 +638,12 @@ pub(crate) fn split_imports<'a>(
 
 /// `import * as ns` のうち `ns.名前` の形でしか使わないものを、名前付きの import にする。
 /// 分けられるパッケージだけを対象にして、使う公開名の定義だけを読み込めるようにする。
-fn name_namespaces<'a>(allocator: &'a Allocator, root: &Path, id: &str, program: &mut Program<'a>) {
+fn name_namespaces<'a>(
+	allocator: &'a Allocator,
+	sources: &Sources,
+	id: &str,
+	program: &mut Program<'a>,
+) {
 	let has_namespace = program.body.iter().any(|statement| {
 		matches!(statement, Statement::ImportDeclaration(import)
 		if import.specifiers.iter().flatten().any(|specifier| {
@@ -659,7 +679,7 @@ fn name_namespaces<'a>(allocator: &'a Allocator, root: &Path, id: &str, program:
 		}
 
 		let source = import.source.value.as_str().unwrap_or_default();
-		let Ok(target) = resolve(root, id, source) else {
+		let Ok(target) = resolve(&sources.root, id, source) else {
 			continue;
 		};
 		let Some([ImportDeclarationSpecifier::ImportNamespaceSpecifier(namespace)]) =
@@ -676,7 +696,7 @@ fn name_namespaces<'a>(allocator: &'a Allocator, root: &Path, id: &str, program:
 		if scoping.get_resolved_references(symbol).count() != *count
 			|| !names
 				.iter()
-				.all(|name| trace(root, &target, name).is_some())
+				.all(|name| trace(sources, &target, name).is_some())
 		{
 			continue;
 		}
@@ -772,7 +792,7 @@ impl<'a> VisitMut<'a> for Rename<'a, '_> {
 }
 
 /// 文が取り込む公開名のうち、元のファイルを通らずに読み込めるもの。
-fn divisible_names(root: &Path, id: &str, statement: &Statement) -> Vec<String> {
+fn divisible_names(sources: &Sources, id: &str, statement: &Statement) -> Vec<String> {
 	let (source, names): (_, Vec<String>) = match statement {
 		Statement::ImportDeclaration(import) if import.with_clause.is_none() => {
 			let names = (import.specifiers.iter().flatten())
@@ -790,13 +810,13 @@ fn divisible_names(root: &Path, id: &str, statement: &Statement) -> Vec<String> 
 		_ => return Vec::new(),
 	};
 	let source = source.value.as_str().unwrap_or_default();
-	let Ok(target) = resolve(root, id, source) else {
+	let Ok(target) = resolve(&sources.root, id, source) else {
 		return Vec::new();
 	};
 	let mut found: Vec<String> = Vec::new();
 
 	for name in names {
-		if !found.contains(&name) && trace(root, &target, &name).is_some() {
+		if !found.contains(&name) && trace(sources, &target, &name).is_some() {
 			found.push(name);
 		}
 	}

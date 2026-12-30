@@ -74,6 +74,34 @@ fn sockets() -> MutexGuard<'static, Sockets> {
 		.unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// 一つの Engine が開いた全接続の所有者。ホストを破棄すると受信待ちも外す。
+pub struct Session(u64);
+
+impl Session {
+	/// 最初の依頼の上位 32 ビットで所有者を決める。Engine ごとに一つだけ作る。
+	pub fn for_request(token: u64) -> Self {
+		Self(token >> 32)
+	}
+}
+
+impl Drop for Session {
+	/// 一覧から外れた接続は通信スレッドが次の読み取りの区切りで閉じる。
+	fn drop(&mut self) {
+		let mut waiting = Vec::new();
+
+		sockets().open.retain(|&(session, _), item| {
+			if session != self.0 {
+				return true;
+			}
+
+			waiting.extend(item.waiter.take());
+			false
+		});
+		// 受信の宛先は JNI の強参照などを持つ。解放は必ずロックの外で行う。
+		drop(waiting);
+	}
+}
+
 /// 依頼を一件始める。`token` は Engine が付けた番号で、上位 32 ビットが画面を表す。
 ///
 /// `deliver` はこの関数の中や別のスレッドから一度だけ呼ぶ。中止した受信では呼ばない。

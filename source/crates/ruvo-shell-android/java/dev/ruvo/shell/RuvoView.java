@@ -324,7 +324,10 @@ final class RuvoView extends SurfaceView
 			device.setHidden(state == Native.BACKGROUND);
 		}
 
-		Native.lifecycle(host, state);
+		// ホストを作る前に呼ぶと、別のスレッドで進めている共有ライブラリの読み込みを待ってしまう。
+		if (host != 0) {
+			Native.lifecycle(host, state);
+		}
 
 		if (positioning != null && state == Native.ACTIVE) {
 			positioning.resume();
@@ -469,6 +472,7 @@ final class RuvoView extends SurfaceView
 			pendingNotification = null;
 		}
 
+		fold.startLater();
 		flush();
 	}
 
@@ -560,7 +564,11 @@ final class RuvoView extends SurfaceView
 	@Override
 	public void surfaceCreated(SurfaceHolder holder) {
 		hasSurface = true;
-		Native.surface(host, holder.getSurface());
+
+		if (host != 0) {
+			Native.surface(host, holder.getSurface());
+		}
+
 		flush();
 	}
 
@@ -574,6 +582,13 @@ final class RuvoView extends SurfaceView
 	@Override
 	public void surfaceRedrawNeeded(SurfaceHolder holder) {
 		updateMetrics();
+
+		// ここで描くので、予約してある同じ内容の描画はやめる。続きが要れば flush が予約し直す。
+		if (frameScheduled) {
+			frameScheduled = false;
+			Choreographer.getInstance().removeFrameCallback(this);
+		}
+
 		Native.draw(host);
 		controls.apply();
 		accessibility.afterDraw();

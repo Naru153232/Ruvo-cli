@@ -86,7 +86,7 @@ export type ActionSheetOptions = {
 
 /** 閉じる動きの長さ(ミリ秒)。overlay.ts と default.css の動きと合わせる。 */
 const TOAST_CLOSING = 200;
-const QUESTION_CLOSING = 250;
+const QUESTION_CLOSING = 200;
 
 type Toast = ToastOptions & { id: number; message: string; duration: number };
 
@@ -134,11 +134,11 @@ function openNext(): void {
 	const { kind, title, message, buttons, cancelable, input, at } = question;
 
 	openDialog({ kind, title, message, buttons, cancelable, input, at }, (answer) => {
-		waiting.shift();
-
 		try {
 			question.answer(answer);
 		} finally {
+			// 応答処理から次を頼んだ場合も、ここだけで先頭を進める。
+			waiting.shift();
 			openNext();
 		}
 	});
@@ -219,6 +219,7 @@ function alertWith(
 	input?: DialogInput,
 ): void {
 	const shown: readonly AlertButton[] = buttons.length > 0 ? buttons : [{}];
+	const handlers = shown.map((button) => button.onPress?.bind(button));
 
 	ask({
 		kind: "alert",
@@ -235,7 +236,7 @@ function alertWith(
 			if (button === null) {
 				options.onDismiss?.();
 			} else {
-				shown[button]?.onPress?.(input ? text : undefined);
+				handlers[button]?.(input ? text : undefined);
 			}
 		},
 	});
@@ -281,9 +282,16 @@ export const Alert = {
 export const ActionSheet = {
 	/** 一覧を開き、選んだ操作の番号を返す。選ばずに閉じたら null。 */
 	show(options: ActionSheetOptions): Promise<number | null> {
-		const { actions, anchor } = options;
+		const { anchor } = options;
+		// 項目がクラスのインスタンスでも、表示した処理を元の項目に対して呼ぶ。
+		const actions = options.actions.map((action) => ({
+			label: action.label,
+			destructive: action.destructive,
+			disabled: action.disabled,
+			onPress: action.onPress?.bind(action),
+		}));
 
-		return new Promise((resolve) => ask({
+		return new Promise((resolve, reject) => ask({
 			kind: "sheet",
 			title: options.title,
 			message: options.message,
@@ -299,12 +307,16 @@ export const ActionSheet = {
 			answer: ({ button }) => {
 				const chosen = button === null ? undefined : actions[button];
 
-				if (chosen) {
-					chosen.onPress?.();
-					resolve(button);
-				} else {
-					options.onCancel?.();
-					resolve(null);
+				try {
+					if (chosen && !chosen.disabled) {
+						chosen.onPress?.();
+						resolve(button);
+					} else {
+						options.onCancel?.();
+						resolve(null);
+					}
+				} catch (error) {
+					reject(error);
 				}
 			},
 		}));

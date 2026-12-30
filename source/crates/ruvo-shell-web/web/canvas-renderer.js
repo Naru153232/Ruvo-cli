@@ -9,6 +9,9 @@
  * メソッドの引数の並びは Rust 側の src/ffi.rs と一致させること。
  */
 
+import {
+	canvasFilter, clipBounds, colorMatrix, filterReach, isEven, mapOffset, widestScale,
+} from "./canvas-filters.js";
 import { Projector, flattened, projected } from "./projector.js";
 
 const MAX_CACHED_COLORS = 1024;
@@ -22,6 +25,8 @@ const MAX_MARGIN = 512;
 
 /** 効果のために変形を戻して描く描画対象の、1辺の画素の数の上限。超えれば円いぼかしで済ませる。 */
 const MAX_LAYER = 8192;
+
+/** @typedef {import("./canvas-filters.js").Bounds} Bounds */
 
 /**
  * Canvas 2D の描画対象。`shadow*` は変形の影響を受けないため、影だけ手で倍率を掛ける。
@@ -37,63 +42,6 @@ const MAX_LAYER = 8192;
  * @property {[number, number, number, number, number, number] | null} matrix 変形
  */
 
-/**
- * 色を一色に置き換え、透け具合を定数倍するだけの行列かを返す。
- *
- * @param {Float32Array} m 4行5列の行列
- * @returns {boolean}
- */
-function isTint(m) {
-	return m.every((value, at) => value === 0 || at === 4 || at === 9 || at === 14 || at === 18)
-		&& m[18] >= 0 && m[18] <= 1;
-}
-
-/**
- * 色の行列を、描画対象のすべての画素にかける。
- *
- * @param {Context} target 描画対象
- * @param {Float32Array} m 4行5列の行列
- */
-function colorMatrix(target, m) {
-	// 単色の塗り替えは合成で行う。別のサーバーの画像を描いた面は、画素を読めない。
-	if (isTint(m)) {
-		target.save();
-		target.setTransform(1, 0, 0, 1, 0, 0);
-		target.globalCompositeOperation = "source-in";
-		target.fillStyle = `rgba(${m[4] * 255}, ${m[9] * 255}, ${m[14] * 255}, ${m[18]})`;
-		target.fillRect(0, 0, target.canvas.width, target.canvas.height);
-		target.restore();
-		return;
-	}
-
-	let image;
-
-	try {
-		image = target.getImageData(0, 0, target.canvas.width, target.canvas.height);
-	} catch (error) {
-		// 画素を読めないときは効果を掛けずに表示し、アプリは止めない。
-		if (!(error instanceof DOMException) || error.name !== "SecurityError") {
-			throw error;
-		}
-
-		return;
-	}
-
-	const data = image.data;
-
-	for (let at = 0; at < data.length; at += 4) {
-		const [r, g, b, a] = [data[at], data[at + 1], data[at + 2], data[at + 3]];
-
-		for (let row = 0; row < 4; row++) {
-			const k = row * 5;
-
-			data[at + row] = m[k] * r + m[k + 1] * g + m[k + 2] * b + m[k + 3] * a + m[k + 4] * 255;
-		}
-	}
-
-	target.putImageData(image, 0, 0);
-}
-
 /** 1 つの canvas に 1 画面分の命令を描く。 */
 export class CanvasRenderer {
 	/**
@@ -107,6 +55,8 @@ export class CanvasRenderer {
 		this.context = createContext(canvas, false);
 		/** @type {Context[]} 半透明のまとまりの外側の描画対象。 */
 		this.parents = [];
+		/** @type {Array<Bounds | null>} 切り抜きと変形を開いた時点の、面ごとの表示範囲。 */
+		this.clips = [];
 		/** @type {{ filters: Float32Array, margin: number }[]} 閉じていない効果と、外へ広げた画素の数。 */
 		this.filters = [];
 		/** @type {Float32Array[]} 閉じていない平面の、外側の座標への変形。 */
@@ -150,7 +100,9 @@ export class CanvasRenderer {
 	begin(scale, background) {
 		this.context = this.parents[0] ?? this.context;
 		this.parents = [];
+		this.clips = [];
 		this.filters = [];
+		this.projections = [];
 		const { context, canvas } = this;
 
 		// reset() は古い Safari にないため、大きさの代入で状態のスタックごと初期化する。
@@ -245,6 +197,32 @@ export class CanvasRenderer {
 		});
 		// 半径 1 の円を、楕円の位置と大きさに合わせる。
 		this.brush = { style: gradient, matrix: isRadial ? [a, 0, 0, b, x, y] : null };
+	}
+
+	/**
+	 * 続く図形を、中心のまわりを 1 周するグラデーションで塗るようにする。
+	 *
+	 * @param {number} x 中心の横の位置
+	 * @param {number} y 中心の縦の位置
+	 * @param {number} angle 始まりの角度。右向きを 0 とする時計回りのラジアン
+	 * @param {Float32Array} offsets 色の位置
+	 * @param {Uint32Array} colors 色
+	 */
+	useConic(x, y, angle, offsets, colors) {
+		const { context } = this;
+
+		// 古いブラウザにはないので、最初の色だけで塗る。
+		if (!context.createConicGradient) {
+			this.useColor(colors[0]);
+			return;
+		}
+
+		const gradient = context.createConicGradient(angle, x, y);
+
+		offsets.forEach((offset, index) => {
+			gradient.addColorStop(Math.min(Math.max(offset, 0), 1), this.color(colors[index]));
+		});
+		this.brush = { style: gradient, matrix: null };
 	}
 
 	/**
@@ -530,10 +508,26 @@ export class CanvasRenderer {
 	 * @param {Float32Array} shape 範囲
 	 */
 	pushClip(shape) {
+		this.clips.push(clipBounds(shape, this.context.getTransform(), this.clips.at(-1)));
 		this.context.save();
 		this.context.beginPath();
 		this.addShape(shape);
 		this.context.clip();
+	}
+
+	/**
+	 * 描く範囲をパスの内側に狭める。`pop` で戻す。
+	 *
+	 * @param {Float32Array} path 種類の番号と座標の並び
+	 * @param {CanvasFillRule} [rule] 重なる部分の扱い
+	 */
+	pushClipPath(path, rule = "nonzero") {
+		// 範囲は、外側の切り抜きのまま広めに見積もる。背景の輪郭は、直前に開いた四角形に収まる。
+		this.clips.push(this.clips.at(-1) ?? null);
+		this.context.save();
+		this.context.beginPath();
+		this.addPath(path);
+		this.context.clip(rule);
 	}
 
 	/**
@@ -544,6 +538,7 @@ export class CanvasRenderer {
 	pushTransform(matrix) {
 		const [a, b, c, d, e, f] = matrix;
 
+		this.clips.push(this.clips.at(-1) ?? null);
 		this.context.save();
 		this.context.transform(a, b, c, d, e, f);
 	}
@@ -563,6 +558,7 @@ export class CanvasRenderer {
 
 		layer.setTransform(a, b, c, d, e, f);
 		this.parents.push(this.context);
+		this.clips.push(null);
 		this.projections.push(matrix);
 		this.context = layer;
 	}
@@ -579,6 +575,7 @@ export class CanvasRenderer {
 		const layer = this.context;
 		const { canvas } = parent;
 
+		this.clips.pop();
 		this.context = parent;
 		parent.save();
 
@@ -602,6 +599,7 @@ export class CanvasRenderer {
 
 	/** 直前のクリップまたは変形を取り消す。 */
 	pop() {
+		this.clips.pop();
 		this.context.restore();
 	}
 
@@ -632,6 +630,8 @@ export class CanvasRenderer {
 		matrix.f += margin;
 		layer.setTransform(matrix);
 		this.parents.push(parent);
+		// 外側の切り抜きは、描いた面を親に重ねるときだけ効く。
+		this.clips.push(null);
 		this.context = layer;
 	}
 
@@ -658,7 +658,20 @@ export class CanvasRenderer {
 			this.layers.push(layer);
 		}
 
+		this.clips.pop();
 		this.context = parent;
+	}
+
+	/** `pushOpacity(1)` でまとめた描画に掛けるマスクを描き始める。`popOpacity` で、描いた部分だけを残す。 */
+	beginMask() {
+		this.pushOpacity(1);
+
+		const content = this.parents.at(-1);
+
+		// 重ねた後に、`popOpacity` が元の状態に戻す。
+		if (content) {
+			content.globalCompositeOperation = "destination-in";
+		}
 	}
 
 	/**
@@ -692,15 +705,58 @@ export class CanvasRenderer {
 	 * @param {Float32Array} filters 効果の並び
 	 */
 	backdrop(filters) {
-		const context = this.context;
-		const copy = this.createLayer(context.canvas.width, context.canvas.height);
+		const { context } = this;
+		const { canvas } = context;
+		const clip = this.clips.at(-1);
 
-		copy.drawImage(context.canvas, 0, 0);
-		this.filterContext(copy, filters);
+		// 同じ画素内で離れている切り抜きを、丸めてから交差と見なさない。
+		if (!filters.length || (clip && !(clip.left < clip.right && clip.top < clip.bottom))) {
+			return;
+		}
+
+		const left = Math.max(0, Math.floor(clip?.left ?? 0));
+		const top = Math.max(0, Math.floor(clip?.top ?? 0));
+		const right = Math.min(canvas.width, Math.ceil(clip?.right ?? canvas.width));
+		const bottom = Math.min(canvas.height, Math.ceil(clip?.bottom ?? canvas.height));
+
+		if (!(left < right && top < bottom)) {
+			return;
+		}
+
+		// ぼかしや影が参照する周囲だけを足し、最終的な書き戻しは切り抜きの中に限る。
+		const matrix = context.getTransform();
+		const margin = Math.min(filterReach(filters, matrix), MAX_MARGIN);
+		const x = Math.max(left - margin, 0);
+		const y = Math.max(top - margin, 0);
+		const width = Math.min(right + margin, canvas.width) - x;
+		const height = Math.min(bottom + margin, canvas.height) - y;
+		const copy = this.createLayer(width, height);
+		let start = 0;
+
+		// 最初のぼかしや影は背景を写すときにかけ、複製用の面をもう1枚作らずに済ませる。
+		copy.save();
+
+		if (isEven(matrix) && filters[0] !== 2) {
+			const effect = canvasFilter(filters, 0, matrix);
+
+			copy.filter = effect.css;
+			start = effect.next;
+		}
+
+		copy.drawImage(canvas, x, y, width, height, 0, 0, width, height);
+		copy.restore();
+
+		if (start < filters.length) {
+			copy.setTransform(matrix);
+			this.filterContext(copy, filters.subarray(start), {
+				left: left - x, top: top - y, right: right - x, bottom: bottom - y,
+			});
+		}
+
 		context.save();
 		context.setTransform(1, 0, 0, 1, 0, 0);
 		context.globalCompositeOperation = "copy";
-		context.drawImage(copy.canvas, 0, 0);
+		context.drawImage(copy.canvas, x, y);
 		context.restore();
 	}
 
@@ -709,8 +765,15 @@ export class CanvasRenderer {
 	 *
 	 * @param {Context} target 効果をかける描画対象
 	 * @param {Float32Array} filters 効果の並び
+	 * @param {Bounds} [region] 最後の色変換が必要な部分
 	 */
-	filterContext(target, filters) {
+	filterContext(target, filters, region) {
+		// 色だけを変更するなら、縦横で倍率が違っていても画素を伸び縮みさせない。
+		if (filters.length === 21 && filters[0] === 2) {
+			colorMatrix(target, filters.subarray(1), region);
+			return;
+		}
+
 		const { width, height } = target.canvas;
 		const transform = target.getTransform();
 		const scale = widestScale(transform);
@@ -734,7 +797,10 @@ export class CanvasRenderer {
 			const kind = filters[index];
 
 			if (kind === 2) {
-				colorMatrix(target, filters.subarray(index + 1, index + 21));
+				// 後続のぼかしや影は周囲も読む。最後の色変換に限り余白の読み戻しを省く。
+				const last = index + 21 === filters.length;
+
+				colorMatrix(target, filters.subarray(index + 1, index + 21), last ? region : undefined);
 				index += 21;
 				continue;
 			}
@@ -746,18 +812,10 @@ export class CanvasRenderer {
 			target.setTransform(1, 0, 0, 1, 0, 0);
 			target.clearRect(0, 0, width, height);
 
-			if (kind === 0) {
-				target.filter = `blur(${filters[index + 1] * scale}px)`;
-				index += 2;
-			} else {
-				const [x, y, blur, r, g, b, a] = filters.subarray(index + 1, index + 8);
-				const color = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
-				const [across, down] = shadowOffset(transform, x, y);
+			const effect = canvasFilter(filters, index, transform);
 
-				target.filter = `drop-shadow(${across}px ${down}px ${blur * scale}px ${color})`;
-				index += 8;
-			}
-
+			target.filter = effect.css;
+			index = effect.next;
 			target.drawImage(source.canvas, 0, 0);
 			target.restore();
 		}
@@ -775,7 +833,8 @@ export class CanvasRenderer {
 	flatten(matrix, scale, width, height) {
 		const back = new DOMMatrix([matrix.a / scale, matrix.b / scale, matrix.c / scale, matrix.d / scale, 0, 0]);
 		const into = back.inverse();
-		const corners = [[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => shadowOffset(into, x, y));
+		const corners = [[0, 0], [width, 0], [0, height], [width, height]]
+			.map(([x, y]) => mapOffset(into, x, y));
 		const left = Math.min(...corners.map(([x]) => x));
 		const top = Math.min(...corners.map(([, y]) => y));
 		const across = Math.ceil(Math.max(...corners.map(([x]) => x)) - left);
@@ -820,50 +879,6 @@ export class CanvasRenderer {
 }
 
 /**
- * `drop-shadow` をずらす長さを、画素の単位で求める。効果は変形を外してかけるので、向きを自分で合わせる。
- *
- * @param {DOMMatrix} matrix 変形
- * @param {number} x 横のずれ
- * @param {number} y 縦のずれ
- * @returns {[number, number]} 画素での横と縦のずれ
- */
-function shadowOffset(matrix, x, y) {
-	return [matrix.a * x + matrix.c * y, matrix.b * x + matrix.d * y];
-}
-
-/**
- * 効果が中身の外へ届く画素の数を求める。
- *
- * @param {Float32Array} filters 効果の並び
- * @param {DOMMatrix} matrix 変形
- * @returns {number} 画素の数
- */
-function filterReach(filters, matrix) {
-	const scale = widestScale(matrix);
-	let reach = 0;
-
-	for (let index = 0; index < filters.length; ) {
-		switch (filters[index]) {
-			case 0:
-				reach += filters[index + 1] * scale * 3;
-				index += 2;
-				break;
-			case 1: {
-				const [across, down] = shadowOffset(matrix, filters[index + 1], filters[index + 2]);
-
-				reach += filters[index + 3] * scale * 3 + Math.max(Math.abs(across), Math.abs(down));
-				index += 8;
-				break;
-			}
-			default:
-				index += 21;
-		}
-	}
-
-	return Math.ceil(reach);
-}
-
-/**
  * Canvas 2D の描画対象を得る。
  *
  * @param {HTMLCanvasElement} canvas 対象
@@ -888,29 +903,4 @@ function createContext(canvas, alpha) {
  */
 function matrixScale(matrix) {
 	return Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
-}
-
-/**
- * 変形の、横と縦のうち広い方の拡大率を求める。
- *
- * @param {DOMMatrix} matrix 変形
- * @returns {number} 拡大率
- */
-function widestScale(matrix) {
-	return Math.max(Math.hypot(matrix.a, matrix.c), Math.hypot(matrix.b, matrix.d));
-}
-
-/**
- * 変形がどの向きにも同じ倍率かを返す。
- *
- * @param {DOMMatrix} matrix 変形
- * @returns {boolean} 移動、回転、反転、同じ倍率の拡大だけなら真
- */
-function isEven(matrix) {
-	const across = matrix.a * matrix.a + matrix.c * matrix.c;
-	const down = matrix.b * matrix.b + matrix.d * matrix.d;
-	const both = matrix.a * matrix.b + matrix.c * matrix.d;
-	const allowed = Math.max(across, down) * 0.001;
-
-	return Math.abs(across - down) <= allowed && Math.abs(both) <= allowed;
 }

@@ -15,7 +15,7 @@ use crate::native::NativeCode;
 use crate::optimize;
 use crate::platform::Platform;
 use crate::project;
-use crate::signing::{DesktopSigning, Release};
+use crate::signing::{DesktopSigning, IosKeys, Release};
 use crate::symbols;
 
 /// 1 回のビルドでユーザーが指定した条件。
@@ -70,11 +70,12 @@ impl Request {
 		let debug = matches!(build.optimize, Optimization::Debug);
 		let code = NativeCode::of(&root, &files)?;
 		let minify = build.minify && !debug;
-		let bundle = if self.symbols.is_some() {
-			files.package_with_map(build.tree_shaking, minify)?
-		} else {
-			files.package(build.tree_shaking, minify)?
-		};
+		let bundle = files.package_configured(
+			build.tree_shaking,
+			minify,
+			self.symbols.is_some(),
+			self.config.remote_images,
+		)?;
 		let widgets = self.config.all_widgets(&files.widgets)?;
 		let mut features = bundle.features;
 
@@ -86,10 +87,11 @@ impl Request {
 			.transpose()?;
 		// 拡張機能には専用のプロファイルが要る。ビルドの前に知らせる。
 		if let Some(Release::Ios(release)) = &self.release
+			&& let IosKeys::Manual { widget_profile, .. } = &release.signing
 			&& (features.widgets || features.native.live_activities)
 		{
 			ensure!(
-				release.widget_profile.is_some(),
+				widget_profile.is_some(),
 				"Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile",
 				self.config.identifier(platform)
 			);

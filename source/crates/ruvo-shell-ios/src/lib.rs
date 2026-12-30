@@ -14,5 +14,6 @@ pub mod decoding;
 pub mod keys;
 pub mod pointers;
 pub mod speech;
+pub mod transition;
 pub mod values;
 pub mod viewport;

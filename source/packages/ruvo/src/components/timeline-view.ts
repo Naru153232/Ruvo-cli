@@ -3,7 +3,8 @@ import { getViewport } from "ruvo/app";
 import { AppState } from "ruvo/environment";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementHandle, ElementProps } from "ruvo/jsx-runtime";
-import { useEffect, useRef, useState } from "ruvo/state";
+import { useForwardedHandle } from "ruvo/references";
+import { useEffect, useState } from "ruvo/state";
 import { clock } from "ruvo/timer";
 
 export type TimelineViewProps = Omit<ElementProps["view"], "children"> & {
@@ -20,7 +21,7 @@ export const TimelineView: Component<TimelineViewProps> = (props) => {
 	const { interval, paused, children, class: given, className, ref, ...rest } = props;
 	const [date, setDate] = useState(() => new Date());
 	const [active, setActive] = useState(() => AppState.current === "active");
-	const element = useRef<ElementHandle | null>(null);
+	const element = useForwardedHandle<ElementHandle, ElementHandle>(ref, (handle) => handle);
 
 	useEffect(() => AppState.subscribe((status) => setActive(status === "active")), []);
 
@@ -59,23 +60,11 @@ export const TimelineView: Component<TimelineViewProps> = (props) => {
 			stopped = true;
 			clock.clearTimeout(timer);
 		};
-	}, [interval, paused, active]);
-
-	const [attach] = useState(() => ({ ref }));
-
-	attach.ref = ref;
+	}, [interval, paused, active, element]);
 
 	return jsx("view", {
 		...rest,
-		ref: (handle: ElementHandle | null) => {
-			element.current = handle;
-
-			if (typeof attach.ref === "function") {
-				attach.ref(handle);
-			} else if (attach.ref) {
-				attach.ref.current = handle;
-			}
-		},
+		ref: element,
 		class: ["ruvo-timeline", className ?? given].filter(Boolean).join(" "),
 		children: children(date),
 	});

@@ -163,13 +163,11 @@ fn is_entry(path: &Path) -> bool {
 
 /// 記録した import の解決先が、現在のファイル構成でも同じか。
 /// ファイルの追加や削除で、内容が同じでも解決先が変わることがある。
-fn resolves_same(root: &Path, id: &str, script: &Script) -> bool {
-	script.imports.iter().all(|import| {
-		crate::resolve::resolve(root, id, &import.specifier)
-			.ok()
-			.as_ref()
-			== Some(&import.id)
-	})
+fn resolves_same(sources: &crate::barrel::Sources, id: &str, script: &Script) -> bool {
+	script
+		.imports
+		.iter()
+		.all(|import| sources.same_target(id, import))
 }
 
 impl crate::Compiler {
@@ -201,15 +199,19 @@ impl crate::Compiler {
 	}
 
 	/// id のスクリプトを、変換済みの結果、保存先、新しい変換の順に用意する。
-	pub(crate) fn prepare_script(&mut self, id: &str) -> Result<(), Vec<crate::Diagnostic>> {
-		if (self.scripts.get(id)).is_some_and(|script| resolves_same(&self.root, id, script)) {
+	pub(crate) fn prepare_script(
+		&mut self,
+		sources: &crate::barrel::Sources,
+		id: &str,
+	) -> Result<(), Vec<crate::Diagnostic>> {
+		if (self.scripts.get(id)).is_some_and(|script| resolves_same(sources, id, script)) {
 			return Ok(());
 		}
 
 		self.scripts.remove(id);
 
 		let script = load_script(
-			&self.root,
+			sources,
 			&self.entry,
 			self.cache.as_ref(),
 			&self.public_env,
@@ -222,21 +224,23 @@ impl crate::Compiler {
 }
 
 /// ファイルを読み、保存した結果が使えればそれを、使えなければ変換した結果を返す。
-/// 共有する状態を書き換えないので、複数のスレッドから同時に呼べる。
+/// 並列で同じ素材を調べるときは、今回の変換に限って公開名の解析結果を共有する。
 pub(crate) fn load_script(
-	root: &Path,
+	sources: &crate::barrel::Sources,
 	entry: &str,
 	cache: Option<&Store>,
 	env: &crate::PublicEnv,
 	id: &str,
 ) -> Result<Script, Vec<crate::Diagnostic>> {
+	let root = sources.root.as_path();
+
 	// ネイティブコードは宣言を読むだけで済むため保存しない。
 	if crate::native_code::is_native(id) {
 		return crate::native_code::compile(root, id);
 	}
 
 	let entry = id == entry;
-	let source = match crate::barrel::part(root, id) {
+	let source = match crate::barrel::part(sources, id) {
 		Some(text) => text,
 		None => crate::read(root, id).map_err(|error| vec![error])?,
 	};
@@ -245,7 +249,7 @@ pub(crate) fn load_script(
 	let saved = store.and_then(|store| {
 		let script = store.load(id, entry, &source)?;
 
-		if resolves_same(root, id, &script) {
+		if resolves_same(sources, id, &script) {
 			return Some(script);
 		}
 
@@ -257,7 +261,7 @@ pub(crate) fn load_script(
 		return Ok(script);
 	}
 
-	let script = crate::script::compile_as(root, id, &source, entry, env)?;
+	let script = crate::script::compile_as(sources, id, &source, entry, env)?;
 
 	// 公開値を埋め込んだ結果は保存しない。値を変えた後に古い値が残らないようにする。
 	if let Some(store) = store.filter(|_| !script.uses_public_env) {

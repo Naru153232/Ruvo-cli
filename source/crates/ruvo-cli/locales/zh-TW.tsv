@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	未能
 Update the ruvo CLI itself to the latest version	將 ruvo CLI 本身更新到最新版本
 Another ruvo comes first on PATH, so the version you run does not change	PATH 中有另一個 ruvo 排在前面，因此您執行的版本不會改變
 Remove the ones you do not use, then open a new terminal	請刪除不使用的那個，然後開啟新終端機
+Removed ruvo {} at {}. Using ruvo {} at {}	已移除 ruvo {}（{}）。現在使用 ruvo {}（{}）
+Could not remove the old ruvo at {}. Run: {}	無法移除 {} 的舊 ruvo。請執行：{}
+If the old version still runs, open a new terminal	若仍在執行舊版本，請開啟新的終端機
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	請按安裝時的方式更新：npm install -g、bun add -g、pnpm add -g 或 yarn global add，指定 @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	建置此 ruvo 所用的 Ruvo 原始碼已不存在。請執行 cargo uninstall ruvo-cli，然後執行 npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	請在 {} 中執行：git pull，然後 cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	無法更新鎖定檔：{}
 Cannot read package.json	無法讀取 package.json
 Private folder inside the project for the JS source map and the file digests of this build	專案內的私人資料夾，用來存放此建置的 JS 來源對應和檔案校驗值
 Choose a --symbols folder outside the output so it is not distributed	請為 --symbols 選擇輸出目錄以外的資料夾，以免被散布
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	按 r 重新載入，R 重新啟動應用程式，c 重新編譯，h 查看說明，q 結束
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	按 r 重新載入，R 重新編譯並重新啟動應用程式，c 重新編譯，h 查看說明，q 結束
 r: reload the screen from the start	r：從頭重新載入畫面
-R: restart the app	R：重新啟動應用程式
+R: recompile everything and restart the app	R：全部重新編譯並重新啟動應用程式
 c: recompile everything and reload	c：全部重新編譯並重新載入
 q: quit	q：結束
 Reloading	正在重新載入
-Restarting the app	正在重新啟動應用程式
+Recompiling everything and restarting the app	正在全部重新編譯並重新啟動應用程式
 Recompiling everything	正在全部重新編譯
 Recompiled in {:.0} ms	重新編譯完成，耗時 {} ms
 No Engine is connected	沒有已連接的 Engine
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	安裝應用程式相依套件的套件管理工具（預設依 package.json 和鎖定檔判斷）
 Preparing the Yarn PnP packages for Ruvo	正在為 Ruvo 準備 Yarn PnP 的套件
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	無法準備 Yarn PnP 的套件。請執行 yarn install 後再試一次
+Upload the release build to App Store Connect or Google Play	將發布版本上傳到 App Store Connect 或 Google Play
+Google Play track to upload to	要上傳到的 Google Play 測試群組 (track)
+Submitted to the store	已提交到商店
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect API 金鑰需要 signing.ios.apiKey、apiKeyId 和 apiIssuerId
+The Apple team ID must be 10 letters and digits	Apple 團隊 ID 必須是 10 位英數字
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	請登入 Xcode，或在 ruvo.config.ts 中設定 signing.ios.teamId
+Enter the email address of your Apple Developer account:	請輸入 Apple Developer 帳戶的電子郵件地址:
+In Xcode, open Settings > Accounts and sign in. You only do this once	請在 Xcode 的 Settings > Accounts 登入。只需做一次
+Type ok after signing in:	登入後請輸入 ok:
+Set signing.ios.teamId in ruvo.config.ts	請在 ruvo.config.ts 中設定 signing.ios.teamId
+Enter your Apple team ID (developer.apple.com, Membership details):	請輸入 Apple 團隊 ID（developer.apple.com 的 Membership details）:
+Enter the number of the team to use:	請輸入要使用的團隊編號:
+Enter a number from the list	請輸入清單中的編號
+xcodebuild failed. {}	xcodebuild 失敗。{}
+Cannot run xcodebuild. Install Xcode	無法執行 xcodebuild。請安裝 Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	上傳失敗。必須先在 App Store Connect 中以相同的 appId 建立 App
+xcodebuild did not create an IPA	xcodebuild 未產生 IPA
+Cannot run keytool. Install a JDK	無法執行 keytool。請安裝 JDK
+keytool could not create the upload key	keytool 無法建立上傳金鑰
+Created a new upload key. Back up this folder, because updates need the same key:	已建立新的上傳金鑰。更新需要同一把金鑰，請備份此資料夾:
+Enter the keystore password:	請輸入金鑰庫密碼:
+Cannot open the keystore with this password	此密碼無法開啟金鑰庫
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	要提交到 Google Play，請在 ruvo.config.ts 中設定 signing.android.serviceAccount
+Enter the path of the Google Play service account JSON file:	請輸入 Google Play 服務帳戶 JSON 檔案的路徑:
+Cannot run java. Install a JDK	無法執行 java。請安裝 JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	上傳失敗。必須先在 Play Console 建立 App，並給服務帳戶發布權限
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	請同時設定 signing.ios.identity 和 signing.ios.provisioningProfile，或兩者都省略以使用自動簽署
+No answer was entered	未輸入任何內容

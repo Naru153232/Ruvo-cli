@@ -226,12 +226,30 @@ fn add_settings(
 /// マニフェストにまだない権限を足す。
 fn add_permissions(manifest: &mut String, names: &[impl std::fmt::Display]) {
 	for name in names {
-		let name = name.to_string();
-		let line = format!("<uses-permission android:name=\"{name}\" />");
+		let quoted = format!("\"{name}\"");
+		// アプリ名やウィジェットのラベルなど、別の要素の値は権限の宣言に数えない。
+		let declared = manifest
+			.split("<uses-permission")
+			.skip(1)
+			.filter_map(|part| part.split_once('>'))
+			.any(|(attributes, _)| attributes.contains(&quoted));
 
-		if !manifest.contains(&format!("\"{name}\"")) {
+		if !declared {
+			let line = format!("<uses-permission android:name={quoted} />");
 			*manifest = manifest.replacen("<application", &format!("{line}\n\t<application"), 1);
 		}
+	}
+}
+
+/// 通信 API、外部画像、メディア、ネイティブの文書表示で権限を一つだけ共有する。
+fn add_internet(
+	manifest: &mut String,
+	network: bool,
+	media: bool,
+	native: ruvo_compiler::NativeModules,
+) {
+	if network || media || native.web_view || native.pdf {
+		add_permissions(manifest, &["android.permission.INTERNET"]);
 	}
 }
 
@@ -382,14 +400,6 @@ impl Driver for Android {
 				},
 			)
 			.replace(
-				"<!-- RUVO_INTERNET -->",
-				if app.audio || app.video || app.native.web_view || app.native.pdf {
-					r#"<uses-permission android:name="android.permission.INTERNET" />"#
-				} else {
-					""
-				},
-			)
-			.replace(
 				"<!-- RUVO_LOCAL_NOTIFICATIONS -->",
 				if app.notifications {
 					r#"<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -412,14 +422,6 @@ impl Driver for Android {
 					"android:usesCleartextTraffic=\"true\""
 				} else {
 					CLEARTEXT_OFF
-				},
-			)
-			.replace(
-				"<!-- RUVO_NETWORK -->",
-				if app.network {
-					r#"<uses-permission android:name="android.permission.INTERNET" />"#
-				} else {
-					""
 				},
 			)
 			.replace(
@@ -472,6 +474,12 @@ impl Driver for Android {
 				&ruvo_android_package::widget_receivers(&widgets),
 			);
 
+		add_internet(
+			&mut manifest,
+			app.network,
+			app.audio || app.video,
+			app.native,
+		);
 		add_permissions(&mut manifest, app.uses_permissions);
 		let res = tempfile::tempdir()?;
 		let code_dex = tempfile::tempdir()?;
@@ -540,6 +548,7 @@ impl Driver for Android {
 					alias: &release.alias,
 					store_password_env: release.store_password_env,
 					key_password_env: release.key_password_env,
+					password: release.password.as_deref(),
 				},
 			)?;
 			return Ok(());
@@ -627,6 +636,53 @@ mod tests {
 #[cfg(test)]
 mod manifest_tests {
 	use super::*;
+
+	/// 複数の機能とアプリの明示指定が同じ権限を要求しても一度だけ入れる。
+	#[test]
+	fn internet_permission_is_shared() {
+		let xml = include_str!("../../../../ruvo-shell-android/packaged/AndroidManifest.xml");
+		let name = "android.permission.INTERNET";
+
+		for (network, media, web, count) in [
+			(false, false, false, 0),
+			(true, false, false, 1),
+			(false, true, false, 1),
+			(false, false, true, 1),
+			(true, true, true, 1),
+		] {
+			let mut manifest = xml.to_owned();
+			let native = ruvo_compiler::NativeModules {
+				web_view: web,
+				..Default::default()
+			};
+			add_internet(&mut manifest, network, media, native);
+			assert_eq!(manifest.matches(name).count(), count);
+			add_permissions(&mut manifest, &[name, name]);
+			assert_eq!(manifest.matches(name).count(), 1);
+		}
+	}
+
+	/// 権限名と同じラベルでも宣言を足し、ほかの属性を含む既存の宣言は重複させない。
+	#[test]
+	fn permissions_are_matched_only_on_declarations() {
+		let name = "android.permission.INTERNET";
+		let mut manifest = format!(
+			r#"<manifest>
+				<uses-permission android:maxSdkVersion="28" android:name = "android.permission.CAMERA" />
+				<application android:label="{name}" />
+			</manifest>"#
+		);
+
+		add_internet(&mut manifest, true, false, Default::default());
+		add_permissions(&mut manifest, &[name, "android.permission.CAMERA"]);
+		assert_eq!(manifest.matches("<uses-permission ").count(), 2);
+		assert_eq!(
+			manifest
+				.matches(&format!("android:name=\"{name}\""))
+				.count(),
+			1
+		);
+	}
 
 	/// 配布版の実際のマニフェストに、画面の向きが書かれる。
 	#[test]

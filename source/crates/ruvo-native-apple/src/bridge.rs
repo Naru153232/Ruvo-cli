@@ -151,7 +151,8 @@ pub fn modules() -> &'static [&'static str] {
 
 /// 画面に重ねる、アプリの UI 部品一つ。メインスレッドだけで使う。
 pub struct ViewHandle {
-	handle: *mut c_void,
+	handle: std::ptr::NonNull<c_void>,
+	release: unsafe extern "C" fn(*mut c_void),
 }
 
 impl ViewHandle {
@@ -164,7 +165,22 @@ impl ViewHandle {
 		// SAFETY: メインスレッドで呼び、文字列は呼び出しの間だけ有効である。
 		let handle = unsafe { (library.view_create)(module.as_ptr()) };
 
-		(!handle.is_null()).then_some(Self { handle })
+		// SAFETY: 同じライブラリの生成結果と解放関数を渡す。ライブラリは閉じない。
+		unsafe { Self::from_raw(handle, library.view_release) }
+	}
+
+	/// 生成に成功したときだけ解放の責任を引き取る。
+	///
+	/// # Safety
+	/// handle は null か、このスレッドで release に一度だけ返す未解放の部品であること。
+	unsafe fn from_raw(
+		handle: *mut c_void,
+		release: unsafe extern "C" fn(*mut c_void),
+	) -> Option<Self> {
+		Some(Self {
+			handle: std::ptr::NonNull::new(handle)?,
+			release,
+		})
 	}
 
 	/// 値を渡し、表示する UIView か NSView を返す。表示は部品が持ち続ける。
@@ -172,7 +188,7 @@ impl ViewHandle {
 		let library = library()?;
 		let data = CString::new(data).ok()?;
 		// SAFETY: handle は解放するまで有効で、メインスレッドから呼ぶ。
-		let view = unsafe { (library.view_update)(self.handle, data.as_ptr()) };
+		let view = unsafe { (library.view_update)(self.handle.as_ptr(), data.as_ptr()) };
 
 		(!view.is_null()).then_some(view)
 	}
@@ -181,10 +197,8 @@ impl ViewHandle {
 impl Drop for ViewHandle {
 	/// 作ったときと同じスレッドで、一度だけ解放する。
 	fn drop(&mut self) {
-		if let Some(library) = library() {
-			// SAFETY: handle は create で受け取り、まだ解放していない。
-			unsafe { (library.view_release)(self.handle) };
-		}
+		// SAFETY: 生成に成功した部品を、作ったメインスレッドで同じライブラリに返す。
+		unsafe { (self.release)(self.handle.as_ptr()) };
 	}
 }
 
@@ -337,4 +351,30 @@ extern "C" fn event(module: *const c_char, name: *const c_char, data: *const c_c
 			sink(&module, &name, &data);
 		}
 	});
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use std::sync::atomic::{AtomicUsize, Ordering};
+
+	static RELEASES: AtomicUsize = AtomicUsize::new(0);
+
+	/// Swift の代わりに、解放の呼び出し回数だけを数える。
+	extern "C" fn release(_: *mut c_void) {
+		RELEASES.fetch_add(1, Ordering::Relaxed);
+	}
+
+	/// 生成に失敗した部品を解放せず、生成した部品を一度だけ返す。
+	#[test]
+	fn only_created_views_are_released() {
+		let mut view = 0_u8;
+		// SAFETY: 代役は値を参照せず、view の生存中に所有者を破棄する。
+		unsafe {
+			assert!(ViewHandle::from_raw(std::ptr::null_mut(), release).is_none());
+			assert_eq!(RELEASES.load(Ordering::Relaxed), 0);
+			drop(ViewHandle::from_raw((&raw mut view).cast(), release).unwrap());
+		}
+		assert_eq!(RELEASES.load(Ordering::Relaxed), 1);
+	}
 }

@@ -7,7 +7,7 @@ use ruvo_platform::{Color, Transform};
 use super::matrix::mix_matrix;
 use crate::css::background::BackgroundSize;
 use crate::css::color_space::mix_oklab;
-use crate::css::style::{Shadow, Style, TransformMix, TransformOp};
+use crate::css::style::{Shadow, Style, TextShade, TransformMix, TransformOp};
 use crate::css::value::Length;
 use crate::space::{Space, mix_space};
 
@@ -129,6 +129,24 @@ pub const PROPERTIES: &[Property] = &[
 	},
 	property!("color", some Color, [text.font.color], [text.wide_color]),
 	property!("box-shadow", Shadows, paint.shadows),
+	Property {
+		name: "text-shadow",
+		get: |style| {
+			let shadows = style.text.shadows.iter();
+
+			Value::Shadows(shadows.map(|shade| shade.resolved(&style.text)).collect())
+		},
+		set: |style, value| {
+			if let Value::Shadows(shadows) = value {
+				let shades = shadows.into_iter().map(|shadow| TextShade {
+					shadow,
+					follows: false,
+				});
+
+				style.text.shadows = shades.collect();
+			}
+		},
+	},
 	property!("width", Length, layout.width),
 	property!("height", Length, layout.height),
 	property!("min-width", Length, layout.min_width),

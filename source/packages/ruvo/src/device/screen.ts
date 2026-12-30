@@ -1,5 +1,6 @@
 // ステータスバー、画面の向き、自動消灯の設定。複数の画面が同時に指定しても混ざらないようにする。
 import { DeviceError, host } from "ruvo/operation";
+import { settings } from "ruvo/settings";
 
 /** ステータスバーの文字の色。`auto` は OS の配色に合わせる。 */
 export type StatusBarContent = "auto" | "light" | "dark";
@@ -25,34 +26,7 @@ const DEFAULTS: Settings = {
 const CONTENTS: readonly unknown[] = ["auto", "light", "dark"];
 const ORIENTATIONS: readonly unknown[] = ["auto", "portrait", "landscape"];
 
-/** 解除されていない指定。後のものを優先する。 */
-const requests: ScreenOptions[] = [];
-let sent = DEFAULTS;
-
-/** 有効な指定を項目ごとに重ね、変わったときだけホストに渡す。 */
-function update(): void {
-	const next = { ...DEFAULTS };
-
-	for (const request of requests) {
-		next.statusBarHidden = request.statusBarHidden ?? next.statusBarHidden;
-		next.statusBarContent = request.statusBarContent ?? next.statusBarContent;
-		next.orientation = request.orientation ?? next.orientation;
-		next.keepAwake = request.keepAwake ?? next.keepAwake;
-	}
-
-	const isSame =
-		next.statusBarHidden === sent.statusBarHidden
-		&& next.statusBarContent === sent.statusBarContent
-		&& next.orientation === sent.orientation
-		&& next.keepAwake === sent.keepAwake;
-
-	if (isSame) {
-		return;
-	}
-
-	sent = next;
-	host()?.commit([["screen", 0, next]]);
-}
+const register = settings("screen", DEFAULTS);
 
 /** 型を通らない値を拒否し、後で書き換えられても変わらないように写す。 */
 function validated(options: ScreenOptions): ScreenOptions {
@@ -92,25 +66,6 @@ export const Screen = {
 	 * `useEffect` から返せば、その部品を表示している間だけ有効になる。
 	 */
 	apply(options: ScreenOptions): () => void {
-		const request = validated(options);
-
-		requests.push(request);
-		update();
-
-		return () => {
-			const index = requests.indexOf(request);
-
-			if (index >= 0) {
-				requests.splice(index, 1);
-				update();
-			}
-		};
+		return register(validated(options));
 	},
 };
-
-/** 開発時の再読み込みで前のコードが捨てられるとき、画面の設定も初めに戻す。 */
-function cleanup(): void {
-	requests.length = 0;
-	update();
-}
-host()?.onDispose?.(cleanup);

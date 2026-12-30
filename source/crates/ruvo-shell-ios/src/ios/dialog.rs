@@ -18,7 +18,7 @@ use objc2_ui_kit::{
 	UIContextMenuInteractionAnimating, UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UIMenu,
 	UIMenuElement, UIMenuElementAttributes, UIMenuElementState, UIModalPresentationStyle,
 	UINavigationController, UIPopoverArrowDirection, UISheetPresentationControllerDetent,
-	UITextField, UIViewAutoresizing, UIViewController,
+	UITextField, UITraitEnvironment, UIUserInterfaceIdiom, UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
@@ -196,7 +196,14 @@ impl RootController {
 		}
 
 		// iPad では吹き出しになり、出す場所がなければ OS がアプリを終了させる。
-		if let Some(popover) = alert.popoverPresentationController() {
+		// iOS 26 は iPhone でも場所を指定できるが、指定すると細い吹き出しになり、
+		// やめるボタンと下からの動きがなくなるので、iPad だけで指定する。
+		// SAFETY: メインスレッドで画面の特性を読むだけである。
+		let is_pad =
+			unsafe { self.traitCollection().userInterfaceIdiom() } == UIUserInterfaceIdiom::Pad;
+		let popover = alert.popoverPresentationController().filter(|_| is_pad);
+
+		if let Some(popover) = popover {
 			let view = self.text_view();
 			let size = view.bounds().size;
 			let at = request.at.map_or(
@@ -345,7 +352,7 @@ impl RootController {
 	}
 
 	/// 今いちばん手前にある画面。共有や撮影の画面の上にも出せるようにする。
-	fn top_screen(&self) -> Retained<UIViewController> {
+	pub(super) fn top_screen(&self) -> Retained<UIViewController> {
 		let mut top: Retained<UIViewController> = self.retain().into_super();
 
 		while let Some(next) = top.presentedViewController()
@@ -407,9 +414,11 @@ impl RootController {
 			controller: Weak::from_retained(&self.retain()),
 			id,
 		});
+		// 元の要素の枠があれば、ボタンを重ねて OS に位置を決めさせる。
+		let [left, top, width, height] = request.anchor.unwrap_or([x, y, 1.0, 1.0]);
 		let frame = CGRect::new(
-			CGPoint::new(f64::from(x), f64::from(y)),
-			CGSize::new(1.0, 1.0),
+			CGPoint::new(f64::from(left), f64::from(top)),
+			CGSize::new(f64::from(width), f64::from(height)),
 		);
 		// SAFETY: UIButton の initWithFrame: の形と一致する。
 		let button: Retained<MenuButton> =

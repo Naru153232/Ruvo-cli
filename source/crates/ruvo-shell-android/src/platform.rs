@@ -51,6 +51,9 @@ pub struct AndroidPlatform {
 	/// 秘密の保存先を分ける名前。決められなければ空で、保存を断る。
 	#[cfg(feature = "services")]
 	secret_scope: String,
+	/// 受信待ちが Java のビューを保持するため、Engine と一緒に接続を破棄する。
+	#[cfg(feature = "websocket")]
+	socket_session: Option<ruvo_websocket::Session>,
 	requests: Rc<RefCell<Requests>>,
 	services: Rc<dyn Services>,
 	#[cfg(feature = "development")]
@@ -91,6 +94,8 @@ impl AndroidPlatform {
 			locale: None,
 			#[cfg(feature = "services")]
 			secret_scope,
+			#[cfg(feature = "websocket")]
+			socket_session: None,
 			#[cfg(any(feature = "storage", feature = "files"))]
 			storage,
 			started: Instant::now(),
@@ -355,6 +360,12 @@ impl Platform for AndroidPlatform {
 		token: u64,
 		request: ruvo_platform::ServiceRequest,
 	) -> Result<(), ruvo_platform::DeviceError> {
+		#[cfg(feature = "websocket")]
+		if matches!(request, ruvo_platform::ServiceRequest::Socket(_)) {
+			self.socket_session
+				.get_or_insert_with(|| ruvo_websocket::Session::for_request(token));
+		}
+
 		self.services
 			.start_service(token, request, &self.secret_scope)
 	}

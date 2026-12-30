@@ -614,6 +614,11 @@ fn place(shown: &Shown, overlay: &Overlay) {
 	}
 
 	shown.clip.setHidden(!overlay.visible);
+	// 動いている画面の中の表示は手前の面の上に、ほかの表示はその下に置く。
+	shown.clip.layer().setZPosition(match overlay.lifted {
+		true => super::moving::FRONT_Z + 1.0,
+		false => 0.0,
+	});
 	shown.clip.setFrame(cg_rect(clip));
 
 	match &shown.content {

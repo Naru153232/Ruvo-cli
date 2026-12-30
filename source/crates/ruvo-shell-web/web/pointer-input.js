@@ -62,8 +62,9 @@ export function wheelPixels(delta, mode, pageSize) {
  *
  * @param {HTMLCanvasElement} canvas 描画面
  * @param {{ onPointer: (input: PointerInput) => void, onWheel: (input: WheelInput) => void, isMenuUsed: () => boolean }} handlers 通知先
+ * @param {AbortSignal} [signal] ホスト停止時に監視を終える
  */
-export function watchPointer(canvas, handlers) {
+export function watchPointer(canvas, handlers, signal) {
 	const isApple = /Mac/.test(navigator.platform);
 	/** @type {string} 長押しのメニューをタッチのときだけ止めるために覚えておく。 */
 	let lastType = "mouse";
@@ -108,25 +109,25 @@ export function watchPointer(canvas, handlers) {
 		handlers.onPointer({ phase, id, kind, button, modifiers, ...pen, ...locate(event) });
 	};
 
-	canvas.addEventListener("pointerdown", forward(POINTER_DOWN));
-	canvas.addEventListener("pointermove", forward(POINTER_MOVE));
-	canvas.addEventListener("pointerup", forward(POINTER_UP));
-	canvas.addEventListener("pointercancel", forward(POINTER_CANCEL));
+	canvas.addEventListener("pointerdown", forward(POINTER_DOWN), { signal });
+	canvas.addEventListener("pointermove", forward(POINTER_MOVE), { signal });
+	canvas.addEventListener("pointerup", forward(POINTER_UP), { signal });
+	canvas.addEventListener("pointercancel", forward(POINTER_CANCEL), { signal });
 	canvas.addEventListener("pointerleave", (event) => {
 		// 指は離すたびに leave も届く。Engine の leave はマウスのためのもの。
 		if (event.pointerType === "mouse") {
 			forward(POINTER_LEAVE)(event);
 		}
-	});
+	}, { signal });
 	// フォーカスは Engine が決める。既定の動作は文字入力用の要素からフォーカスを奪う。
-	canvas.addEventListener("mousedown", (event) => event.preventDefault());
+	canvas.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
 	canvas.addEventListener("contextmenu", (event) => {
 		// アプリがメニューを開いたときは、ブラウザのメニューを重ねない。
 		if (lastType !== "mouse" || handlers.isMenuUsed()) {
 			event.preventDefault();
 		}
-	});
-	watchWheel(canvas, locate, handlers.onWheel);
+	}, { signal });
+	watchWheel(canvas, locate, handlers.onWheel, signal);
 }
 
 /**
@@ -135,8 +136,9 @@ export function watchPointer(canvas, handlers) {
  * @param {HTMLCanvasElement} canvas 描画面
  * @param {(event: MouseEvent) => { x: number, y: number }} locate 位置の変換
  * @param {(input: WheelInput) => void} onWheel 通知先
+ * @param {AbortSignal} [signal] ホスト停止時に監視を終える
  */
-function watchWheel(canvas, locate, onWheel) {
+function watchWheel(canvas, locate, onWheel, signal) {
 	/**
 	 * 移動量をそろえて渡す。
 	 *
@@ -155,5 +157,5 @@ function watchWheel(canvas, locate, onWheel) {
 		});
 	};
 
-	canvas.addEventListener("wheel", handleWheel, { passive: false });
+	canvas.addEventListener("wheel", handleWheel, { passive: false, signal });
 }

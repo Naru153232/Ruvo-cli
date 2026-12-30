@@ -4,7 +4,7 @@ use ruvo_platform::{Color, Command, Filter, Insets, Rect, RoundedRect, Size, Tra
 
 use super::{Painter, content_rect};
 use crate::css::background::BoxArea;
-use crate::css::style::{ObjectFit, Style};
+use crate::css::style::{LineKind, ObjectFit, Style};
 use crate::tree::{ImageState, Node};
 
 /// 切り抜かない軸で、切り抜く形を枠の外へ広げる長さ。画面の大きさより十分に長い。
@@ -100,7 +100,8 @@ pub(super) fn shows_below_border(style: &Style) -> bool {
 	(0..4).any(|side| {
 		let color = style.paint.border_color[side].unwrap_or(style.color());
 
-		style.layout.border[side] > 0.0 && color.a < 1.0
+		style.layout.border[side] > 0.0
+			&& (color.a < 1.0 || style.layout.border_line[side].kind.has_gaps())
 	})
 }
 
@@ -150,6 +151,7 @@ impl Painter<'_> {
 			self.commands.push(Command::Backdrop {
 				shape,
 				filters: style.paint.backdrop_filter.clone(),
+				outline: None,
 			});
 		}
 
@@ -180,20 +182,24 @@ impl Painter<'_> {
 			self.fill(ground, behind.unwrap_or(Color::WHITE));
 		}
 
+		// 文字の形に切り抜く背景の、最初の命令の位置。
+		let mut masked = None;
+
 		// 不透明な根の色は、画面全体を塗る色として渡している。
 		if !(is_root && style.paint.background.a >= 1.0) {
 			let clip = (style.paint.backgrounds.as_ref())
 				.map_or(BoxArea::Border, |backgrounds| backgrounds.color_clip());
 			let area = match clip {
-				BoxArea::Border => ground,
+				BoxArea::Border | BoxArea::Text => ground,
 				BoxArea::Padding => inner_shape(style, rect),
 				BoxArea::Content => content_shape(node, style, rect),
 			};
 
+			masked = (clip == BoxArea::Text).then_some(self.commands.len());
 			self.fill(area, style.paint.background);
 		}
 
-		self.backgrounds(node, style, rect, ground);
+		self.backgrounds(node, style, rect, ground, masked);
 
 		self.border(style, shape);
 	}
@@ -204,7 +210,10 @@ impl Painter<'_> {
 			let inner = inset(outer_shape(style, rect), even(-outline.offset));
 			let outer = inset(inner, even(-outline.width));
 
-			self.ring(outer, inner, outline.color);
+			match style.paint.outline_line.kind {
+				LineKind::Solid => self.ring(outer, inner, outline.color),
+				kind => self.lines(outer, [outline.width; 4], [outline.color; 4], [kind; 4]),
+			}
 		}
 	}
 

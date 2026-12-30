@@ -8,6 +8,7 @@
 //! ここには残さない。ログや OS のエラー文にも位置に関わる値を出さない。
 
 pub mod flow;
+mod platform;
 
 #[cfg(target_vendor = "apple")]
 mod service;

@@ -14,6 +14,8 @@ use super::view::HostView;
 /// 説明の左右の余白と高さ。
 const MARGIN: f64 = 24.0;
 const HEIGHT: f64 = 106.0;
+/// 説明を OS の部品より手前に描く重なりの順。
+const FRONT_Z: f64 = 2000.0;
 
 impl HostView {
 	/// 接続案内は初回のみ表示する。更新成功時には診断を消す。
@@ -69,6 +71,13 @@ impl HostView {
 			label.setDrawsBackground(true);
 			label.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
 			label.setTextColor(Some(&NSColor::labelColor()));
+			// 後から足す OS の部品より手前に描く。
+			label.setWantsLayer(true);
+
+			if let Some(layer) = label.layer() {
+				layer.setZPosition(FRONT_Z);
+			}
+
 			self.addSubview(&label);
 			label
 		});

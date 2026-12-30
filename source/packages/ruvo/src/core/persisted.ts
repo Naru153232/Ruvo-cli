@@ -49,7 +49,7 @@ export function persisted<T>(
 		},
 		set value(next) {
 			written = true;
-			current.value = next;
+			// 値の変更を受けた effect が再び代入する前に、今回の保存順を確定する。
 			queue = queue.then(async () => {
 				try {
 					await storage.set(key, JSON.stringify(next));
@@ -58,6 +58,7 @@ export function persisted<T>(
 					failure.value = error;
 				}
 			});
+			current.value = next;
 		},
 		get ready() {
 			return ready.value;

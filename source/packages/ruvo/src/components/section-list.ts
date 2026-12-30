@@ -5,7 +5,8 @@ import { listPart } from "ruvo/layout";
 import type { ListPart } from "ruvo/layout";
 import { VirtualList } from "ruvo/list";
 import type { VirtualListHandle, VirtualListProps } from "ruvo/list";
-import { useState } from "ruvo/state";
+import { useForwardedHandle } from "ruvo/references";
+import { useLayoutEffect, useRef } from "ruvo/state";
 
 export type Section<T> = {
 	data: readonly T[];
@@ -115,16 +116,17 @@ export function SectionList<T>(props: SectionListProps<T>): VNode {
 		}
 	});
 
-	const [box] = useState(() => ({ ref, starts }));
+	const positions = useRef(starts);
 
-	box.ref = ref;
-	box.starts = starts;
+	useLayoutEffect(() => {
+		positions.current = starts;
+	}, [starts]);
 
-	const [attach] = useState(() => (list: VirtualListHandle | null) => {
-		const handle: SectionListHandle | null = list && {
+	const attach = useForwardedHandle<VirtualListHandle, SectionListHandle>(ref, (list) => {
+		return {
 			...list,
 			scrollToLocation: ({ sectionIndex, itemIndex, ...to }) => {
-				const start = box.starts[sectionIndex];
+				const start = positions.current[sectionIndex];
 
 				if (start) {
 					const index = itemIndex === undefined ? start.head : start.first + itemIndex;
@@ -133,12 +135,6 @@ export function SectionList<T>(props: SectionListProps<T>): VNode {
 				}
 			},
 		};
-
-		if (typeof box.ref === "function") {
-			box.ref(handle);
-		} else if (box.ref) {
-			box.ref.current = handle;
-		}
 	});
 
 	return jsx(VirtualList<Entry>, {

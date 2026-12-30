@@ -1,6 +1,7 @@
 // 仕様書12章の、候補から選ぶ部品。選んだ値はアプリが持ち、一覧の開閉だけを部品が持つ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { withParts } from "ruvo/jsx-runtime";
+import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { place } from "ruvo/context-menu";
@@ -15,7 +16,6 @@ import type {
 	ClickEvent,
 	Component,
 	ElementProps,
-	KeyEvent,
 	Style,
 	VNode,
 } from "ruvo/jsx-runtime";
@@ -156,6 +156,9 @@ export const Select: Component<SelectProps> = (props) => {
 
 	/** 今の値に印を付けて、OS のメニューを開く。 */
 	const openNative = (x: number, y: number): void => {
+		// 表示した行の値を保持し、応答が来るまでの並べ替えと区別する。
+		const values = options.map((option) => option.disabled ? undefined : option.value);
+
 		shut.current = openDialog({
 			kind: "menu",
 			at: [x, y],
@@ -164,13 +167,13 @@ export const Select: Component<SelectProps> = (props) => {
 				label: option.label, disabled: option.disabled, checked: option.value === value,
 			})),
 		}, ({ button }) => {
-			const chosen = button === null ? undefined : options[button];
+			const chosen = button === null ? undefined : values[button];
 
 			shut.current = null;
 			onClose?.();
 
-			if (chosen) {
-				choose(chosen.value);
+			if (chosen !== undefined) {
+				choose(chosen);
 			}
 		});
 	};
@@ -250,21 +253,7 @@ export const Select: Component<SelectProps> = (props) => {
 			class: closing
 				? "ruvo-overlay ruvo-menu-overlay ruvo-leaving"
 				: "ruvo-overlay ruvo-menu-overlay",
-			// Escape と OS の戻る操作で閉じ、フォーカスと読み上げは一覧の中に限る。
-			ruvoBack: closing ? undefined : true,
-			"data-ruvo-modal": closing ? undefined : true,
-			pointerEvents: closing ? "none" : undefined,
-			onPress: (event: ClickEvent) => {
-				event.stopPropagation();
-				close();
-			},
-			onKeyDown: (event: KeyEvent) => {
-				if (event.key === "Escape" || event.key === "GoBack") {
-					event.preventDefault();
-					event.stopPropagation();
-					close();
-				}
-			},
+			...modalEvents(closing, close),
 			children: jsx("view", {
 				class: "ruvo-panel ruvo-menu-panel ruvo-select-list",
 				style: place(shown, width, height),
@@ -280,8 +269,20 @@ export const Select: Component<SelectProps> = (props) => {
 	return view("ruvo-select", { ...rest, ...scope, children: [trigger, list] });
 };
 
-/** 見出しを押して、表示する内容を切り替える。子には選んでいる内容を渡す。 */
+/** `Tabs` の非推奨の警告を出したか。一度だけ知らせる。 */
+let warnedTabs = false;
+
+/**
+ * 見出しを押して、表示する内容を切り替える。子には選んでいる内容を渡す。
+ *
+ * @deprecated 次の版で削除します。`Tab.View` と `Tab.Item` を使ってください。
+ */
 export const Tabs: Component<TabsProps> = (props) => {
+	if (!warnedTabs) {
+		warnedTabs = true;
+		console.warn("Tabs は非推奨で、次の版で削除します。Tab.View と Tab.Item を使ってください。");
+	}
+
 	const {
 		items,
 		value,

@@ -151,13 +151,12 @@ impl TimingParts {
 			return true;
 		}
 
-		let easing = easing(token);
+		let Some(easing) = easing(token) else {
+			return false;
+		};
 
-		if easing.is_some() {
-			self.easing = easing;
-		}
-
-		easing.is_some()
+		self.easing = Some(easing);
+		true
 	}
 
 	/// 省略された値を補う。
@@ -195,6 +194,7 @@ fn easing(token: &Tok) -> Option<Easing> {
 			] if (0.0..=1.0).contains(&a) && (0.0..=1.0).contains(&c) => Some(Easing::Bezier(a, b, c, d)),
 			_ => None,
 		},
+		Tok::Func(name, args) if &**name == "linear" => linear_points(args),
 		Tok::Func(name, args) if &**name == "steps" => {
 			let (count, jump) = match &args[..] {
 				[Tok::Number(count)] => (*count, Jump::End),
@@ -210,6 +210,62 @@ fn easing(token: &Tok) -> Option<Easing> {
 		}
 		_ => None,
 	}
+}
+
+/// `linear(0, 0.5 25% 75%, 1)` を読み、省いた入力の割合を補う。
+fn linear_points(args: &[Tok]) -> Option<Easing> {
+	let mut points: Vec<(Option<f32>, f32)> = Vec::new();
+
+	for stop in args.split(|token| *token == Tok::Comma) {
+		let mut output = None;
+		let mut inputs = Vec::new();
+
+		for token in stop {
+			match token {
+				Tok::Number(value) if output.is_none() => output = Some(*value),
+				Tok::Percent(value) => inputs.push(*value),
+				_ => return None,
+			}
+		}
+
+		let output = output?;
+
+		match inputs[..] {
+			[] => points.push((None, output)),
+			[at] => points.push((Some(at), output)),
+			[from, to] => points.extend([(Some(from), output), (Some(to), output)]),
+			_ => return None,
+		}
+	}
+
+	if points.len() < 2 {
+		return None;
+	}
+
+	let last = points.len() - 1;
+
+	points[0].0.get_or_insert(0.0);
+	points[last].0.get_or_insert(1.0);
+
+	let mut out: Vec<(f32, f32)> = Vec::with_capacity(points.len());
+	let mut largest = f32::NEG_INFINITY;
+
+	for (index, (input, output)) in points.iter().enumerate() {
+		if let Some(input) = input {
+			largest = largest.max(*input);
+			out.push((largest, *output));
+			continue;
+		}
+
+		// 続けて省いた点は、前後の指定の間に等しく並べる。
+		let previous = out[index - 1].0;
+		let ahead = points[index..].iter().position(|point| point.0.is_some())?;
+		let next = points[index + ahead].0?.max(largest);
+
+		out.push((previous + (next - previous) / (ahead + 1) as f32, *output));
+	}
+
+	Some(Easing::Points(out.into()))
 }
 
 /// `transform 150ms ease` を読む。

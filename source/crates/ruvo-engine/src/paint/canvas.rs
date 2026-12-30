@@ -58,7 +58,7 @@ impl Painter<'_> {
 						x: area.x,
 						y: area.y,
 					};
-					let brush = paint.brush(style.color(), origin);
+					let brush = paint.brush(style, origin);
 
 					if is_visible(&brush) {
 						self.commands.push(Command::Fill { shape, brush });
@@ -66,7 +66,7 @@ impl Painter<'_> {
 				}
 
 				if let Some((ink, width)) = stroke {
-					self.edge(shape, *width, ink.color(style.color()));
+					self.edge(shape, *width, ink.color(style));
 				}
 			}
 			Shape::Path { .. } => self.canvas_path(&item.shape, style, area),
@@ -119,7 +119,7 @@ impl Painter<'_> {
 		else {
 			return;
 		};
-		let brush_of = |paint: &Paint| paint.brush(style.color(), Point::default());
+		let brush_of = |paint: &Paint| paint.brush(style, Point::default());
 
 		self.commands
 			.push(Command::PushTransform(Transform::translate(area.x, area.y)));
@@ -164,7 +164,7 @@ impl Painter<'_> {
 		};
 		let mut font = style.text.font.clone();
 
-		font.color = ink.color(style.color());
+		font.color = ink.color(style);
 
 		if let Some(size) = size {
 			// 要素の文字の大きさに合わせた行の高さは、別の大きさでは使えない。

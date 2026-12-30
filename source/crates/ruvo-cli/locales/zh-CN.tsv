@@ -570,6 +570,9 @@ Could not download everything. The first build needs a network connection	未能
 Update the ruvo CLI itself to the latest version	将 ruvo CLI 本身更新到最新版本
 Another ruvo comes first on PATH, so the version you run does not change	PATH 中有另一个 ruvo 排在前面，因此您运行的版本不会改变
 Remove the ones you do not use, then open a new terminal	请删除不使用的那个，然后打开新终端
+Removed ruvo {} at {}. Using ruvo {} at {}	已删除 ruvo {}（{}）。现在使用 ruvo {}（{}）
+Could not remove the old ruvo at {}. Run: {}	无法删除 {} 处的旧 ruvo。请运行：{}
+If the old version still runs, open a new terminal	如果仍在运行旧版本，请打开新终端
 Update the way you installed it: npm install -g, bun add -g, pnpm add -g or yarn global add, with @ruvodev/cli@latest	请按安装时的方式更新：npm install -g、bun add -g、pnpm add -g 或 yarn global add，指定 @ruvodev/cli@latest
 The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli	构建此 ruvo 所用的 Ruvo 源代码已不存在。请运行 cargo uninstall ruvo-cli，然后运行 npm install -g @ruvodev/cli
 Run these in {}: git pull, then cargo install --locked --path crates/ruvo-cli	请在 {} 中运行：git pull，然后 cargo install --locked --path crates/ruvo-cli
@@ -599,13 +602,13 @@ Could not update the lock file: {}	无法更新锁定文件：{}
 Cannot read package.json	无法读取 package.json
 Private folder inside the project for the JS source map and the file digests of this build	项目内的私有文件夹，用于存放此构建的 JS 源映射和文件校验值
 Choose a --symbols folder outside the output so it is not distributed	请为 --symbols 选择输出目录之外的文件夹，以免被分发
-Press r to reload, R to restart the app, c to recompile, h for help, q to quit	按 r 重新加载，R 重启应用，c 重新编译，h 查看帮助，q 退出
+Press r to reload, R to recompile and restart the app, c to recompile, h for help, q to quit	按 r 重新加载，R 重新编译并重启应用，c 重新编译，h 查看帮助，q 退出
 r: reload the screen from the start	r：从头重新加载画面
-R: restart the app	R：重启应用
+R: recompile everything and restart the app	R：全部重新编译并重启应用
 c: recompile everything and reload	c：全部重新编译并重新加载
 q: quit	q：退出
 Reloading	正在重新加载
-Restarting the app	正在重启应用
+Recompiling everything and restarting the app	正在全部重新编译并重启应用
 Recompiling everything	正在全部重新编译
 Recompiled in {:.0} ms	重新编译完成，用时 {} ms
 No Engine is connected	没有已连接的 Engine
@@ -617,3 +620,31 @@ No permission to write {}. This often happens after using sudo. To fix it, run: 
 Package manager for the app dependencies (default: detected from package.json and lock files)	安装应用依赖的包管理器（默认根据 package.json 和锁文件判断）
 Preparing the Yarn PnP packages for Ruvo	正在为 Ruvo 准备 Yarn PnP 的包
 Cannot prepare the Yarn PnP packages. Run yarn install and try again	无法准备 Yarn PnP 的包。请运行 yarn install 后重试
+Upload the release build to App Store Connect or Google Play	将发布版本上传到 App Store Connect 或 Google Play
+Google Play track to upload to	要上传到的 Google Play 轨道
+Submitted to the store	已提交到商店
+An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId	App Store Connect API 密钥需要 signing.ios.apiKey、apiKeyId 和 apiIssuerId
+The Apple team ID must be 10 letters and digits	Apple 团队 ID 必须是 10 位字母和数字
+Sign in to Xcode, or set signing.ios.teamId in ruvo.config.ts	请登录 Xcode，或在 ruvo.config.ts 中设置 signing.ios.teamId
+Enter the email address of your Apple Developer account:	请输入 Apple Developer 账户的电子邮件地址:
+In Xcode, open Settings > Accounts and sign in. You only do this once	请在 Xcode 的 Settings > Accounts 中登录。只需操作一次
+Type ok after signing in:	登录后请输入 ok:
+Set signing.ios.teamId in ruvo.config.ts	请在 ruvo.config.ts 中设置 signing.ios.teamId
+Enter your Apple team ID (developer.apple.com, Membership details):	请输入 Apple 团队 ID（developer.apple.com 的 Membership details）:
+Enter the number of the team to use:	请输入要使用的团队编号:
+Enter a number from the list	请输入列表中的编号
+xcodebuild failed. {}	xcodebuild 失败。{}
+Cannot run xcodebuild. Install Xcode	无法运行 xcodebuild。请安装 Xcode
+Upload failed. The app must first be created in App Store Connect with the same appId	上传失败。必须先在 App Store Connect 中用相同的 appId 创建应用
+xcodebuild did not create an IPA	xcodebuild 未生成 IPA
+Cannot run keytool. Install a JDK	无法运行 keytool。请安装 JDK
+keytool could not create the upload key	keytool 无法创建上传密钥
+Created a new upload key. Back up this folder, because updates need the same key:	已创建新的上传密钥。更新需要同一密钥，请备份此文件夹:
+Enter the keystore password:	请输入密钥库密码:
+Cannot open the keystore with this password	此密码无法打开密钥库
+Set signing.android.serviceAccount in ruvo.config.ts to submit to Google Play	要提交到 Google Play，请在 ruvo.config.ts 中设置 signing.android.serviceAccount
+Enter the path of the Google Play service account JSON file:	请输入 Google Play 服务账号 JSON 文件的路径:
+Cannot run java. Install a JDK	无法运行 java。请安装 JDK
+Upload failed. The app must first be created in Play Console, and the service account needs release permission	上传失败。必须先在 Play Console 中创建应用，并授予服务账号发布权限
+Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	请同时设置 signing.ios.identity 和 signing.ios.provisioningProfile，或两者都省略以使用自动签名
+No answer was entered	未输入任何内容

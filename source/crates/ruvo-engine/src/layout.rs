@@ -1,6 +1,6 @@
 //! 要素の大きさと位置を決める。
 //!
-//! `display` ごとの並べ方は `flex` と `grid`、並びから外れた要素は `absolute` が受け持つ。
+//! `display` ごとの並べ方は `flex` と `grid`、文章の回り込みは `flex/float`、並びから外れた要素は `absolute` が受け持つ。
 //! 幅は、必ず先に決めてから高さを計算する。幅が中身で決まる要素は、`intrinsic` で最小と最大の
 //! 幅を求める。結果は要素ごとに覚え、変わっていない部分木は計算し直さない。
 
@@ -14,7 +14,7 @@ use std::rc::Rc;
 use ruvo_platform::{NodeId, TextSystem, Viewport};
 use serde_json::Value;
 
-pub use self::grid::GridLines;
+pub use self::grid::{GridLines, Inherited};
 use self::intrinsic::Fit;
 use crate::css::style::{ContainerType, Display, LayoutStyle, Position, Style};
 use crate::css::value::Length;
@@ -65,6 +65,8 @@ pub struct LayoutCache {
 	widths: Vec<(Fit, f32, f32)>,
 	/// 決まった高さを使う子孫があるか。
 	uses_height: Option<bool>,
+	/// 外側の要素と回り込みを共有する範囲に、浮動要素があるか。
+	holds_float: Option<bool>,
 	/// 子の位置に反映されている計算。
 	current: Option<(Constraint, Output)>,
 	/// 高さだけを知るために行った計算。
@@ -276,6 +278,7 @@ impl Layouter<'_> {
 			None if style.layout.display == Display::Grid => {
 				self.grid(id, &style.layout, constraint, &edges)
 			}
+			None if self.holds_float(id) => self.float_root(id, &style, constraint, &edges),
 			None => self.flex(id, &style, constraint, &edges),
 		};
 
@@ -439,7 +442,9 @@ impl Layouter<'_> {
 			return 0.0;
 		}
 
-		let (paragraph, width) = editor.paragraph(editor.text(), style);
+		let changed = (style.text.transform).apply(editor.text(), true, false);
+		let shown = (changed.as_ref()).map_or(editor.text(), |(shown, _)| shown.as_str());
+		let (paragraph, width) = editor.paragraph(shown, style);
 
 		self.text.layout(&paragraph, width).size().height
 	}

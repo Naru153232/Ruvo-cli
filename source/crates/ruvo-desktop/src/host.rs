@@ -102,6 +102,11 @@ impl Host {
 
 		while self.finish_images() || self.finish_native() {}
 
+		// エラーを OS の警告で出せる端末(Windows)では、ここで警告にする。
+		let update = self.requests.borrow_mut().update.take();
+		let update = self.engine.present_diagnostic(update);
+		self.requests.borrow_mut().update = update;
+
 		(result, self.requests.take())
 	}
 
@@ -120,14 +125,7 @@ impl Host {
 			return false;
 		}
 
-		for (id, result) in images {
-			let result = result.and_then(|picture| {
-				self.renderer
-					.set_image(id, picture.width, picture.height, picture.pixels)
-					.then_some(picture.size)
-					.ok_or_else(|| msg!("image.pass").to_owned())
-			});
-
+		for (id, result) in images.install(&mut self.renderer, || msg!("image.pass").to_owned()) {
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 

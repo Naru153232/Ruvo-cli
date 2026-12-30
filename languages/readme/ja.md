@@ -4,14 +4,14 @@
 
 TypeScript、TSX、CSSでアプリを作るための [Ruvo](https://ruvodev.com) のコマンドラインツールです。プロジェクトの作成、開発サーバーの起動、型検査、ビルドを `ruvo` コマンドで行えます。
 
-このリポジトリは、npmで配布した **0.1.23** のソースを収録しています。開発中の変更は含みません。
+このリポジトリは、npmで配布した **0.1.24** のソースを収録しています。開発中の変更は含みません。
 
 ## アプリを作る
 
 Node.js 22.18 以上、npm、[rustup](https://rustup.rs/) を用意してください。
 
 ```sh
-npm install -g @ruvodev/cli@0.1.23
+npm install -g @ruvodev/cli@0.1.24
 ruvo init my-app
 cd my-app
 ruvo check
@@ -24,8 +24,8 @@ ruvo dev web
 
 | ディレクトリ | 内容 |
 | --- | --- |
-| [cli/](../../cli/) | [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.23) のNode.js起動スクリプトとパッケージ定義 |
-| [source/](../../source/) | [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.23) のRustワークスペースとTypeScript SDK |
+| [cli/](../../cli/) | [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.24) のNode.js起動スクリプトとパッケージ定義 |
+| [source/](../../source/) | [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.24) のRustワークスペースとTypeScript SDK |
 | [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) | CLI本体、各コマンドの処理、アプリの雛形 |
 
 ## npmとの同期

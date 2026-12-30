@@ -184,6 +184,23 @@ async function write(
 	}
 }
 
+/** 既存の本文をサイズ確認後に取得する。比較時も通常の読み込みと同じ条件を使う。 */
+async function read(handle: Handle | null, bytes: boolean): Promise<string | null> {
+	if (!handle) {
+		return null;
+	}
+
+	const file = await handle.getFile();
+
+	if (file.size > (bytes ? MAX_BYTES : MAX_TEXT)) {
+		throw new DeviceError(bytes ? "too_large" : "corrupt");
+	}
+
+	const content = await file.arrayBuffer();
+
+	return bytes ? encodeBase64(new Uint8Array(content)) : decode(content);
+}
+
 /** 存在確認から確定まで同じオリジンの他の Ruvo タブを待たせる。 */
 async function run(scope: string, op: Request, token: Controller): Promise<string | null> {
 	const folder = await directory(scope, token);
@@ -201,22 +218,8 @@ async function run(scope: string, op: Request, token: Controller): Promise<strin
 
 	switch (op[0]) {
 		case "readText":
-		case "readBytes": {
-			if (!handle) {
-				return null;
-			}
-
-			const file = await handle.getFile();
-			const bytes = op[0] === "readBytes";
-
-			if (file.size > (bytes ? MAX_BYTES : MAX_TEXT)) {
-				throw new DeviceError(bytes ? "too_large" : "corrupt");
-			}
-
-			const content = await file.arrayBuffer();
-
-			return bytes ? encodeBase64(new Uint8Array(content)) : decode(content);
-		}
+		case "readBytes":
+			return read(handle, op[0] === "readBytes");
 		case "removeFile":
 			if (handle) {
 				await folder.removeEntry(name);
@@ -224,7 +227,12 @@ async function run(scope: string, op: Request, token: Controller): Promise<strin
 
 			break;
 		default: {
-			const text = op[0] === "writeText" || op[0] === "overwriteText";
+			const compare = op[0] === "compareAndSwapText";
+			const text = compare || op[0] === "writeText" || op[0] === "overwriteText";
+
+			if (compare && await read(handle, false) !== op[3]) {
+				return null;
+			}
 
 			if (handle && (op[0] === "writeText" || op[0] === "writeBytes")) {
 				throw new DeviceError("exists");
@@ -235,6 +243,7 @@ async function run(scope: string, op: Request, token: Controller): Promise<strin
 			}
 
 			await write(folder, name, handle, text ? op[2] : decodeBase64(op[2]), token);
+			return compare ? "1" : null;
 		}
 	}
 

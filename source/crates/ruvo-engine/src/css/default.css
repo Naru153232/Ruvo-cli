@@ -238,6 +238,7 @@ textarea:focus {
 }
 
 .ruvo-glass.ruvo-glass-panel {
+	border-radius: 24px;
 	padding: 12px 16px;
 	gap: 4px;
 }
@@ -290,6 +291,15 @@ textarea:focus {
 	.ruvo-glass-interactive:active {
 		scale: 1;
 	}
+}
+
+/* TouchableOpacity は、押した瞬間に薄くなり、離すとゆっくり戻る。 */
+.ruvo-touchable-opacity {
+	transition: opacity 0.15s;
+}
+
+.ruvo-touchable-opacity:active {
+	transition-duration: 0s;
 }
 
 .ruvo-container {
@@ -362,8 +372,8 @@ textarea:focus {
 }
 
 .ruvo-checked > .ruvo-checkbox-mark {
-	border-color: #2563eb;
-	background-color: #2563eb;
+	border-color: var(--ruvo-accent, #2563eb);
+	background-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-checkbox-knob {
@@ -389,7 +399,7 @@ textarea:focus {
 }
 
 .ruvo-checked > .ruvo-radio-mark {
-	border-color: #2563eb;
+	border-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-radio-knob {
@@ -397,7 +407,7 @@ textarea:focus {
 	width: 8px;
 	height: 8px;
 	border-radius: 4px;
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 	scale: 0;
 	transition: scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
 }
@@ -435,7 +445,7 @@ textarea:focus {
 }
 
 .ruvo-checked > .ruvo-switch-mark {
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-checked > .ruvo-switch-mark > .ruvo-switch-space {
@@ -449,7 +459,7 @@ textarea:focus {
 	}
 
 	.ruvo-checked > .ruvo-switch-mark {
-		background-color: #34c759;
+		background-color: var(--ruvo-accent, #34c759);
 	}
 }
 
@@ -459,7 +469,7 @@ textarea:focus {
 	}
 
 	.ruvo-checked > .ruvo-switch-mark {
-		background-color: #007aff;
+		background-color: var(--ruvo-accent, #007aff);
 	}
 }
 
@@ -469,7 +479,7 @@ textarea:focus {
 	}
 
 	.ruvo-checked > .ruvo-switch-mark {
-		background-color: #30d158;
+		background-color: var(--ruvo-accent, #30d158);
 	}
 }
 
@@ -485,7 +495,7 @@ textarea:focus {
 
 .ruvo-progress-bar {
 	height: 100%;
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 	transition: width 0.25s ease-out;
 }
 
@@ -510,7 +520,17 @@ textarea:focus {
 	}
 }
 
+/* 弧と星は文字の色で描く。 */
+.ruvo-ring {
+	color: var(--ruvo-accent, #2563eb);
+}
+
+.ruvo-rating {
+	color: #f59e0b;
+}
+
 .ruvo-spinner {
+	color: var(--ruvo-accent, #2563eb);
 	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
@@ -535,6 +555,7 @@ textarea:focus {
 
 .ruvo-skeleton {
 	flex-shrink: 0;
+	height: 16px;
 	border-radius: 6px;
 	background-color: #e5e7eb;
 	animation: ruvo-pulse 1.4s ease-in-out infinite;
@@ -542,6 +563,11 @@ textarea:focus {
 
 .ruvo-skeleton-lines {
 	gap: 8px;
+}
+
+/* 最後の行は短くする。アプリの `.ruvo-skeleton` の指定が勝てるように、詳細度を下げる。 */
+:where(.ruvo-skeleton-lines) > .ruvo-skeleton:where(:last-child) {
+	width: 60%;
 }
 
 @keyframes ruvo-pulse {
@@ -611,39 +637,39 @@ textarea:focus {
 }
 
 .ruvo-animate-slide > .ruvo-panel {
-	animation: ruvo-slide-up 0.25s ease-out;
+	animation: ruvo-slide-up 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .ruvo-animate-slide > .ruvo-drawer-panel {
-	animation: ruvo-slide-right 0.25s ease-out;
+	animation: ruvo-slide-right 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .ruvo-animate-slide > .ruvo-drawer-right-panel {
-	animation: ruvo-slide-left 0.25s ease-out;
+	animation: ruvo-slide-left 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .ruvo-leaving.ruvo-animate-fade {
-	animation: ruvo-fade-out 0.2s ease-in forwards;
+	animation: ruvo-fade-out 0.15s ease-in forwards;
 }
 
 .ruvo-leaving.ruvo-animate-fade > .ruvo-dialog-panel {
-	animation: ruvo-pop-out 0.2s ease-in forwards;
+	animation: ruvo-pop-out 0.15s ease-in forwards;
 }
 
 .ruvo-leaving.ruvo-animate-slide {
-	animation: ruvo-dim-out 0.25s ease-in forwards;
+	animation: ruvo-dim-out 0.2s ease-in forwards;
 }
 
 .ruvo-leaving.ruvo-animate-slide > .ruvo-panel {
-	animation: ruvo-slide-down-out 0.25s ease-in forwards;
+	animation: ruvo-slide-down-out 0.2s ease-in forwards;
 }
 
 .ruvo-leaving.ruvo-animate-slide > .ruvo-drawer-panel {
-	animation: ruvo-slide-left-out 0.25s ease-in forwards;
+	animation: ruvo-slide-left-out 0.2s ease-in forwards;
 }
 
 .ruvo-leaving.ruvo-animate-slide > .ruvo-drawer-right-panel {
-	animation: ruvo-slide-right-out 0.25s ease-in forwards;
+	animation: ruvo-slide-right-out 0.2s ease-in forwards;
 }
 
 @keyframes ruvo-fade-out {
@@ -691,6 +717,68 @@ textarea:focus {
 @keyframes ruvo-slide-right-out {
 	to {
 		transform: translateX(100%);
+	}
+}
+
+/* 長押しで浮かせたプレビューと、その後ろ。 */
+.ruvo-menu-lifted {
+	/* 画面全体のぼかしは重いので、暗くするだけにする。 */
+	background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* iOS の OS のメニューに渡す `preview`。配置だけして、画面には描かない。 */
+.ruvo-menu-source {
+	position: fixed;
+	top: 0;
+	left: 0;
+	max-width: 100%;
+	align-items: flex-start;
+	opacity: 0;
+}
+
+.ruvo-menu-preview {
+	position: absolute;
+	overflow: hidden;
+	border-radius: 14px;
+	background-color: #ffffff;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+	animation: ruvo-menu-lift 0.2s ease-out forwards;
+}
+
+.ruvo-leaving > .ruvo-menu-preview,
+.ruvo-leaving > .ruvo-menu-stack {
+	animation: ruvo-fade-out 0.15s ease-in forwards;
+}
+
+/* `preview` を指定したときは、プレビューとメニューを縦に並べて中央に置く。 */
+.ruvo-menu-stack {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	flex-direction: column;
+	justify-content: center;
+	gap: 8px;
+}
+
+.ruvo-menu-stack > .ruvo-menu-preview {
+	position: relative;
+	flex-shrink: 1;
+	min-height: 0;
+	max-width: 100%;
+}
+
+.ruvo-menu-stack > .ruvo-menu-panel {
+	position: relative;
+	flex-shrink: 0;
+}
+
+@keyframes ruvo-menu-lift {
+	from {
+		transform: scale(1);
+	}
+
+	to {
+		transform: scale(1.03);
 	}
 }
 
@@ -758,6 +846,340 @@ textarea:focus {
 		opacity: 0;
 		translate: 0 -24px;
 	}
+}
+
+/* `Animated`。出る前と消えた後の姿だけを書き、残りは要素の今の値になる。 */
+
+.ruvo-enter {
+	animation-duration: 0.25s;
+	animation-timing-function: ease-out;
+	animation-fill-mode: backwards;
+}
+
+.ruvo-exit {
+	animation-duration: 0.2s;
+	animation-timing-function: ease-in;
+	animation-fill-mode: forwards;
+}
+
+.ruvo-enter-fade {
+	animation-name: ruvo-enter-fade;
+}
+
+.ruvo-exit-fade {
+	animation-name: ruvo-exit-fade;
+}
+
+@keyframes ruvo-enter-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ruvo-exit-fade {
+	to {
+		opacity: 0;
+	}
+}
+
+.ruvo-enter-fade_from_top {
+	animation-name: ruvo-enter-fade_from_top;
+}
+
+.ruvo-exit-fade_from_top {
+	animation-name: ruvo-exit-fade_from_top;
+}
+
+@keyframes ruvo-enter-fade_from_top {
+	from {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_top {
+	to {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+.ruvo-enter-fade_from_bottom {
+	animation-name: ruvo-enter-fade_from_bottom;
+}
+
+.ruvo-exit-fade_from_bottom {
+	animation-name: ruvo-exit-fade_from_bottom;
+}
+
+@keyframes ruvo-enter-fade_from_bottom {
+	from {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_bottom {
+	to {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+
+.ruvo-enter-fade_from_left {
+	animation-name: ruvo-enter-fade_from_left;
+}
+
+.ruvo-exit-fade_from_left {
+	animation-name: ruvo-exit-fade_from_left;
+}
+
+@keyframes ruvo-enter-fade_from_left {
+	from {
+		opacity: 0;
+		translate: -24px 0;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_left {
+	to {
+		opacity: 0;
+		translate: -24px 0;
+	}
+}
+
+.ruvo-enter-fade_from_right {
+	animation-name: ruvo-enter-fade_from_right;
+}
+
+.ruvo-exit-fade_from_right {
+	animation-name: ruvo-exit-fade_from_right;
+}
+
+@keyframes ruvo-enter-fade_from_right {
+	from {
+		opacity: 0;
+		translate: 24px 0;
+	}
+}
+
+@keyframes ruvo-exit-fade_from_right {
+	to {
+		opacity: 0;
+		translate: 24px 0;
+	}
+}
+
+.ruvo-enter-slide_from_top {
+	animation-name: ruvo-enter-slide_from_top;
+}
+
+.ruvo-exit-slide_from_top {
+	animation-name: ruvo-exit-slide_from_top;
+}
+
+@keyframes ruvo-enter-slide_from_top {
+	from {
+		transform: translateY(-100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_top {
+	to {
+		transform: translateY(-100%);
+	}
+}
+
+.ruvo-enter-slide_from_bottom {
+	animation-name: ruvo-enter-slide_from_bottom;
+}
+
+.ruvo-exit-slide_from_bottom {
+	animation-name: ruvo-exit-slide_from_bottom;
+}
+
+@keyframes ruvo-enter-slide_from_bottom {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_bottom {
+	to {
+		transform: translateY(100%);
+	}
+}
+
+.ruvo-enter-slide_from_left {
+	animation-name: ruvo-enter-slide_from_left;
+}
+
+.ruvo-exit-slide_from_left {
+	animation-name: ruvo-exit-slide_from_left;
+}
+
+@keyframes ruvo-enter-slide_from_left {
+	from {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_left {
+	to {
+		transform: translateX(-100%);
+	}
+}
+
+.ruvo-enter-slide_from_right {
+	animation-name: ruvo-enter-slide_from_right;
+}
+
+.ruvo-exit-slide_from_right {
+	animation-name: ruvo-exit-slide_from_right;
+}
+
+@keyframes ruvo-enter-slide_from_right {
+	from {
+		transform: translateX(100%);
+	}
+}
+
+@keyframes ruvo-exit-slide_from_right {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+.ruvo-enter-zoom {
+	animation-name: ruvo-enter-zoom;
+}
+
+.ruvo-exit-zoom {
+	animation-name: ruvo-exit-zoom;
+}
+
+@keyframes ruvo-enter-zoom {
+	from {
+		opacity: 0;
+		scale: 0.8;
+	}
+}
+
+@keyframes ruvo-exit-zoom {
+	to {
+		opacity: 0;
+		scale: 0.8;
+	}
+}
+
+.ruvo-enter-pop {
+	animation-name: ruvo-enter-pop;
+}
+
+.ruvo-enter-pop {
+	animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ruvo-exit-pop {
+	animation-name: ruvo-exit-pop;
+}
+
+@keyframes ruvo-enter-pop {
+	from {
+		opacity: 0;
+		scale: 0.5;
+	}
+}
+
+@keyframes ruvo-exit-pop {
+	to {
+		opacity: 0;
+		scale: 0.5;
+	}
+}
+
+.ruvo-enter-flip {
+	animation-name: ruvo-enter-flip;
+}
+
+.ruvo-exit-flip {
+	animation-name: ruvo-exit-flip;
+}
+
+@keyframes ruvo-enter-flip {
+	from {
+		opacity: 0;
+		transform: perspective(800px) rotateY(90deg);
+	}
+}
+
+@keyframes ruvo-exit-flip {
+	to {
+		opacity: 0;
+		transform: perspective(800px) rotateY(90deg);
+	}
+}
+
+.ruvo-effect-pulse {
+	animation: ruvo-effect-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-pulse {
+	50% {
+		scale: 1.06;
+	}
+}
+
+.ruvo-effect-blink {
+	animation: ruvo-effect-blink 1s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-blink {
+	50% {
+		opacity: 0.2;
+	}
+}
+
+.ruvo-effect-bounce {
+	animation: ruvo-effect-bounce 0.9s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-bounce {
+	50% {
+		translate: 0 -12px;
+	}
+}
+
+.ruvo-effect-shake {
+	animation: ruvo-effect-shake 0.4s linear infinite;
+}
+
+@keyframes ruvo-effect-shake {
+	20%, 60% {
+		translate: -8px 0;
+	}
+
+	40%, 80% {
+		translate: 8px 0;
+	}
+}
+
+.ruvo-effect-swing {
+	animation: ruvo-effect-swing 1s ease-in-out infinite;
+}
+
+@keyframes ruvo-effect-swing {
+	25% {
+		rotate: 10deg;
+	}
+
+	75% {
+		rotate: -10deg;
+	}
+}
+
+.ruvo-effect-spin {
+	animation: ruvo-spin 1s linear infinite;
 }
 
 /* `ruvo/native-stack` の画面。見出しの下に内容を置く。 */
@@ -892,44 +1314,132 @@ textarea:focus {
 	animation: ruvo-fade-out 0.25s ease-in forwards;
 }
 
-.ruvo-screen-fade_from_bottom {
-	animation: ruvo-screen-rise-in 0.25s ease-out;
+.ruvo-screen-fade-left {
+	animation: ruvo-screen-fade-left-in 0.25s ease-out;
 }
 
-.ruvo-screen-fade_from_bottom.ruvo-leaving {
-	animation: ruvo-screen-rise-out 0.25s ease-in forwards;
+.ruvo-screen-fade-left.ruvo-leaving {
+	animation: ruvo-screen-fade-left-out 0.25s ease-in forwards;
 }
 
-.ruvo-screen-slide_from_right {
-	animation: ruvo-slide-left 0.25s ease-out;
+.ruvo-screen-fade-right {
+	animation: ruvo-screen-fade-right-in 0.25s ease-out;
 }
 
-.ruvo-screen-slide_from_right.ruvo-leaving {
-	animation: ruvo-screen-right-out 0.25s ease-in forwards;
+.ruvo-screen-fade-right.ruvo-leaving {
+	animation: ruvo-screen-fade-right-out 0.25s ease-in forwards;
 }
 
-.ruvo-screen-slide_from_left {
+.ruvo-screen-fade-top {
+	animation: ruvo-screen-fade-top-in 0.25s ease-out;
+}
+
+.ruvo-screen-fade-top.ruvo-leaving {
+	animation: ruvo-screen-fade-top-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-fade-bottom {
+	animation: ruvo-screen-fade-bottom-in 0.25s ease-out;
+}
+
+.ruvo-screen-fade-bottom.ruvo-leaving {
+	animation: ruvo-screen-fade-bottom-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide-left {
 	animation: ruvo-slide-right 0.25s ease-out;
 }
 
-.ruvo-screen-slide_from_left.ruvo-leaving {
+.ruvo-screen-slide-left.ruvo-leaving {
 	animation: ruvo-screen-left-out 0.25s ease-in forwards;
 }
 
-.ruvo-screen-slide_from_top {
+.ruvo-screen-slide-right {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+.ruvo-screen-slide-right.ruvo-leaving {
+	animation: ruvo-screen-right-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-slide-top {
 	animation: ruvo-screen-top-in 0.25s ease-out;
 }
 
-.ruvo-screen-slide_from_top.ruvo-leaving {
+.ruvo-screen-slide-top.ruvo-leaving {
 	animation: ruvo-screen-top-out 0.25s ease-in forwards;
 }
 
-.ruvo-screen-slide_from_bottom {
+.ruvo-screen-slide-bottom {
 	animation: ruvo-slide-up 0.25s ease-out;
 }
 
-.ruvo-screen-slide_from_bottom.ruvo-leaving {
+.ruvo-screen-slide-bottom.ruvo-leaving {
 	animation: ruvo-screen-bottom-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-push-left {
+	animation: ruvo-slide-right 0.25s ease-out;
+}
+
+.ruvo-screen-push-left.ruvo-leaving {
+	animation: ruvo-screen-left-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-pushed-left {
+	animation: ruvo-screen-right-out 0.25s ease-out forwards;
+}
+
+.ruvo-screen-returned-left {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+.ruvo-screen-push-right {
+	animation: ruvo-slide-left 0.25s ease-out;
+}
+
+.ruvo-screen-push-right.ruvo-leaving {
+	animation: ruvo-screen-right-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-pushed-right {
+	animation: ruvo-screen-left-out 0.25s ease-out forwards;
+}
+
+.ruvo-screen-returned-right {
+	animation: ruvo-slide-right 0.25s ease-out;
+}
+
+.ruvo-screen-push-top {
+	animation: ruvo-screen-top-in 0.25s ease-out;
+}
+
+.ruvo-screen-push-top.ruvo-leaving {
+	animation: ruvo-screen-top-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-pushed-top {
+	animation: ruvo-screen-bottom-out 0.25s ease-out forwards;
+}
+
+.ruvo-screen-returned-top {
+	animation: ruvo-slide-up 0.25s ease-out;
+}
+
+.ruvo-screen-push-bottom {
+	animation: ruvo-slide-up 0.25s ease-out;
+}
+
+.ruvo-screen-push-bottom.ruvo-leaving {
+	animation: ruvo-screen-bottom-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-pushed-bottom {
+	animation: ruvo-screen-top-out 0.25s ease-out forwards;
+}
+
+.ruvo-screen-returned-bottom {
+	animation: ruvo-screen-top-in 0.25s ease-out;
 }
 
 .ruvo-screen-zoom {
@@ -938,6 +1448,46 @@ textarea:focus {
 
 .ruvo-screen-zoom.ruvo-leaving {
 	animation: ruvo-screen-zoom-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-zoom-out {
+	animation: ruvo-screen-zoom-out-in 0.25s ease-out;
+}
+
+.ruvo-screen-zoom-out.ruvo-leaving {
+	animation: ruvo-screen-zoom-out-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-pop {
+	animation: ruvo-screen-zoom-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ruvo-screen-pop.ruvo-leaving {
+	animation: ruvo-screen-zoom-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-flip {
+	animation: ruvo-screen-flip-in 0.25s ease-out;
+}
+
+.ruvo-screen-flip.ruvo-leaving {
+	animation: ruvo-screen-flip-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-flip-up {
+	animation: ruvo-screen-flip-up-in 0.25s ease-out;
+}
+
+.ruvo-screen-flip-up.ruvo-leaving {
+	animation: ruvo-screen-flip-up-out 0.25s ease-in forwards;
+}
+
+.ruvo-screen-rotate {
+	animation: ruvo-screen-rotate-in 0.25s ease-out;
+}
+
+.ruvo-screen-rotate.ruvo-leaving {
+	animation: ruvo-screen-rotate-out 0.25s ease-in forwards;
 }
 
 @keyframes ruvo-screen-push-out {
@@ -976,20 +1526,6 @@ textarea:focus {
 	}
 }
 
-@keyframes ruvo-screen-rise-in {
-	from {
-		opacity: 0;
-		transform: translateY(8%);
-	}
-}
-
-@keyframes ruvo-screen-rise-out {
-	to {
-		opacity: 0;
-		transform: translateY(8%);
-	}
-}
-
 @keyframes ruvo-screen-zoom-in {
 	from {
 		opacity: 0;
@@ -1001,6 +1537,118 @@ textarea:focus {
 	to {
 		opacity: 0;
 		transform: scale(0.85);
+	}
+}
+
+@keyframes ruvo-screen-fade-left-in {
+	from {
+		opacity: 0;
+		transform: translateX(-8%);
+	}
+}
+
+@keyframes ruvo-screen-fade-left-out {
+	to {
+		opacity: 0;
+		transform: translateX(-8%);
+	}
+}
+
+@keyframes ruvo-screen-fade-right-in {
+	from {
+		opacity: 0;
+		transform: translateX(8%);
+	}
+}
+
+@keyframes ruvo-screen-fade-right-out {
+	to {
+		opacity: 0;
+		transform: translateX(8%);
+	}
+}
+
+@keyframes ruvo-screen-fade-top-in {
+	from {
+		opacity: 0;
+		transform: translateY(-8%);
+	}
+}
+
+@keyframes ruvo-screen-fade-top-out {
+	to {
+		opacity: 0;
+		transform: translateY(-8%);
+	}
+}
+
+@keyframes ruvo-screen-fade-bottom-in {
+	from {
+		opacity: 0;
+		transform: translateY(8%);
+	}
+}
+
+@keyframes ruvo-screen-fade-bottom-out {
+	to {
+		opacity: 0;
+		transform: translateY(8%);
+	}
+}
+
+@keyframes ruvo-screen-zoom-out-in {
+	from {
+		opacity: 0;
+		transform: scale(1.15);
+	}
+}
+
+@keyframes ruvo-screen-zoom-out-out {
+	to {
+		opacity: 0;
+		transform: scale(1.15);
+	}
+}
+
+@keyframes ruvo-screen-flip-in {
+	from {
+		opacity: 0;
+		transform: perspective(1200px) rotateY(90deg);
+	}
+}
+
+@keyframes ruvo-screen-flip-out {
+	to {
+		opacity: 0;
+		transform: perspective(1200px) rotateY(90deg);
+	}
+}
+
+@keyframes ruvo-screen-flip-up-in {
+	from {
+		opacity: 0;
+		transform: perspective(1200px) rotateX(90deg);
+	}
+}
+
+@keyframes ruvo-screen-flip-up-out {
+	to {
+		opacity: 0;
+		transform: perspective(1200px) rotateX(90deg);
+	}
+}
+
+@keyframes ruvo-screen-rotate-in {
+	from {
+		opacity: 0;
+		transform: rotate(-12deg) scale(0.8);
+	}
+}
+
+@keyframes ruvo-screen-rotate-out {
+	to {
+		opacity: 0;
+		transform: rotate(-12deg) scale(0.8);
 	}
 }
 
@@ -1206,9 +1854,12 @@ textarea:focus {
 	min-height: 24px;
 }
 
+/* 24px より小さいアイコンも中央に置き、見出しと中心をそろえる。 */
 .ruvo-bottom-icon {
 	width: 24px;
 	height: 24px;
+	justify-content: center;
+	align-items: center;
 }
 
 /* バッジは絵柄の右上に重ね、絵柄を見出しの中央からずらさない。 */
@@ -1223,6 +1874,38 @@ textarea:focus {
 	background-color: #dc2626;
 	font-size: 11px;
 	text-align: center;
+}
+
+/* iOS の平らなバー。上の線とバッジがくっつかないよう中身を下げ、数字を読める大きさにする。 */
+.ruvo-bottom-ios .ruvo-bottom-tab {
+	padding: 8px 4px 2px;
+}
+
+.ruvo-bottom-ios .ruvo-bottom-badge {
+	box-sizing: border-box;
+	top: -5px;
+	left: calc(50% + 2px);
+	min-width: 18px;
+	height: 18px;
+	padding: 0 3px;
+	border: 2px solid #f9fafb;
+	border-radius: 9px;
+	background-color: #ff3b30;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 14px;
+}
+
+/* 見出しがあるときは、絵柄と見出しの組を左右の端から均等に並べる。 */
+.ruvo-bottom-ios .ruvo-bottom-bar.ruvo-bottom-labels {
+	justify-content: space-between;
+	padding-left: calc(32px + env(safe-area-inset-left));
+	padding-right: calc(32px + env(safe-area-inset-right));
+}
+
+.ruvo-bottom-ios .ruvo-bottom-labels .ruvo-bottom-tab {
+	flex: 0 1 auto;
+	min-width: 56px;
 }
 
 /* Android は Material 3 のナビゲーションバーに合わせる。 */
@@ -1260,6 +1943,11 @@ textarea:focus {
 	.ruvo-bottom-bar {
 		border-top-color: #38383a;
 		background-color: #161618;
+	}
+
+	/* バッジの縁は、バーの地の色にする。 */
+	.ruvo-bottom-ios .ruvo-bottom-badge {
+		border-color: #161618;
 	}
 
 	.ruvo-bottom-android .ruvo-bottom-bar {
@@ -1464,7 +2152,7 @@ textarea:focus {
 
 .ruvo-slider-fill {
 	height: 100%;
-	background-color: #2563eb;
+	background-color: var(--ruvo-accent, #2563eb);
 }
 
 .ruvo-slider-thumb {
@@ -1474,7 +2162,7 @@ textarea:focus {
 	width: 20px;
 	height: 20px;
 	margin-left: -10px;
-	border: 2px solid #2563eb;
+	border: 2px solid var(--ruvo-accent, #2563eb);
 	border-radius: 10px;
 	background-color: #ffffff;
 }
@@ -1679,6 +2367,14 @@ textarea:focus {
 	background-color: transparent;
 }
 
+.ruvo-bottom-sheet-overlay.ruvo-leaving {
+	transition-duration: 0.2s;
+}
+
+.ruvo-leaving > .ruvo-bottom-sheet {
+	transition: transform 0.2s ease-in;
+}
+
 .ruvo-bottom-sheet {
 	box-sizing: border-box;
 	align-self: center;
@@ -1688,8 +2384,34 @@ textarea:focus {
 	overflow: hidden;
 	background-color: #ffffff;
 	box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.16);
-	animation: ruvo-slide-up 0.3s ease-out;
-	transition: height 0.25s ease-out, transform 0.25s ease-out;
+	animation: ruvo-slide-up 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+	transition: height 0.25s cubic-bezier(0.32, 0.72, 0, 1), transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* OS のシートに載せる面。出し入れ、背景、角の丸みは OS が受け持つ。 */
+.ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-system {
+	animation: none;
+	background-color: transparent;
+	transition: none;
+}
+
+.ruvo-bottom-sheet-system > .ruvo-bottom-sheet {
+	border-radius: 0;
+	box-shadow: none;
+	animation: none;
+	transition: none;
+}
+
+.ruvo-bottom-sheet-marker {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+}
+
+.ruvo-bottom-sheet-system .ruvo-bottom-sheet-content {
+	padding-top: 24px;
 }
 
 .ruvo-bottom-sheet-grip {
@@ -1804,7 +2526,7 @@ textarea:focus {
 	background-color: rgba(17, 24, 39, 0.92);
 	font-size: 13px;
 	pointer-events: none;
-	animation: ruvo-fade-in 0.15s ease-out;
+	animation: ruvo-fade-in 0.1s ease-out;
 }
 
 /* SDK の部品(packages/ruvo/src/components/pager.ts)が付けるクラス。 */
@@ -1823,6 +2545,10 @@ textarea:focus {
 /* SDK の部品(packages/ruvo/src/components/display.ts)が付けるクラス。 */
 .ruvo-avatar {
 	flex-shrink: 0;
+	width: 40px;
+	height: 40px;
+	font-size: 16px;
+	background-color: var(--ruvo-avatar-color);
 	align-items: center;
 	justify-content: center;
 	border-radius: 9999px;
@@ -3294,6 +4020,10 @@ textarea:focus {
 
 	.ruvo-popover-arrow {
 		color: #2c2c2e;
+	}
+
+	.ruvo-menu-preview {
+		background-color: #1c1c1e;
 	}
 
 	.ruvo-menu-panel {

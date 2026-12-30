@@ -336,6 +336,15 @@ export function createMediaImports(host) {
 	/** @type {Overlays | null} 動画を初めて重ねるときに作る。 */
 	let overlays = null;
 
+	host.signal.addEventListener("abort", () => {
+		for (const [id, item] of media.items) {
+			media.close(id, item);
+		}
+
+		overlays?.layer.remove();
+		overlays = null;
+	}, { once: true });
+
 	return {
 		media_open(id, video, url, length) {
 			media.open(id, video !== 0, host.memory.readString(url, length));

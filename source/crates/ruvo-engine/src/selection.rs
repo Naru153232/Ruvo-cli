@@ -267,16 +267,14 @@ pub fn selected_ranges(tree: &Tree) -> HashMap<RunKey, Range<usize>> {
 		.collect()
 }
 
-/// 範囲の文字を返す。隠した部分と、選べない部分は含めない。
+/// 範囲の、`text-transform` で変える前の文字を返す。隠した部分と、選べない部分は含めない。
 fn part_text(tree: &Tree, part: &Part) -> String {
 	let Some(run) = run_at(tree, part.run) else {
 		return String::new();
 	};
-	let text = run.text();
-
 	selectable_parts(tree, run, part.range.clone())
 		.into_iter()
-		.filter_map(|range| text.get(range))
+		.filter_map(|range| run.source_text(range))
 		.collect()
 }
 

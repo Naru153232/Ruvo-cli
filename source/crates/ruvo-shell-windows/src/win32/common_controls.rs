@@ -82,7 +82,7 @@ impl Font {
 
 			let font = CreateFontIndirectW(&metrics.lfMessageFont);
 
-			(!font.is_invalid()).then_some(Self(font))
+			(!font.is_invalid()).then(|| Self(font))
 		}
 	}
 

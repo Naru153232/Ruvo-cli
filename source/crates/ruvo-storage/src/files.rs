@@ -88,14 +88,19 @@ fn write(
 	Ok(None)
 }
 
+/// 条件付き保存でもテキスト読み込みと同じ長さ・文字コードの制限を適用する。
+fn read_text(folder: &Path, name: &str) -> StorageResult {
+	read(&folder.join(encode(name)), FILE_TEXT_BYTES)?
+		.map(|bytes| String::from_utf8(bytes).map_err(|_| Error::Corrupt))
+		.transpose()
+}
+
 /// 領域のロックを取得した状態で存在確認と変更を続けて行う。
 pub(super) fn execute(scope: &Path, op: FileOp, cancelled: &AtomicBool) -> StorageResult {
 	let folder = directory(scope, "files-v1")?;
 
 	match op {
-		FileOp::Read(name) => read(&folder.join(encode(&name)), FILE_TEXT_BYTES)?
-			.map(|bytes| String::from_utf8(bytes).map_err(|_| Error::Corrupt))
-			.transpose(),
+		FileOp::Read(name) => read_text(&folder, &name),
 		FileOp::ReadBytes(name) => Ok(read(&folder.join(encode(&name)), FILE_BYTES)?
 			.map(|bytes| BASE64_STANDARD.encode(bytes))),
 		FileOp::List => serde_json::to_string(&list(&folder)?)
@@ -106,6 +111,18 @@ pub(super) fn execute(scope: &Path, op: FileOp, cancelled: &AtomicBool) -> Stora
 			text,
 			overwrite,
 		} => write(&folder, &name, text.as_bytes(), overwrite, cancelled),
+		FileOp::CompareAndSwap {
+			name,
+			expected,
+			text,
+		} => {
+			if read_text(&folder, &name)? != expected {
+				return Ok(None);
+			}
+
+			write(&folder, &name, text.as_bytes(), true, cancelled)?;
+			Ok(Some("1".into()))
+		}
 		FileOp::WriteBytes {
 			name,
 			data,

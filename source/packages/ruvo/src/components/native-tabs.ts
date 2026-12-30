@@ -17,8 +17,23 @@ export function isNativeTabBarAvailable(): boolean {
 	return nativeAvailable("tabBar");
 }
 
-/** OS 標準のタブバーを、子の上に重ねて下に置く。使えない環境では、ガラス風の BottomTabs にする。 */
+/** 非推奨の警告を出したか。`NativeBottomTab.View` もここを通るので、一度だけ知らせる。 */
+let warned = false;
+
+/**
+ * OS 標準のタブバーを、子の上に重ねて下に置く。使えない環境では、ガラス風の BottomTabs にする。
+ *
+ * @deprecated 次の版で削除します。`BottomTabs` に `appearance="glass"` を指定してください。
+ */
 export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
+	if (!warned) {
+		warned = true;
+		console.warn(
+			"NativeBottomTab と NativeBottomTabs は非推奨で、次の版で削除します。"
+				+ "BottomTab か BottomTabs に appearance=\"glass\" を指定してください。",
+		);
+	}
+
 	const { children, ...given } = props;
 
 	return jsx(BottomTabs, { ...given, appearance: "glass", children: children as Child });
@@ -27,7 +42,7 @@ export const NativeBottomTabs: Component<NativeBottomTabsProps> = (props) => {
 export type NativeBottomTabViewProps = Omit<NativeBottomTabsProps, "items" | "value" | "onChange">
 	& Pick<BottomTabViewProps, "value" | "defaultValue" | "onChange">
 	& TabAnimationProps
-	& { options?: Pick<NativeBottomTabsProps, "tint" | "hidden"> & TabAnimationProps };
+	& { options?: Pick<NativeBottomTabsProps, "tint" | "inactiveTint" | "hidden"> & TabAnimationProps };
 
 /** タブ 1 つ。`NativeBottomTab.View` の直下に置く。 */
 const Item: Component<TabItemProps> = () => null;
@@ -46,5 +61,9 @@ const View: Component<NativeBottomTabViewProps> = (props) => {
 	return jsx(NativeBottomTabs, { ...given, ...bar, ...tabs });
 };
 
-/** `BottomTab` と同じ書き方で、OS 標準のタブバーを使う。 */
+/**
+ * `BottomTab` と同じ書き方で、OS 標準のタブバーを使う。
+ *
+ * @deprecated 次の版で削除します。`BottomTab.View` の `options` に `appearance: "glass"` を指定してください。
+ */
 export const NativeBottomTab = { View, Item };

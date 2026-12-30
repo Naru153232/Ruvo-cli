@@ -86,7 +86,8 @@ impl RootController {
 			self.ivars().keyboard.get(),
 			&screen.coordinateSpace(),
 		);
-		let insets = view.safeAreaInsets();
+		// シートへ移した描画面は、移す前の範囲で配置する。
+		let insets = self.sheet_insets().unwrap_or_else(|| view.safeAreaInsets());
 		// SAFETY: 引数のないプロパティを、メインスレッドで読むだけである。
 		let style = unsafe { self.traitCollection().userInterfaceStyle() };
 

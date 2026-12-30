@@ -46,17 +46,18 @@ export class Fonts {
 	 * @param {string} family 書体の名前
 	 * @param {string} weight 太さ、またはその範囲
 	 * @param {boolean} isItalic 斜体か
-	 * @param {Uint8Array<ArrayBuffer>} bytes ファイルの中身
+	 * @param {Uint8Array<ArrayBuffer> | string} bytes ファイルの中身か、`local()` の指定
 	 * @param {number} owner 素材の登録番号。0 はホストが用意した書体
+	 * @param {string} [unicodeRange] 使う文字の範囲。空ならすべて
 	 * @returns {boolean} 読めないことがすぐに分かったら false
 	 */
-	add(family, weight, isItalic, bytes, owner = 0) {
+	add(family, weight, isItalic, bytes, owner = 0, unicodeRange = "") {
 		const style = isItalic ? "italic" : "normal";
 		// 名前は CSS の文字列ではなく、そのままの文字として扱われる。引用符を付けてはいけない。
 		let face;
 
 		try {
-			face = new FontFace(family, bytes, { weight, style });
+			face = new FontFace(family, bytes, unicodeRange ? { weight, style, unicodeRange } : { weight, style });
 		} catch {
 			// 読めない素材の差し替えが、画面全体の停止にならないようにする。
 			return false;
@@ -69,7 +70,7 @@ export class Fonts {
 			return false;
 		}
 
-		const key = JSON.stringify([family, weight, style]);
+		const key = JSON.stringify([family, weight, style, unicodeRange]);
 		const faces = this.faces.get(owner) ?? new Map();
 		const old = faces.get(key);
 
@@ -116,6 +117,15 @@ export class Fonts {
 		}
 
 		this.faces.delete(owner);
+	}
+
+	/** ホストの書体と番号をすべて手放す。遅れて届く読み込み結果も無効になる。 */
+	dispose() {
+		for (const owner of this.faces.keys()) {
+			this.release(owner);
+		}
+
+		this.list.length = 0;
 	}
 
 	/**

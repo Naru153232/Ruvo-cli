@@ -14,9 +14,10 @@ use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::{ContainerType, Display, Outer, RecentStyles, Style};
 use crate::css::token::has_container_unit;
 use crate::edit::Editor;
-use crate::layout::{GridLines, LayoutCache};
+use crate::layout::{GridLines, Inherited, LayoutCache};
 use crate::motion::NodeMotion;
 use crate::overflow::Bounds;
+use crate::pseudo;
 use crate::selection::Selection;
 use crate::sticky::Stuck;
 use crate::svg::{self, SvgState};
@@ -61,6 +62,8 @@ pub struct ElementData {
 	pub touch: Option<Box<Touch>>,
 	/// `canvas` に描く図形。
 	pub drawing: Vec<crate::canvas::Item>,
+	/// `ruvoKeyframes` の `@keyframes`。届いたときに一度だけ読む。
+	pub keyframes: Vec<crate::css::sheet::Keyframes>,
 }
 
 /// 画像の読み込み結果を反映する先。背景は同じ URL の複数要素で共有する。
@@ -132,6 +135,8 @@ pub struct NodeLayout {
 	pub container: Option<Size>,
 	/// Grid の線の位置。並びから外れた子を置くのに使う。
 	pub grid_lines: Option<Rc<GridLines>>,
+	/// 親の Grid と共有する列と行。親が、この要素を調べる前に決める。
+	pub shared_tracks: [Option<Rc<Inherited>>; 2],
 	/// `position: sticky` でずらした位置。
 	pub stuck: Option<Stuck>,
 }
@@ -177,6 +182,8 @@ pub struct Tree {
 	pub back_targets: Vec<NodeId>,
 	/// そのうち、SDK が指の動きで戻すので、OS の端のスワイプを使わない画面。
 	pub drag_backs: Vec<NodeId>,
+	/// SDK が OS に任せた画面の移り変わり。ホストが次の表示で受け取る。
+	pub transition: Option<String>,
 	/// フォーカスと読み上げを中に閉じ込める、重ねた部品。
 	pub modals: Vec<NodeId>,
 	/// フォーカスした要素が消えたときに、代わりを探す範囲。次の確認で使う。
@@ -191,6 +198,8 @@ pub struct Tree {
 	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
+	/// `float` の要素が、一度でもあったか。なければ、回り込みを調べない。
+	pub uses_floats: bool,
 	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
 	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
@@ -225,6 +234,8 @@ pub struct Tree {
 	pub recent_styles: RecentStyles,
 	/// `@container` があるか。
 	pub has_containers: bool,
+	/// `::before` か `::after` の箱を、これまでに作ったか。
+	pub has_generated: bool,
 	/// 祖先か兄弟の条件に使う名前。シートを読むまでは分からない。
 	pub outer: Option<OuterNames>,
 }
@@ -243,7 +254,7 @@ fn local_change(
 	let used = |class: &str| outer.classes.contains(class);
 
 	match name {
-		"style" | "aria-hidden" | "ruvoBack" => !outer.attributes.contains(name),
+		"style" | "aria-hidden" | "ruvoBack" | "ruvoTransition" => !outer.attributes.contains(name),
 		"class" => {
 			let new: Vec<_> = value.split_whitespace().collect();
 
@@ -294,7 +305,7 @@ pub struct ElementRef<'a> {
 
 impl Node {
 	/// 新しいノードを作る。
-	fn new(content: Content) -> Self {
+	pub(crate) fn new(content: Content) -> Self {
 		Self {
 			parent: None,
 			children: Vec::new(),
@@ -366,6 +377,17 @@ impl ElementData {
 }
 
 impl Tree {
+	/// メモリ警告のときだけ、利用率が低い表の余白と使い終えた作業領域を手放す。
+	pub fn release_spare_memory(&mut self) {
+		// 再確保時は一時的に新旧の表が要る。小さな表や使用中の大きな表はそのまま残す。
+		if self.nodes.capacity() > 256 && self.nodes.len() <= self.nodes.capacity() / 4 {
+			self.nodes.shrink_to_fit();
+		}
+
+		self.restyle.shrink_to_fit();
+		self.image_owners.shrink_to_fit();
+	}
+
 	/// 要素を返す。
 	pub fn get(&self, id: NodeId) -> Option<&Node> {
 		self.nodes.get(&id)
@@ -416,9 +438,9 @@ impl Tree {
 		self.add(id, Content::Text(text.to_owned()));
 	}
 
-	/// ノードを加える。番号 `0` はアプリ全体を表すので使えない。
+	/// ノードを加える。番号 `0` はアプリ全体を表し、大きな番号は擬似要素が使うので使えない。
 	fn add(&mut self, id: NodeId, content: Content) {
-		if id != 0 && !self.nodes.contains_key(&id) {
+		if id != 0 && !pseudo::is_generated(id) && !self.nodes.contains_key(&id) {
 			self.nodes.insert(id, Node::new(content));
 		}
 	}
@@ -510,6 +532,14 @@ impl Tree {
 					self.back_targets.push(id);
 				} else if value.as_bool() == Some(true) {
 					self.back_targets.push(id);
+				}
+			}
+			"ruvoKeyframes" => {
+				element.keyframes = crate::css::sheet::parse_sheet(text).keyframes;
+			}
+			"ruvoTransition" => {
+				if let Some(kind) = value.as_str() {
+					self.transition = Some(kind.to_owned());
 				}
 			}
 			// 図形の `style` は塗りと線の指定なので、文書を作るときに読む。
@@ -627,10 +657,12 @@ impl Tree {
 		}
 
 		self.detach(child);
+		// `::after` の箱は、いつも末尾に置く。
+		let end = self.end_of_children(parent);
 		let siblings = &mut self.nodes.get_mut(&parent).expect("確認済み").children;
 		let at = before.and_then(|before| siblings.iter().position(|id| *id == before));
 
-		siblings.insert(at.unwrap_or(siblings.len()), child);
+		siblings.insert(at.unwrap_or(end), child);
 		self.nodes.get_mut(&child).expect("確認済み").parent = Some(parent);
 		self.mark_restyle(child);
 		self.invalidate_runs(child);
@@ -838,7 +870,10 @@ impl<'a> ElementRef<'a> {
 	fn family(self) -> impl DoubleEndedIterator<Item = NodeId> + 'a {
 		let parent = self.node().parent.and_then(|id| self.tree.get(id));
 		let children: &[NodeId] = parent.map_or(&[], |parent| &parent.children);
-		let is_element = move |id: &NodeId| self.tree.nodes[id].element().is_some();
+		// 擬似要素は、兄弟の数え方に入れない。
+		let is_element = move |id: &NodeId| {
+			!pseudo::is_generated(*id) && self.tree.nodes[id].element().is_some()
+		};
 
 		children.iter().copied().filter(is_element)
 	}
@@ -860,6 +895,13 @@ impl Element for ElementRef<'_> {
 		self.has_attribute("id", Some(id))
 	}
 
+	/// 持つクラスを順に渡す。
+	fn each_class(self, visit: &mut dyn FnMut(&str)) {
+		if let Some(element) = self.node().element() {
+			element.classes.iter().for_each(|own| visit(own));
+		}
+	}
+
 	/// クラスの有無を返す。
 	fn has_class(self, class: &str) -> bool {
 		self.node()
@@ -877,6 +919,14 @@ impl Element for ElementRef<'_> {
 			(own, None) => own.is_some(),
 			(None, Some(_)) => false,
 		}
+	}
+
+	/// 属性の値を文字列にする。
+	fn attribute_text(self, name: &str) -> Option<String> {
+		Some(match self.node().element()?.props.get(name)? {
+			Value::String(text) => text.clone(),
+			value => value.to_string(),
+		})
 	}
 
 	/// 祖先から、名前の合うコンテナを探して、中身の大きさを返す。
@@ -947,5 +997,30 @@ fn select_range(editor: &mut Editor, value: Option<&Value>) {
 		let range = editor.to_utf8(range);
 
 		editor.select(range.start, range.end);
+	}
+}
+
+#[cfg(test)]
+mod memory_tests {
+	use super::Tree;
+
+	/// 大きな画面を閉じた後だけノード表を縮める。残った要素の番号や内容は変えない。
+	#[test]
+	fn sparse_table_releases_spare_capacity() {
+		let mut tree = Tree::default();
+
+		for id in 1..=1024 {
+			tree.create(id, "view");
+		}
+
+		let full = tree.nodes.capacity();
+
+		tree.release_spare_memory();
+		assert_eq!(tree.nodes.capacity(), full);
+		tree.nodes.retain(|&id, _| id == 1);
+		tree.release_spare_memory();
+		assert!(tree.nodes.capacity() < 256);
+		assert!(tree.get(1).is_some());
+		assert_eq!(tree.nodes.len(), 1);
 	}
 }

@@ -1,14 +1,17 @@
 //! 共通Engineの入口。ホストから更新とイベントを受け取り、画面を返す。
 
+mod host_events;
+mod requests;
+mod updates;
+
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use base64::{Engine as _, prelude::BASE64_STANDARD};
 use ruvo_platform::{
 	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Scene, ScriptError, TextSystem, Time,
 	Viewport,
 };
-use ruvo_protocol::{EngineError, EngineMessage, Update};
+use ruvo_protocol::{EngineError, EngineMessage};
 use serde_json::{Value, json};
 
 use crate::commands::Command;
@@ -21,11 +24,11 @@ use crate::measure::{self, Measures};
 use crate::overflow;
 use crate::paint::stacking::Stacking;
 use crate::paint::{Painter, paint};
-use crate::restyle::{Restyler, mark_matching, mark_resized_containers};
+use crate::restyle::{Restyler, mark_resized_containers};
 use crate::script::{self, Response, Scripts};
 use crate::selection::selected_ranges;
 use crate::sticky;
-use crate::tree::{Reach, Tree};
+use crate::tree::Tree;
 
 /// Promiseの処理が互いを呼び続けても、画面を止めないための上限。
 const MAX_DRAINS: usize = 16;
@@ -60,13 +63,19 @@ pub struct Engine<P, J, T> {
 	pub(crate) text: T,
 	pub(crate) viewport: Viewport,
 	pub(crate) tree: Tree,
-	styles: StyleSet,
+	pub(crate) styles: StyleSet,
+	/// 評価に失敗した更新の CSS。次の差分に載らない場合も、修正成功時に反映する。
+	pending_styles: updates::PendingStyles,
 	scripts: Scripts,
 	scene: Scene,
 	/// ホストに渡してある、描画面の上に重ねる表示。
 	pub(crate) overlays: Vec<ruvo_platform::Overlay>,
 	/// ほかのものに隠れているので、Ruvo が描いている操作部品。
 	covered: std::collections::BTreeSet<NodeId>,
+	/// OS の部品のうち、色を変えられる種類と見せ方。
+	tintable: Rc<[(ruvo_platform::ControlKind, &'static str)]>,
+	/// 開発時のエラーの警告で最後に出した内容。
+	pub(crate) diagnostic: Option<String>,
 	/// 操作部品が動いたので、値が同じでもホストに渡し直すか。
 	controls_moved: bool,
 	/// OS のガラスより手前に描く命令。ガラスがなければ空。
@@ -103,6 +112,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) font_assets: crate::fonts::FontAssets,
 	/// 受け取った画像ファイルの中身。
 	pub(crate) assets: HashMap<String, ruvo_platform::AssetBytes>,
+	/// 同じ素材を表示中の要素と背景だけで SVG の展開結果を共有する。
+	pub(crate) file_vectors: HashMap<String, (bool, std::rc::Weak<ruvo_platform::VectorImage>)>,
 	pub(crate) next_image: u64,
 	pub(crate) commands: Vec<(NodeId, Command)>,
 	/// 開いている重ねた部品と、開く前のフォーカス。
@@ -121,6 +132,14 @@ fn control_key(control: &ruvo_platform::ControlSupport) -> String {
 	}
 }
 
+/// 配布版に同梱したスタイルと素材を読む。画面を作る前に、別のスレッドで呼んでもよい。
+pub fn read_resources(data: &[u8]) -> Result<ruvo_protocol::Resources, ScriptError> {
+	ruvo_protocol::Resources::unpack(data).map_err(|error| ScriptError {
+		message: format!("Cannot open resources.json. {error}"),
+		..Default::default()
+	})
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 空の画面で始める。JSエンジンが動かないときだけ失敗する。
 	pub fn new(platform: P, mut js: J, text: T, viewport: Viewport) -> Result<Self, ScriptError> {
@@ -137,10 +156,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		script: &str,
 		data: &[u8],
 	) -> Result<Self, ScriptError> {
-		let resources = ruvo_protocol::Resources::unpack(data).map_err(|error| ScriptError {
-			message: format!("Cannot open resources.json. {error}"),
-			..Default::default()
-		})?;
+		let resources = read_resources(data)?;
 
 		js.eval("application.js", script)?;
 		Self::from_package(platform, js, text, viewport, resources)
@@ -158,9 +174,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		engine.set_allow_http(resources.allow_http);
 		engine.apply_assets(resources.assets, &[], false);
+		engine.apply_styles(Some(resources.styles), &[]);
+
 		// 配布版に再送はない。比較専用のバイト列とパスは残さず、書体だけをホストに委ねる。
-		engine.font_assets = Default::default();
-		engine.apply_styles(resources.styles, &[]);
+		// `@font-face` があれば、画面の条件が変わったときに登録し直すので残す。
+		if !engine.styles.has_font_faces() {
+			engine.font_assets = Default::default();
+		}
+
 		script::prepare(&mut engine.js)?;
 		let started = engine.js.call("start", "")?;
 
@@ -188,10 +209,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			viewport,
 			tree: Tree::default(),
 			styles: StyleSet::default(),
+			pending_styles: updates::PendingStyles::default(),
 			scripts: Scripts::default(),
 			scene: Scene::default(),
 			overlays: Vec::new(),
 			covered: Default::default(),
+			tintable: Vec::new().into(),
+			diagnostic: None,
 			controls_moved: false,
 			top: Scene::default(),
 			front: None,
@@ -212,6 +236,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			camera: Default::default(),
 			font_assets: Default::default(),
 			assets: HashMap::new(),
+			file_vectors: HashMap::new(),
 			next_image: 1,
 			commands: Vec::new(),
 			modal_stack: Vec::new(),
@@ -242,6 +267,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				"alert": dialogs.alert, "sheet": dialogs.sheet, "menu": dialogs.menu,
 				"date": dialogs.date, "time": dialogs.time, "steps": dialogs.steps,
 				"color": dialogs.color,
+				"maxButtons": crate::dialog::MAX_BUTTONS,
+				"maxTextBytes": crate::dialog::MAX_TEXT,
 			},
 			"openUrl": engine.platform.supports_open_url(),
 			"network": services.network, "websocket": services.websocket, "secrets": services.secrets,
@@ -255,6 +282,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}))).collect::<serde_json::Map<_, _>>(),
 		});
 
+		engine.tintable = (engine.platform.controls().iter())
+			.filter(|control| control.options.contains(&"tint"))
+			.map(|control| (control.kind, control.variant))
+			.collect();
 		engine.styles.set_platform(engine.platform.name());
 		engine.emit(0, "hostInfo", host);
 		engine.emit(0, "viewport", viewport_payload(&viewport));
@@ -274,98 +305,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.invalidate_fonts();
 		self.settle();
 		Ok(names)
-	}
-
-	/// 開発サーバーから届いた変更を反映し、結果をサーバーに返す。失敗しても前の画面を保つ。
-	pub fn apply_update(&mut self, update: Update) {
-		let start = self.platform.now();
-
-		self.set_allow_http(update.allow_http);
-		self.apply_assets(update.assets, &update.removed, update.full_assets);
-		self.apply_styles(update.styles, &update.removed);
-		let entry = &update.entry;
-		let result = self.scripts.apply(
-			&mut self.js,
-			entry,
-			update.modules,
-			&update.removed,
-			update.reset_state,
-		);
-		let errors = self.collect(false);
-		let failure = match result {
-			Ok(true) => None,
-			Ok(false) => Some(errors.first().cloned().unwrap_or_default()),
-			Err(error) => Some(error),
-		};
-		// 評価中の例外は `failure` と同じなので、2回送らない。
-		let rest = if failure.is_some() {
-			&errors[errors.len().min(1)..]
-		} else {
-			&errors[..]
-		};
-
-		match failure {
-			None => {
-				let ms = self.platform.now() - start;
-
-				self.platform.send(EngineMessage::Applied {
-					rev: update.rev,
-					ms,
-				});
-			}
-			Some(error) => self.report(&error, Some(update.rev)),
-		}
-
-		for error in rest {
-			self.report(error, None);
-		}
-
-		self.settle();
-	}
-
-	/// 設定の `allowHttp` を、宛先を調べる各機能に伝える。
-	fn set_allow_http(&mut self, allowed: bool) {
-		self.services.allow_http = allowed;
-		self.media.allow_http = allowed;
-	}
-
-	/// 暗号化しない通信を許しているか。
-	pub(crate) fn allows_http(&self) -> bool {
-		self.services.allow_http
-	}
-
-	/// スタイルを入れ替える。JSは動かさない。
-	fn apply_styles(&mut self, styles: Vec<ruvo_protocol::Style>, removed: &[String]) {
-		let before = self.styles.snapshot();
-		let mut changed = self.styles.remove(removed);
-
-		if !styles.is_empty() {
-			changed = true;
-
-			// `ruvo dev` は同じ検査をして自分で表示するので、開発サーバーには送らない。
-			for warning in self.styles.replace(styles) {
-				self.platform.log(LogLevel::Warn, &warning);
-			}
-		}
-
-		if changed {
-			self.tree.depends_on_siblings = self.styles.depends_on_siblings;
-			self.tree.has_containers = self.styles.has_containers;
-			self.tree.outer = Some(self.styles.outer_names());
-
-			match self.styles.changed_since(&before) {
-				Some(rules) => mark_matching(&mut self.tree, &rules),
-				None => self.restyle_all(),
-			}
-		}
-	}
-
-	/// すべての要素のスタイルを計算し直す印を付ける。
-	fn restyle_all(&mut self) {
-		let root = self.tree.root.map(|root| (root, Reach::Subtree));
-
-		self.tree.restyle.extend(root);
-		self.dirty = true;
 	}
 
 	/// イベントを処理し、画面かアプリが使ったかを返す。
@@ -407,183 +346,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.svg_cache
 			.retain(|_, image| Rc::strong_count(image) > 1);
 		self.svg_cache.shrink_to_fit();
+		self.file_vectors
+			.retain(|_, (_, image)| image.strong_count() != 0);
+		self.file_vectors.shrink_to_fit();
 		self.scene.commands.shrink_to_fit();
-		self.tree.restyle.shrink_to_fit();
-		self.tree.image_owners.shrink_to_fit();
+		self.tree.release_spare_memory();
 		self.image_results.shrink_to_fit();
 		self.commands.shrink_to_fit();
-	}
-
-	/// OSがアプリに渡したリンクを伝え、対応する画面を開いたかを返す。
-	///
-	/// 送り手はほかのアプリやWebページでもあり得る。形だけをここで確かめ、開いてよい
-	/// 接頭辞と画面はアプリのRouterが調べる。内容は記録に出さない。
-	pub fn open_link(&mut self, url: &str) -> bool {
-		if url.is_empty() || url.len() > LINK_BYTES || url.chars().any(char::is_control) {
-			return false;
-		}
-
-		let opened = self.emit(0, "link", json!({ "url": url }));
-
-		self.settle();
-		opened
-	}
-
-	/// 利用者が押した通知を伝える。リンクが付いていれば、リンク起動と同じく画面を開く。
-	///
-	/// このアプリが出した通知かはホストが確かめる。ここでは識別子とリンクの形を確かめ、
-	/// 開いてよい画面はアプリの Router が調べる。
-	pub fn open_notification(&mut self, id: Option<&str>, link: Option<&str>) {
-		let id = id.filter(|id| crate::notifications::valid_id(id));
-		let link = link.filter(|url| {
-			!url.is_empty() && url.len() <= LINK_BYTES && !url.chars().any(char::is_control)
-		});
-
-		self.emit(0, "notification", json!({ "id": id, "link": link }));
-
-		if let Some(url) = link {
-			self.emit(0, "link", json!({ "url": url }));
-		}
-
-		self.settle();
-	}
-
-	/// OS 固有の機能が続けて届ける値を、アプリの `onNativeEvent` に渡す。
-	///
-	/// センサーの値、通信状態の変化、購入の更新などに使う。名前と大きさを確かめ、
-	/// JSON として読めない値は捨てる。中身は記録に出さない。
-	pub fn native_event(&mut self, module: &str, name: &str, data: &str) {
-		let named = |text: &str| {
-			!text.is_empty()
-				&& text.len() <= ruvo_platform::NATIVE_NAME_BYTES
-				&& text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-		};
-
-		if !named(module) || !named(name) || data.len() > ruvo_platform::NATIVE_ARGS_BYTES {
-			return;
-		}
-
-		let Ok(data) = serde_json::from_str::<serde_json::Value>(data) else {
-			return;
-		};
-
-		self.emit(
-			0,
-			"native",
-			json!({ "module": module, "name": name, "data": data }),
-		);
-		self.settle();
-	}
-
-	/// 同じ画面から要求された一件分の概算位置だけを引き渡す。
-	pub fn complete_location(
-		&mut self,
-		token: u64,
-		result: Result<ruvo_platform::LocationFix, ruvo_platform::DeviceError>,
-	) {
-		match self
-			.location
-			.complete(&mut self.js, self.platform.now(), token, result)
-		{
-			Ok(false) => return,
-			Ok(true) => (),
-			Err(error) => self.report(&error, None),
-		}
-
-		self.collect_and_report(false);
-		self.settle();
-	}
-
-	/// ホストが UI スレッドで通信や保存などの結果を返す。中止した依頼の結果は捨てる。
-	pub fn complete_service(
-		&mut self,
-		token: u64,
-		result: Result<ruvo_platform::ServiceReply, ruvo_platform::DeviceError>,
-	) {
-		if self.remote_images.owns(token) {
-			self.finish_remote_image(token, result);
-			return self.settle();
-		}
-
-		match self
-			.services
-			.complete(&mut self.js, self.platform.now(), token, result)
-		{
-			Ok(false) => return,
-			Ok(true) => (),
-			Err(error) => self.report(&error, None),
-		}
-
-		self.collect_and_report(false);
-		self.settle();
-	}
-
-	/// ホストが UI スレッドで再生の変化を伝える。閉じた後に届いたものは捨てる。
-	pub fn media_event(&mut self, id: u64, event: ruvo_platform::MediaEvent) {
-		match self
-			.media
-			.event(&mut self.platform, &mut self.js, id, event)
-		{
-			Ok(false) => return,
-			Ok(true) => (),
-			Err(error) => self.report(&error, None),
-		}
-
-		self.drop_closed_overlays();
-		self.collect_and_report(false);
-		self.settle();
-	}
-
-	/// 閉じた動画の表示が残っていれば、次の画面で外す。
-	fn drop_closed_overlays(&mut self) {
-		let is_stale = self.overlays.iter().any(|overlay| match &overlay.content {
-			ruvo_platform::OverlayContent::Video { media, .. } => !self.media.is_video(*media),
-			ruvo_platform::OverlayContent::Native { .. }
-			| ruvo_platform::OverlayContent::Control(_)
-			| ruvo_platform::OverlayContent::Glass { .. } => false,
-		});
-
-		if is_stale {
-			self.dirty = true;
-		}
-	}
-
-	/// 照合に成功した撮影結果だけを一度 JS に伝え、応答後の描画を予約する。
-	pub fn complete_capture(
-		&mut self,
-		token: u64,
-		result: Result<ruvo_platform::CameraFrame, ruvo_platform::DeviceError>,
-	) {
-		match self
-			.camera
-			.complete(&mut self.js, self.platform.now(), token, result)
-		{
-			Ok(false) => return,
-			Ok(true) => (),
-			Err(error) => self.report(&error, None),
-		}
-
-		self.collect_and_report(false);
-		self.settle();
-	}
-
-	/// ホストが UI スレッドで通知結果を返す。中止後の古い応答では JS を起こさない。
-	pub fn complete_notification(
-		&mut self,
-		token: u64,
-		result: Result<ruvo_platform::NotificationOutcome, ruvo_platform::DeviceError>,
-	) {
-		match self
-			.notifications
-			.complete(&mut self.js, self.platform.now(), token, result)
-		{
-			Ok(false) => return,
-			Ok(true) => (),
-			Err(error) => self.report(&error, None),
-		}
-
-		self.collect_and_report(false);
-		self.settle();
 	}
 
 	/// 画面の大きさなどを変える。
@@ -593,6 +362,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.viewport = viewport;
+		self.sync_font_faces();
 		self.tree.needs_layout = true;
 		self.restyle_all();
 		self.emit(0, "viewport", viewport_payload(&viewport));
@@ -671,7 +441,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				Response::Ignored
 			}
 		};
-		let is_press = id != 0 && matches!(kind, "click" | "longpress" | "contextmenu" | "control")
+		let is_press = id != 0
+			&& matches!(
+				kind,
+				"click" | "longpress" | "contextmenu" | "control" | "menuclose"
+			)
 			|| matches!(kind, "menu" | "dialog");
 		let pressed = is_press && !self.background;
 
@@ -737,164 +511,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		};
 
-		if kind == "device" {
-			if let Err(error) = gesture.request(&mut self.platform, &mut self.js, target, &op[2..])
-			{
-				self.report(&error, None);
-			}
-
-			return;
-		}
-
-		if kind == "screen" {
-			if let Some(options) = op.get(2).and_then(crate::screen::parse) {
-				self.platform.set_screen(options);
-			}
-
-			return;
-		}
-
-		if kind == "window" {
-			if let Some(options) = op.get(2).and_then(crate::window::parse) {
-				self.platform.set_window(options);
-			}
-
-			return;
-		}
-
-		if kind == "menu" {
-			if let Some(menus) = op.get(2).and_then(crate::menu::parse) {
-				self.platform.set_menu(menus);
-			}
-
-			return;
-		}
-
-		if kind == "dialog" {
-			let id = target as u32;
-
-			match op.get(2) {
-				None | Some(Value::Null) => self.platform.close_dialog(id),
-				Some(value) => {
-					if let Some(request) = crate::dialog::parse(id, value) {
-						self.platform.open_dialog(request);
-					}
-				}
-			}
-
-			return;
-		}
-
-		if kind == "location" {
-			if let Err(error) =
-				self.location
-					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
-			{
-				self.report(&error, None);
-			}
-
-			return;
-		}
-
-		// 素材は Engine が持っているので、OS に頼まずにその場で返す。
-		if kind == "service"
-			&& let [Value::String(method), Value::String(source)] = &op[2..]
-			&& method == "readAsset"
-		{
-			let data = source
-				.strip_prefix(ruvo_protocol::ASSET_PREFIX)
-				.and_then(|id| self.assets.get(id))
-				.map(|bytes| Some(BASE64_STANDARD.encode(&**bytes)))
-				.ok_or(ruvo_platform::DeviceError::Io);
-			let now = self.platform.now();
-
-			if let Err(error) = crate::device::reply(&mut self.js, now, target, data) {
-				self.report(&error, None);
-			}
-
-			return;
-		}
-
-		if kind == "service" {
-			if let Err(error) =
-				self.services
-					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
-			{
-				self.report(&error, None);
-			}
-
-			if std::mem::take(&mut self.services.refused_http) {
-				self.log(LogLevel::Error, HTTP_REFUSED);
-			}
-
-			return;
-		}
-
-		if kind == "media" {
-			if let Err(error) = self.media.request(
-				&mut self.platform,
-				&mut self.js,
-				&self.assets,
-				target,
-				&op[2..],
-			) {
-				self.report(&error, None);
-			}
-
-			if std::mem::take(&mut self.media.refused_http) {
-				self.log(LogLevel::Error, HTTP_REFUSED);
-			}
-
-			self.drop_closed_overlays();
-			return;
-		}
-
-		if kind == "camera" {
-			if let Err(error) =
-				self.camera
-					.request(&mut self.platform, &mut self.js, gesture, target, &op[2..])
-			{
-				self.report(&error, None);
-			}
-
-			return;
-		}
-
-		if kind == "notification" {
-			if let Err(error) = self.notifications.request(
-				&mut self.platform,
-				&mut self.js,
-				gesture,
-				target,
-				&op[2..],
-			) {
-				self.report(&error, None);
-			}
-
-			return;
-		}
-
-		if kind == "widget" {
-			if let Err(error) = crate::widgets::request(
-				&mut self.platform,
-				&mut self.js,
-				&self.styles,
-				target,
-				&op[2..],
-			) {
-				self.report(&error, None);
-			}
-
-			return;
-		}
-
-		if kind == "storage" {
-			if let Err(error) =
-				crate::storage::request(&mut self.platform, &mut self.js, target, &op[2..])
-			{
-				self.report(&error, None);
-			}
-
+		if self.accept_request(kind, target, &op[2..], gesture) {
 			return;
 		}
 
@@ -1052,6 +669,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.snapshot_frame()
 	}
 
+	/// OS に任せる画面の移り変わりを受け取る。`push`、`pop`、`present`、`dismiss` で始まる。
+	pub fn take_transition(&mut self) -> Option<String> {
+		self.tree.transition.take()
+	}
+
 	/// [`Self::frame`] が最後に返した画面。
 	pub fn last_frame(&self) -> &Scene {
 		&self.scene
@@ -1147,7 +769,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 今の要素から描画命令を作る。`commands` は使い回す領域。
 	fn paint(&mut self, now: Time, commands: Vec<ruvo_platform::Command>) -> crate::paint::Painted {
-		paint(Painter {
+		paint(self.painter(now, commands))
+	}
+
+	/// 描画命令を作り始める状態を用意する。
+	pub(crate) fn painter(
+		&mut self,
+		now: Time,
+		commands: Vec<ruvo_platform::Command>,
+	) -> Painter<'_> {
+		Painter {
 			stacking: Stacking::new(&self.tree),
 			tree: &self.tree,
 			text: &mut self.text,
@@ -1156,17 +787,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
 			commands,
+			inline_text: None,
 			outlines: Vec::new(),
 			overlays: Default::default(),
 			native_glass: self.platform.supports_glass(),
 			glass: None,
 			glass_container: None,
+			blend: None,
 			layers: Default::default(),
 			displaced: 0,
-			controls: crate::paint::Controls::new(self.covered.clone()),
+			controls: crate::paint::Controls::new(self.covered.clone(), self.tintable.clone()),
 			separates: self.platform.separates_moving(),
 			moving: None,
-		})
+		}
 	}
 
 	/// 利用者が OS の操作部品を動かしたことを、要素に伝える。

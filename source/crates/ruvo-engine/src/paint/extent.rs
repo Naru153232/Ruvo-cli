@@ -1,8 +1,8 @@
 //! 描画命令が塗る範囲を見積もる。
 
-use ruvo_platform::{Command, PathSegment, Point, Projection, Rect, Transform, VectorPath};
+use ruvo_platform::{Command, PathSegment, Point, Rect, VectorPath};
 
-use super::overlay::bounds;
+use super::geometry::Geometry;
 
 /// 点を囲む四角形。
 fn around(points: impl Iterator<Item = Point>) -> Rect {
@@ -20,7 +20,7 @@ fn around(points: impl Iterator<Item = Point>) -> Rect {
 }
 
 /// 線と曲線の制御点を囲む四角形を、`reach` だけ広げる。
-fn path_bounds(path: &VectorPath, reach: f32) -> Rect {
+pub(super) fn path_bounds(path: &VectorPath, reach: f32) -> Rect {
 	let rect = around(path.0.iter().flat_map(|segment| {
 		let points = match *segment {
 			PathSegment::Move(a) | PathSegment::Line(a) => [Some(a), None, None],
@@ -67,6 +67,9 @@ pub(super) fn drawn(command: &Command) -> Option<Rect> {
 		}
 		Command::Image { clip, .. } => clip.rect,
 		Command::PushClip(_)
+		| Command::PushClipPath { .. }
+		| Command::PushMask(_)
+		| Command::PopMask
 		| Command::PopClip
 		| Command::PushOpacity(_)
 		| Command::PopOpacity
@@ -104,32 +107,14 @@ fn joined(a: Rect, b: Rect) -> Rect {
 /// 命令の並びが塗る範囲を、影と効果の広がりも含めて返す。実際より広いことはあるが、狭くはならない。
 pub(super) fn extent(commands: &[Command]) -> Rect {
 	let mut whole = Rect::default();
-	let mut transforms: Vec<Projection> = vec![Transform::IDENTITY.into()];
-	let mut clips: Vec<Rect> = Vec::new();
+	let mut geometry = Geometry::default();
 	// 閉じていない効果が広げる長さ。
 	let mut spreads = vec![0.0];
 
 	for command in commands {
-		let transform = transforms[transforms.len() - 1];
+		geometry.update(command);
 
 		match command {
-			Command::PushTransform(inner) => {
-				transforms.push(transform.then_inner(&(*inner).into()));
-			}
-			Command::PushProjection { matrix, .. } => {
-				transforms.push(transform.then_inner(matrix));
-			}
-			Command::PopTransform | Command::PopProjection if transforms.len() > 1 => {
-				transforms.pop();
-			}
-			Command::PushClip(shape) => {
-				let rect = bounds(&transform, shape.rect);
-
-				clips.push(clips.last().map_or(rect, |outer| outer.intersect(&rect)));
-			}
-			Command::PopClip => {
-				clips.pop();
-			}
 			Command::PushFilter(filters) => {
 				let spread: f32 = filters.iter().map(|filter| filter.spread()).sum();
 
@@ -155,10 +140,8 @@ pub(super) fn extent(commands: &[Command]) -> Rect {
 					rect.width + by * 2.0,
 					rect.height + by * 2.0,
 				);
-				let rect = bounds(&transform, wide);
-				let rect = clips.last().map_or(rect, |clip| clip.intersect(&rect));
 
-				whole = joined(whole, rect);
+				whole = joined(whole, geometry.visible(wide));
 			}
 		}
 	}

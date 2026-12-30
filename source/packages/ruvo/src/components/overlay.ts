@@ -1,9 +1,10 @@
 // 仕様書12章の、画面に重ねて表示する部品。開閉の状態はアプリが持つ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { withParts } from "ruvo/jsx-runtime";
+import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
-import type { ClickEvent, Component, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
+import type { ClickEvent, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef } from "ruvo/state";
 import { useLingering } from "ruvo/timer";
@@ -33,7 +34,7 @@ export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & {
 export type DrawerProps = ModalProps & { side?: "left" | "right" } & Parts<"overlay" | "panel">;
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
-const CLOSING = { none: 0, fade: 200, slide: 250 };
+const CLOSING = { none: 0, fade: 150, slide: 200 };
 
 /** 表示の始めと終わりを知らせる。 */
 function useShown(props: ModalProps, shown: boolean): void {
@@ -111,26 +112,7 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 	return jsx("view", {
 		class: `ruvo-overlay ruvo-${kind}-overlay${motion}${closing ? " ruvo-leaving" : ""}`,
 		style: backdrop === undefined ? undefined : { "background-color": backdrop },
-		// 閉じられる間は、Escape と OS の戻る操作の届け先になる。
-		ruvoBack: closable && !closing ? true : undefined,
-		// Engine が、フォーカスと読み上げをこの中に閉じ込める。
-		"data-ruvo-modal": closing ? undefined : true,
-		pointerEvents: closing ? "none" : undefined,
-		onPress: (event: ClickEvent) => {
-			// この部品を中に持つ押せる要素へ伝えると、閉じた直後にまた開くことがある。
-			event.stopPropagation();
-
-			if (closeOnBackdrop) {
-				close();
-			}
-		},
-		onKeyDown: (event: KeyEvent) => {
-			if (event.key === "Escape" || event.key === "GoBack") {
-				event.preventDefault();
-				event.stopPropagation();
-				close();
-			}
-		},
+		...modalEvents(closing, close, { back: closable, closeOnBackdrop }),
 		children: panel,
 	});
 }

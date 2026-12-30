@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · **Русский** · [Italiano](it.md) · [हिन्दी](hi.md) · [Bahasa Indonesia](id.md) · [Tiếng Việt](vi.md) · [ไทย](th.md) · [Türkçe](tr.md) · [العربية](ar.md)
 
-Ruvo CLI позволяет создавать, проверять, запускать и собирать приложения на TypeScript, TSX и CSS. В этом репозитории хранится исходный код версии **0.1.23**, опубликованной в npm.
+Ruvo CLI позволяет создавать, проверять, запускать и собирать приложения на TypeScript, TSX и CSS. В этом репозитории хранится исходный код версии **0.1.24**, опубликованной в npm.
 
 ## Создание приложения
 
@@ -11,7 +11,7 @@ Ruvo CLI позволяет создавать, проверять, запуск
 - Для приложений iOS и macOS нужен Mac с Xcode. Для приложений Linux и Windows нужна соответствующая ОС.
 
 ```sh
-npm install -g @ruvodev/cli@0.1.23
+npm install -g @ruvodev/cli@0.1.24
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ ruvo dev web
 
 ## Исходный код
 
-- [cli/](../../cli/) — Скрипт запуска Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.23)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.23)
+- [cli/](../../cli/) — Скрипт запуска Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.24)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.24)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — Команды CLI и шаблоны приложений
 
 ## Сборка CLI

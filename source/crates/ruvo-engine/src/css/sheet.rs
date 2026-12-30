@@ -7,8 +7,10 @@ use ruvo_platform::{Size, Viewport};
 
 use super::apply::{Applied, Context, apply};
 use super::container::Container;
+use super::content;
+use super::font_face::{FontFaceRule, read_descriptors};
 use super::media::Media;
-use super::selector::{Selector, parse_list};
+use super::selector::{PseudoElement, Selector, parse_list};
 use super::style::Style;
 use super::supports;
 use super::token::{Tok, has_var, read_tokens, tokenize};
@@ -23,6 +25,8 @@ pub struct Sheet {
 	pub keyframes: Vec<Keyframes>,
 	/// `@layer` の名前。外側の層も含め、現れた順に重なりなく並べる。
 	pub layers: Vec<Rc<str>>,
+	/// `@font-face` の書体。書いた順に並べる。
+	pub font_faces: Vec<FontFaceRule>,
 	pub warnings: Vec<Warning>,
 }
 
@@ -69,6 +73,8 @@ struct Scope {
 	media: Vec<Rc<Media>>,
 	containers: Vec<Rc<Container>>,
 	layer: Option<Rc<str>>,
+	/// このルールを書いた行。警告に使う。
+	line: u32,
 }
 
 /// 名前のない `@layer` に付ける名前の始まり。
@@ -196,6 +202,18 @@ impl Sheet {
 					_ => self.warn(line, format!("Cannot read a name: @layer {prelude}")),
 				}
 			}
+			("font-face", true) => {
+				let descriptors = parser
+					.parse_nested_block(|parser| Ok::<_, ParseError<()>>(read_descriptors(parser)))
+					.unwrap_or_default();
+				let (face, problems) = FontFaceRule::parse(&descriptors, &scope.media, line);
+
+				for (line, message) in problems {
+					self.warn(line, message);
+				}
+
+				self.font_faces.extend(face);
+			}
 			("charset", false) => {}
 			_ => self.warn(line, format!("Unsupported rule: @{name}")),
 		}
@@ -262,6 +280,7 @@ impl Sheet {
 			media: scope.media.clone(),
 			containers: scope.containers.clone(),
 			layer: scope.layer.clone(),
+			line,
 		};
 
 		self.parse_block(parser, &inner);
@@ -274,15 +293,121 @@ impl Sheet {
 		scope: &Scope,
 		declarations: Vec<Declaration>,
 	) {
-		if !declarations.is_empty() {
-			self.rules.push(Rule {
-				selectors,
-				media: scope.media.clone(),
-				containers: scope.containers.clone(),
-				layer: scope.layer.clone(),
-				declarations: declarations.into(),
+		if declarations.is_empty() {
+			return;
+		}
+
+		if selectors.iter().all(|selector| selector.pseudo.is_none()) {
+			let own = self.without_content(scope.line, declarations);
+
+			if !own.is_empty() {
+				self.add_rule(selectors, scope, own);
+			}
+
+			return;
+		}
+
+		// 擬似要素のあるセレクターは宣言の意味が違うので、別のルールに分ける。
+		for pseudo in [
+			None,
+			Some(PseudoElement::Placeholder),
+			Some(PseudoElement::Selection),
+			Some(PseudoElement::Before),
+			Some(PseudoElement::After),
+		] {
+			let matched: Vec<Selector> = selectors
+				.iter()
+				.filter(|selector| selector.pseudo == pseudo)
+				.cloned()
+				.collect();
+
+			if matched.is_empty() {
+				continue;
+			}
+
+			let own = match pseudo {
+				// 箱を作る擬似要素の宣言は、そのまま使う。
+				Some(pseudo) if pseudo.generated().is_some() => declarations.clone(),
+				Some(pseudo) => self.pseudo_declarations(pseudo, scope.line, &declarations),
+				None => self.without_content(scope.line, declarations.clone()),
+			};
+
+			if !own.is_empty() {
+				self.add_rule(matched.into(), scope, own);
+			}
+		}
+	}
+
+	/// 要素自身の宣言から、`::before` と `::after` だけで使える `content` を除く。
+	fn without_content(
+		&mut self,
+		line: u32,
+		mut declarations: Vec<Declaration>,
+	) -> Vec<Declaration> {
+		let count = declarations.len();
+
+		declarations.retain(|declaration| &*declaration.name != "content");
+
+		if declarations.len() != count {
+			self.warn(
+				line,
+				"Unsupported value: content works only in ::before and ::after",
+			);
+		}
+
+		declarations
+	}
+
+	/// ルールを1つ加える。
+	fn add_rule(
+		&mut self,
+		selectors: Rc<[Selector]>,
+		scope: &Scope,
+		declarations: Vec<Declaration>,
+	) {
+		self.rules.push(Rule {
+			selectors,
+			media: scope.media.clone(),
+			containers: scope.containers.clone(),
+			layer: scope.layer.clone(),
+			declarations: declarations.into(),
+		});
+	}
+
+	/// 擬似要素の宣言を、要素が持つプロパティに置き換える。使えない宣言は警告にする。
+	fn pseudo_declarations(
+		&mut self,
+		pseudo: PseudoElement,
+		line: u32,
+		declarations: &[Declaration],
+	) -> Vec<Declaration> {
+		let mut own = Vec::new();
+
+		for declaration in declarations {
+			let name = match (pseudo, &*declaration.name) {
+				(PseudoElement::Placeholder, "color") => "-ruvo-placeholder-color",
+				(PseudoElement::Selection, "background-color" | "background") => {
+					"-ruvo-selection-color"
+				}
+				_ => {
+					self.warn(
+						line,
+						format!(
+							"Unsupported pseudo-element declaration: {}",
+							declaration.name
+						),
+					);
+					continue;
+				}
+			};
+
+			own.push(Declaration {
+				name: name.into(),
+				..declaration.clone()
 			});
 		}
+
+		own
 	}
 
 	/// 宣言の並びを読む。`scope` があれば入れ子のルールも読む。
@@ -485,12 +610,22 @@ fn check(declaration: &Declaration) -> Applied {
 		return Applied::Yes;
 	}
 
+	// `content` はスタイルに持たず、`::before` と `::after` を作るときに読む。
+	if &*declaration.name == "content" {
+		return match declaration.has_var || content::is_valid(&declaration.value) {
+			true => Applied::Yes,
+			false => Applied::InvalidValue,
+		};
+	}
+
 	let viewport = Viewport::new(1000.0, 1000.0, 1.0);
 	let parent = Style::default();
 	let cx = Context {
 		units: Units {
 			font_size: 16.0,
 			root_font_size: 16.0,
+			line_height: 19.2,
+			root_line_height: 19.2,
 			viewport: &viewport,
 			query: Size::default(),
 		},

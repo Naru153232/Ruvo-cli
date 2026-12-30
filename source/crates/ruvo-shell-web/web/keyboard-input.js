@@ -115,8 +115,9 @@ export function modifierBits(event) {
  * キー入力を監視する。
  *
  * @param {(event: KeyboardEvent, isDown: boolean) => boolean} onKey 通知先。処理したら true を返す
+ * @param {AbortSignal} [signal] ホスト停止時に監視を終える
  */
-export function watchKeyboard(onKey) {
+export function watchKeyboard(onKey, signal) {
 	/**
 	 * Engine が処理したキーだけ、ブラウザの既定の動作を止める。
 	 *
@@ -132,6 +133,6 @@ export function watchKeyboard(onKey) {
 		}
 	};
 
-	window.addEventListener("keydown", handleKey);
-	window.addEventListener("keyup", handleKey);
+	window.addEventListener("keydown", handleKey, { signal });
+	window.addEventListener("keyup", handleKey, { signal });
 }

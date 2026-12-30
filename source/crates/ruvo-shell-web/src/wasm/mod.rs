@@ -4,6 +4,7 @@ mod app;
 mod elements;
 mod exports;
 mod ffi;
+mod fonts;
 mod js;
 #[cfg(any(feature = "media", not(feature = "packaged")))]
 mod media;

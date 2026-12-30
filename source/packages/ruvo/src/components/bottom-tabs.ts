@@ -46,13 +46,15 @@ export type BottomTabsProps = ElementProps["view"] & {
 	onChange?: (value: string) => void;
 	/** 選んでいるタブの色。 */
 	tint?: string;
+	/** 選んでいないタブの色。 */
+	inactiveTint?: string;
 	/** `false` は見出しを隠して、アイコンだけにする。 */
 	labels?: boolean;
 	/** バーを隠す。 */
 	hidden?: boolean;
 	/** 下と左右の安全な領域の余白を入れるか。省略すると、ほかのタブの中に置いたときだけ入れない。 */
 	safeArea?: boolean;
-	/** `glass` は、中身の上に浮かぶ半透明のバーにする。省略すると `standard`。 */
+	/** `glass` は、中身の上に浮かぶ半透明のバーにする。`standard` は中身の下に置く平らなバー。 */
 	appearance?: "standard" | "glass";
 	/** `false` は、iOS でも OS のタブバーを使わず Ruvo が描く。CSS でバーの見た目を変えるときに使う。 */
 	native?: boolean;
@@ -68,7 +70,7 @@ const SystemBar = nativeView("tabBar", ["select"]);
 function systemBar(
 	props: BottomTabsProps, selected: string | undefined, press: (next: string) => void, inset: boolean,
 ): VNode {
-	const { items, tint, labels = true, appearance = "standard" } = props;
+	const { items, tint, inactiveTint, labels = true, appearance = "standard" } = props;
 	const height = inset ? "calc(49px + env(safe-area-inset-bottom))" : "49px";
 	// ガラスは中身の上に重ね、ほかは中身の下に場所を取る。
 	const place = appearance === "glass"
@@ -95,6 +97,7 @@ function systemBar(
 		})),
 		selected: selected ?? null,
 		tint: tint ?? null,
+		inactiveTint: inactiveTint ?? null,
 		labels,
 		onSelect: (next: string) => press(next),
 		// 項目ごとに、通常と選択中の 2 つを順に並べる。
@@ -105,7 +108,8 @@ function systemBar(
 /** タブを 1 つ作る。 */
 function tab(item: BottomTabItem, state: BottomTabState, props: BottomTabsProps): VNode {
 	const { selected, press } = state;
-	const { renderTab, tint, labels = true } = props;
+	const { renderTab, tint, inactiveTint, labels = true } = props;
+	const color = selected ? tint : inactiveTint;
 	const source = (selected ? item.selectedIcon : undefined) ?? item.icon;
 	const badge = badgeText(item.badge);
 	const indicator = jsx("view", {
@@ -123,7 +127,7 @@ function tab(item: BottomTabItem, state: BottomTabState, props: BottomTabsProps)
 		"aria-selected": selected,
 		"aria-label": badge ? `${item.label} ${badge}` : item.label,
 		disabled: item.disabled,
-		style: selected && tint ? { color: tint } : undefined,
+		style: color ? { color } : undefined,
 		onPress: press,
 		children: renderTab ? renderTab(item, state) : [indicator, label],
 	}, item.value);
@@ -164,7 +168,7 @@ export function useBottomTabs(
 export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const {
 		items, value, onChange, appearance = "standard", renderTab, renderBar,
-		children, tint, labels, hidden, safeArea, class: given, className, native = true, ...rest
+		children, tint, inactiveTint, labels, hidden, safeArea, class: given, className, native = true, ...rest
 	} = props;
 	const viewport = useViewport();
 	const nested = useContext(InsideBottomTabs);
@@ -173,7 +177,9 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		selected: item.value === selected,
 		press: () => press(item.value),
 	}));
-	const system = native && !renderTab && !renderBar && nativeAvailable("tabBar");
+	// OS のタブバーは iOS 26 以降いつもガラスになる。`standard` と書いたときは、平らなバーを Ruvo が描く。
+	const system = native && props.appearance !== "standard" && !renderTab && !renderBar
+		&& nativeAvailable("tabBar");
 	const inset = safeArea ?? !nested;
 	const names = [
 		"ruvo-bottom-tabs",
@@ -189,7 +195,7 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		bar = system ? systemBar(props, selected, press, inset) : renderBar
 			? jsx("view", { class: "ruvo-bottom-custom", children: renderBar(items, states) })
 			: jsx("view", {
-				class: "ruvo-bottom-bar",
+				class: labels === false ? "ruvo-bottom-bar" : "ruvo-bottom-bar ruvo-bottom-labels",
 				role: "tablist",
 				children: items.map((item, index) => tab(item, states[index]!, props)),
 			});
