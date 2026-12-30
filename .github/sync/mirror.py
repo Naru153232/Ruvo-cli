@@ -98,7 +98,9 @@ def read_files(name, archive):
             path = entry.name[8:]
             require(len(path) <= 240 and path.lower() not in seen and ".." not in path
                     and all(not p.endswith(".") for p in path.split("/")), "Invalid or duplicate path")
-            allowed = path in CLI if name == "cli" else path in SOURCE or CODE.fullmatch(path)
+            # source の README.md は 0.1.24 から入る。以前の版にはないので必須にはしない。
+            allowed = (path in CLI if name == "cli"
+                       else path in SOURCE or path == "README.md" or CODE.fullmatch(path))
             require(allowed, "Unexpected package path")
             seen.add(path.lower())
             content = tar.extractfile(entry).read()
