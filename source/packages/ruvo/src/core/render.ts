@@ -1,6 +1,6 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { message } from "ruvo/messages";
-import { ErrorBoundary, Fragment, Suspended, Suspense } from "ruvo/jsx-runtime";
+import { ErrorBoundary, Fragment, Suspended, Suspense, callable } from "ruvo/jsx-runtime";
 import type { Child, Memoized, PartTable, Style, VNode } from "ruvo/jsx-runtime";
 import { outdated } from "ruvo/reactive";
 import type { Scope } from "ruvo/reactive";
@@ -378,7 +378,8 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 		return node.props;
 	}
 
-	const { classNames, styles } = node.props;
+	// 部品が中で使う部品には `ruvoInherit` を付け、同じクラスの部分にも外側の指定を届ける。
+	const { classNames, styles, ruvoInherit } = node.props;
 	const own: PartMap = {};
 
 	for (const [slot, name] of Object.entries(table)) {
@@ -399,13 +400,16 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 	if (inherited || used) {
 		const merged: PartMap = { ...inherited };
 
-		Object.values(table).forEach((name) => delete merged[name]);
+		if (!ruvoInherit) {
+			Object.values(table).forEach((name) => delete merged[name]);
+		}
+
 		scope.parts = Object.assign(merged, own);
 	} else {
 		delete scope.parts;
 	}
 
-	if (classNames === undefined && styles === undefined) {
+	if (classNames === undefined && styles === undefined && ruvoInherit === undefined) {
 		return node.props;
 	}
 
@@ -414,6 +418,7 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 
 	delete props.classNames;
 	delete props.styles;
+	delete props.ruvoInherit;
 
 	// OS の部品の中には指定が届かないので、Ruvo が描く。
 	if (native && used) {
@@ -437,7 +442,7 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 		const old: Hooks = before?.hooks ?? new Map();
 		// 同じ識別子で関数が別物なら、ファイルが編集されている。
 		const reloaded = before !== null && before.type !== node.type;
-		const component = node.type as (props: any) => Child;
+		const component = callable(node.type as (props: any) => Child);
 		const work: Work = [];
 		const { hooks, rendered } = runComponent(
 			component, given, old, reloaded, work, scope, pass.providers,

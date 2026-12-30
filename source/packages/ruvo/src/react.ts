@@ -1,8 +1,8 @@
 // npm の部品が `react` から読む名前を、Ruvo の機能で用意する。React の実装は含まない。
-// 対象はアイコンのように SVG とフックだけで作られた部品で、DOM とクラスの部品は動かない。
+// 対象は関数の部品とクラスの部品で、DOM を操作する部品は動かない。
 import { message } from "ruvo/messages";
 import { createElement as createNode, Fragment, jsx, memo, Suspense } from "ruvo/jsx-runtime";
-import type { Child, Component, ElementProps, Key, Style, VNode } from "ruvo/jsx-runtime";
+import type { Child, Component as RuvoComponent, ElementProps, Key, Style, VNode } from "ruvo/jsx-runtime";
 import * as hooks from "ruvo/state";
 import { lazy } from "ruvo/suspense";
 import type { Context as RuvoContext } from "ruvo/state";
@@ -21,15 +21,200 @@ export {
 	useState,
 } from "ruvo/state";
 
+type ClassType = (new (props: any, context?: any) => Component<any, any>) & {
+	defaultProps?: Record<string, unknown>;
+	contextType?: hooks.Context<unknown>;
+	getDerivedStateFromProps?: (props: any, state: any) => object | null;
+};
+
+type StateUpdate = object | ((state: any, props: any) => object | null) | null;
+
+/** クラスごとに一度だけ作る、呼べる部品。 */
+const adapted = new WeakMap<ClassType, (props: any) => Child>();
+
+/** クラスの部品を、フックで状態と通知を扱う関数の部品にする。 */
+function adapt(type: ClassType): (props: any) => Child {
+	let render = adapted.get(type);
+
+	if (render) {
+		return render;
+	}
+
+	render = (given: any): Child => {
+		const { ref = null, ...rest } = given;
+		const props: Record<string, any> = { ...rest };
+
+		for (const [name, value] of Object.entries(type.defaultProps ?? {})) {
+			if (props[name] === undefined) {
+				props[name] = value;
+			}
+		}
+
+		const context = type.contextType ? hooks.useContext(type.contextType) : undefined;
+		const [, setVersion] = hooks.useState(0);
+		const [holder] = hooks.useState(() => ({
+			instance: null as any,
+			isMounted: false,
+			previous: null as { props: any; state: any } | null,
+		}));
+		const isNew = holder.instance === null;
+
+		if (isNew) {
+			holder.instance = new type(props, context);
+		}
+
+		const instance = holder.instance;
+		const before = { props: instance.props, state: instance.state };
+		let state = instance.state;
+
+		instance.$$update = () => setVersion((version) => version + 1);
+
+		for (const [update] of instance.$$queue) {
+			const next = typeof update === "function" ? update(state, props) : update;
+
+			if (next !== null && next !== undefined) {
+				state = { ...state, ...next };
+			}
+		}
+
+		const derived = type.getDerivedStateFromProps?.(props, state);
+
+		if (derived) {
+			state = { ...state, ...derived };
+		}
+
+		const callbacks = instance.$$queue.splice(0).map((entry: unknown[]) => entry[1]).filter(Boolean);
+
+		instance.props = props;
+		instance.context = context;
+		instance.state = state;
+		holder.previous = isNew ? null : before;
+
+		// 描画のたびに実行するため、毎回違う値を依存にする。
+		hooks.useLayoutEffect(() => {
+			if (holder.isMounted && holder.previous) {
+				instance.componentDidUpdate?.(holder.previous.props, holder.previous.state);
+			}
+
+			for (const callback of callbacks) {
+				(callback as () => void).call(instance);
+			}
+		}, [{}]);
+
+		hooks.useLayoutEffect(() => {
+			holder.isMounted = true;
+			instance.componentDidMount?.();
+
+			return () => {
+				holder.isMounted = false;
+				instance.componentWillUnmount?.();
+			};
+		}, []);
+
+		useImperativeHandle(ref, () => instance, [instance]);
+
+		return instance.render();
+	};
+
+	adapted.set(type, render);
+
+	return render;
+}
+
+/** クラスの部品の基底。エラーの境界(`componentDidCatch`)は呼ばない。 */
+export class Component<P = {}, S = {}> {
+	static $$adapt = adapt;
+
+	props: Readonly<P>;
+	state: Readonly<S> = undefined as never;
+	context: any;
+	refs: Record<string, unknown> = {};
+	/** 次の描画で反映する更新と、その後に呼ぶ関数。 */
+	$$queue: [StateUpdate, (() => void) | undefined][] = [];
+	$$update: () => void = () => {};
+
+	constructor(props: P, context?: any) {
+		this.props = props;
+		this.context = context;
+	}
+
+	/** state の一部を更新して、描き直す。 */
+	setState(update: StateUpdate, callback?: () => void): void {
+		this.$$queue.push([update, callback]);
+		this.$$update();
+	}
+
+	/** state を変えずに描き直す。 */
+	forceUpdate(callback?: () => void): void {
+		this.setState(null, callback);
+	}
+
+	/** 各クラスが置き換える。 */
+	render(): any {
+		return null;
+	}
+}
+
+(Component.prototype as { isReactComponent?: object }).isReactComponent = {};
+
+/** 属性が同じなら描き直さない指定は、Ruvo の描画に任せる。 */
+export class PureComponent<P = {}, S = {}> extends Component<P, S> {}
+
+/** 値を後から入れる、空の参照。 */
+export function createRef<T>(): { current: T | null } {
+	return { current: null };
+}
+
+/** 更新をすぐに反映する。Ruvo には後回しにする描画がない。 */
+export function startTransition(work: () => void): void {
+	work();
+}
+
+/** 待ち状態にならない `useTransition`。 */
+export function useTransition(): [boolean, typeof startTransition] {
+	return [false, startTransition];
+}
+
+/** 値を遅らせずに返す。 */
+export function useDeferredValue<T>(value: T): T {
+	return value;
+}
+
+/** DOM の準備の前に実行する指定は、`useLayoutEffect` で代える。 */
+export function useInsertionEffect(effect: () => void | (() => void), dependencies?: unknown[]): void {
+	hooks.useLayoutEffect(effect as () => void, dependencies);
+}
+
+/** 開発用の表示の名前は使わない。 */
+export function useDebugValue(_value: unknown, _format?: (value: any) => unknown): void {}
+
+/** 開発用の確認をする部品は、子をそのまま表示する。 */
+export function StrictMode(props: { children?: Child }): Child {
+	return props.children;
+}
+
+/** 計測はせず、子をそのまま表示する。 */
+export function Profiler(props: { children?: Child }): Child {
+	return props.children;
+}
+
+/** `use` は、Context の値だけを読める。 */
+export function use<T>(context: Context<T>): T {
+	return hooks.useContext(context);
+}
+
+/** 版の番号で分岐する部品に知らせる。 */
+export const version = "18.3.1";
+
 // 部品の型定義が参照する名前。DOM の要素を指す型引数は使わない。
 export type ReactNode = Child;
 export type MutableRefObject<T> = { current: T };
 export type ReactElement = VNode;
-export type ComponentType<P = {}> = Component<P>;
-export type FunctionComponent<P = {}> = Component<P>;
-export type FC<P = {}> = Component<P>;
-export type ForwardRefExoticComponent<P> = Component<P> & { displayName?: string };
-export type ElementType<P = any> = string | Component<P>;
+export type ComponentType<P = {}> = RuvoComponent<P>;
+export type FunctionComponent<P = {}> = RuvoComponent<P>;
+export type FC<P = {}> = RuvoComponent<P>;
+export type ForwardRefExoticComponent<P> = RuvoComponent<P> & { displayName?: string };
+export type ElementType<P = any> = string | RuvoComponent<P>;
 export type Ref<T> = { current: T | null } | ((value: T | null) => void) | null;
 export type ForwardedRef<T> = Ref<T>;
 export type RefObject<T> = { current: T };
@@ -40,13 +225,13 @@ export type CSSProperties = Exclude<Style, string>;
 export type SVGAttributes<T> = ElementProps["svg"] & { ref?: Ref<T> };
 export type SVGProps<T> = SVGAttributes<T>;
 export type HTMLAttributes<T> = ElementProps["view"] & { ref?: Ref<T> };
-export type ComponentProps<T> = T extends Component<infer P> ? P
+export type ComponentProps<T> = T extends RuvoComponent<infer P> ? P
 	: T extends keyof ElementProps ? ElementProps[T] : any;
 export type ComponentPropsWithoutRef<T> = ComponentProps<T>;
 
 /** `Consumer` は、読んだ値を子の関数に渡す。 */
 export type Context<T> = RuvoContext<T> & {
-	Consumer: Component<{ children: (value: T) => Child }>;
+	Consumer: RuvoComponent<{ children: (value: T) => Child }>;
 	displayName?: string;
 };
 
@@ -229,6 +414,18 @@ export const Children = {
 /** `import React from "react"` で受け取る値。 */
 const React = {
 	Children,
+	Component,
+	PureComponent,
+	Profiler,
+	StrictMode,
+	createRef,
+	startTransition,
+	use,
+	useDebugValue,
+	useDeferredValue,
+	useInsertionEffect,
+	useTransition,
+	version,
 	Fragment,
 	Suspense,
 	cloneElement,

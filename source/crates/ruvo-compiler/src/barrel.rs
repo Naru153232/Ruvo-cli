@@ -396,7 +396,7 @@ impl Reader {
 	/// ソースを解析し、直下の文を順に調べる。
 	fn read(id: &str, source: &str) -> Option<Self> {
 		let allocator = Allocator::default();
-		let source_type = SourceType::from_path(id).ok()?.with_module(true);
+		let source_type = crate::resolve::source_type(id).ok()?;
 		let parsed = Parser::new(&allocator, source, source_type).parse();
 		let is_module = (parsed.program.body.iter()).any(Statement::is_module_declaration);
 

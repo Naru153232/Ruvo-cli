@@ -585,7 +585,11 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Os nome
 {} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} parece o nome de um segredo. Qualquer pessoa com o app pode ler os valores de publicEnv
 publicEnv lists {} twice	publicEnv lista {} duas vezes
 {} has no value. Set it in .env or the environment	{} não tem valor. Defina-o no .env ou no ambiente
-{} is not listed in publicEnv in ruvo.config.ts	{} não está em publicEnv no ruvo.config.ts
+{} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} não está em publicEnv nem em secretEnv no ruvo.config.ts
+Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Aviso: se o código ler estes com import.meta.env, qualquer pessoa com o app poderá ler os valores: {}
+secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Os nomes em secretEnv devem começar com A a Z, usar A a Z, 0 a 9 ou _ e não começar com RUVO_
+secretEnv lists {} twice	secretEnv lista {} duas vezes
+Import names from ruvo/env with { }	Importe os nomes de ruvo/env com { }
 Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Só é aceito import.meta.env.RUVO_PUBLIC_NAME escrito diretamente
 The value of {} is not UTF-8	O valor de {} não é UTF-8
 The value of {} must be one line of at most 8 KiB	O valor de {} deve ser uma única linha de no máximo 8 KiB

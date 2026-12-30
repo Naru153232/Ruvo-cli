@@ -6,7 +6,6 @@
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{ExportDefaultDeclarationKind, Statement};
 use oxc::parser::Parser;
-use oxc::span::SourceType;
 
 use crate::module::name_of;
 use crate::{Compiler, Diagnostic, diagnostics};
@@ -17,7 +16,7 @@ const CLASS_DEFAULT: &str =
 
 /// ソースを調べ、問題があれば診断を返す。構文エラーは変換時の診断に任せる。
 fn problem(id: &str, source: &str) -> Option<Diagnostic> {
-	let source_type = SourceType::from_path(id).ok()?.with_module(true);
+	let source_type = crate::resolve::source_type(id).ok()?;
 	let allocator = Allocator::default();
 	let parsed = Parser::new(&allocator, source, source_type).parse();
 

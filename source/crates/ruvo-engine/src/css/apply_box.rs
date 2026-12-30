@@ -96,6 +96,12 @@ const OVERFLOW: &[(&str, Overflow)] = &[
 	("auto", Overflow::Scroll),
 ];
 
+const OVERSCROLL: &[(&str, Overscroll)] = &[
+	("auto", Overscroll::Auto),
+	("contain", Overscroll::Contain),
+	("none", Overscroll::None),
+];
+
 /// `display` を読む。`inline flex` のように、外側と内側の並べ方を分けた書き方もできる。
 fn display(value: &[Tok]) -> Option<(Display, Outer)> {
 	let [first, second] = value else {
@@ -438,6 +444,19 @@ fn placement(
 		.map(|(x, y)| (layout.overflow_x, layout.overflow_y) = (x, y)),
 		"overflow-x" => keyword(value, OVERFLOW).map(|value| layout.overflow_x = value),
 		"overflow-y" => keyword(value, OVERFLOW).map(|value| layout.overflow_y = value),
+		"overscroll-behavior" => match value {
+			[_] => keyword(value, OVERSCROLL).map(|both| (both, both)),
+			[x, y] => keyword(std::slice::from_ref(x), OVERSCROLL)
+				.zip(keyword(std::slice::from_ref(y), OVERSCROLL)),
+			_ => None,
+		}
+		.map(|(x, y)| (layout.overscroll_x, layout.overscroll_y) = (x, y)),
+		"overscroll-behavior-x" => {
+			keyword(value, OVERSCROLL).map(|value| layout.overscroll_x = value)
+		}
+		"overscroll-behavior-y" => {
+			keyword(value, OVERSCROLL).map(|value| layout.overscroll_y = value)
+		}
 		_ => {
 			let side = side(name)?;
 

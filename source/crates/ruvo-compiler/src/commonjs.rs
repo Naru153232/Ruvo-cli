@@ -35,27 +35,76 @@ const HEAD: &str = concat!(
 	"(function (module, exports, require, __ruvoRequire, __ruvoRequireDefault) {"
 );
 
+/// `require` した依存先の値を返す関数。
+macro_rules! interop {
+	() => {
+		concat!(
+			"function (m) { if (\"module.exports\" in m) { return m[\"module.exports\"]; } ",
+			// 同じ依存先には同じ値を返すので、ファイルをまたいで覚えておく。
+			"const cache = globalThis.__ruvoInterop || (globalThis.__ruvoInterop = new WeakMap()); ",
+			"if (cache.has(m)) { return cache.get(m); } ",
+			// default だけを公開する ES モジュールは、CommonJS 版の `module.exports` と同じ値にする。
+			"const only = Object.keys(m).join() === \"default\" ? m.default : null; ",
+			"if (typeof only === \"function\" && Object.isExtensible(only)) { ",
+			"if (!(\"default\" in only)) { Object.defineProperty(only, \"default\", { value: only, configurable: true, writable: true }); } ",
+			"cache.set(m, only); return only; } ",
+			"const copy = { __esModule: true }; ",
+			"for (const key of Object.keys(m)) { ",
+			"Object.defineProperty(copy, key, { enumerable: true, get: () => m[key] }); } ",
+			"cache.set(m, copy); return copy; }"
+		)
+	};
+}
+
+/// default export だけを持つ依存先の値を返す関数。
+macro_rules! interop_default {
+	() => {
+		"function (m) { return m.default; }"
+	};
+}
+
 /// 本体の後に置く文。`module.exports` のキーを名前付きの公開値にする。
 const TAIL: &str = concat!(
 	"\n}).call(__cjs.exports, __cjs, __cjs.exports, ",
 	"function (name) { throw new Error(__ruvoMessage(\"js.require_unresolved\", JSON.stringify(name))); }, ",
-	"function (m) { if (\"module.exports\" in m) { return m[\"module.exports\"]; } ",
-	// 同じ依存先には同じ値を返すので、ファイルをまたいで覚えておく。
-	"const cache = globalThis.__ruvoInterop || (globalThis.__ruvoInterop = new WeakMap()); ",
-	"if (cache.has(m)) { return cache.get(m); } ",
-	// default だけを公開する ES モジュールは、CommonJS 版の `module.exports` と同じ値にする。
-	"const only = Object.keys(m).join() === \"default\" ? m.default : null; ",
-	"if (typeof only === \"function\" && Object.isExtensible(only)) { ",
-	"if (!(\"default\" in only)) { Object.defineProperty(only, \"default\", { value: only, configurable: true, writable: true }); } ",
-	"cache.set(m, only); return only; } ",
-	"const copy = { __esModule: true }; ",
-	"for (const key of Object.keys(m)) { ",
-	"Object.defineProperty(copy, key, { enumerable: true, get: () => m[key] }); } ",
-	"cache.set(m, copy); return copy; }, ",
-	"function (m) { return m.default; });",
+	interop!(),
+	", ",
+	interop_default!(),
+	");",
 	"{ const e = __cjs.exports; ",
 	"if (e !== null && (typeof e === \"object\" || typeof e === \"function\")) { __exportStar(e); } }"
 );
+
+/// ES モジュールの中で `require` を使うときに、本体の前に置く文。行番号がずれないよう改行を入れない。
+pub(crate) fn helpers() -> String {
+	format!(
+		"const {REQUIRE} = {};const {REQUIRE_DEFAULT} = {};",
+		interop!(),
+		interop_default!(),
+	)
+}
+
+/// ES モジュールの中の、宣言のない `require` の呼び出し先の位置を返す。
+pub(crate) fn find_in_module(program: &Program<'_>, scoping: &Scoping) -> Option<HashSet<u32>> {
+	let uses = scoping
+		.root_unresolved_references()
+		.keys()
+		.any(|name| name.as_str() == "require");
+
+	if !uses {
+		return None;
+	}
+
+	let mut calls = Calls {
+		scoping,
+		found: HashSet::new(),
+	};
+
+	calls.visit_program(program);
+
+	// 文字列を書いた呼び出しがなければ、何も足さない。
+	(!calls.found.is_empty()).then_some(calls.found)
+}
 
 /// CommonJS のファイルなら、解決の対象になる `require` の呼び出し先の位置を返す。
 ///
@@ -92,6 +141,7 @@ impl<'a> Visit<'a> for Calls<'_> {
 	fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
 		if let Expression::Identifier(callee) = &call.callee
 			&& callee.name == "require"
+			&& matches!(call.arguments.first(), Some(Argument::StringLiteral(_)))
 		{
 			let declared = callee
 				.reference_id
@@ -116,6 +166,7 @@ pub(crate) fn rewrite<'a>(
 	allocator: &'a Allocator,
 	program: &mut Program<'a>,
 	calls: &HashSet<u32>,
+	optional: bool,
 	mut resolve: impl FnMut(&mut StringLiteral<'a>, bool) -> Option<String>,
 ) -> Vec<(usize, &'static str)> {
 	let mut visitor = Requires {
@@ -123,7 +174,7 @@ pub(crate) fn rewrite<'a>(
 		resolve: &mut resolve,
 		calls,
 		found: Vec::new(),
-		is_guarded: false,
+		is_guarded: optional,
 	};
 
 	visitor.visit_program(program);
@@ -142,7 +193,8 @@ struct Requires<'a, 'b> {
 impl<'a> VisitMut<'a> for Requires<'a, '_> {
 	/// `try` の中の `require` は、なくてもよい部品を読むためのものとして扱う。
 	fn visit_try_statement(&mut self, statement: &mut TryStatement<'a>) {
-		let before = std::mem::replace(&mut self.is_guarded, statement.handler.is_some());
+		let guarded = self.is_guarded || statement.handler.is_some();
+		let before = std::mem::replace(&mut self.is_guarded, guarded);
 
 		self.visit_block_statement(&mut statement.block);
 		self.is_guarded = before;

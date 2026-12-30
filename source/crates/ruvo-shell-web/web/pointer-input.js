@@ -60,11 +60,20 @@ export function wheelPixels(delta, mode, pageSize) {
 /**
  * 描画面のポインター入力を監視する。
  *
- * @param {HTMLCanvasElement} canvas 描画面
- * @param {{ onPointer: (input: PointerInput) => void, onWheel: (input: WheelInput) => void, isMenuUsed: () => boolean }} handlers 通知先
+ * @param {HTMLElement} target イベントを受ける要素
+ * @param {{ onPointer: (input: PointerInput) => void, onWheel: (input: WheelInput) => boolean | void, isMenuUsed: () => boolean }} handlers 通知先
  * @param {AbortSignal} [signal] ホスト停止時に監視を終える
+ * @param {HTMLElement} [origin] 座標の原点にする要素。省けば `target`
  */
-export function watchPointer(canvas, handlers, signal) {
+export function watchPointer(target, handlers, signal, origin = target) {
+	/**
+	 * スクロールする要素のスクロールバーを押したかを返す。バーの操作はブラウザに任せる。
+	 *
+	 * @param {MouseEvent} event 元のイベント
+	 * @returns {boolean} バーの上なら true
+	 */
+	const onScrollbar = (event) => target !== origin
+		&& event.clientX - target.getBoundingClientRect().left >= target.clientWidth;
 	const isApple = /Mac/.test(navigator.platform);
 	/** @type {string} 長押しのメニューをタッチのときだけ止めるために覚えておく。 */
 	let lastType = "mouse";
@@ -75,7 +84,7 @@ export function watchPointer(canvas, handlers, signal) {
 	 * @returns {{ x: number, y: number }} 描画面の座標
 	 */
 	const locate = (event) => {
-		const bounds = canvas.getBoundingClientRect();
+		const bounds = origin.getBoundingClientRect();
 
 		return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
 	};
@@ -89,8 +98,12 @@ export function watchPointer(canvas, handlers, signal) {
 		lastType = event.pointerType;
 
 		if (phase === POINTER_DOWN) {
+			if (onScrollbar(event)) {
+				return;
+			}
+
 			// 描画面の外で離しても、解放が届くようにする。
-			canvas.setPointerCapture(event.pointerId);
+			target.setPointerCapture(event.pointerId);
 		}
 
 		const kind = KINDS[/** @type {keyof typeof KINDS} */ (event.pointerType)] ?? KINDS.mouse;
@@ -109,36 +122,40 @@ export function watchPointer(canvas, handlers, signal) {
 		handlers.onPointer({ phase, id, kind, button, modifiers, ...pen, ...locate(event) });
 	};
 
-	canvas.addEventListener("pointerdown", forward(POINTER_DOWN), { signal });
-	canvas.addEventListener("pointermove", forward(POINTER_MOVE), { signal });
-	canvas.addEventListener("pointerup", forward(POINTER_UP), { signal });
-	canvas.addEventListener("pointercancel", forward(POINTER_CANCEL), { signal });
-	canvas.addEventListener("pointerleave", (event) => {
+	target.addEventListener("pointerdown", forward(POINTER_DOWN), { signal });
+	target.addEventListener("pointermove", forward(POINTER_MOVE), { signal });
+	target.addEventListener("pointerup", forward(POINTER_UP), { signal });
+	target.addEventListener("pointercancel", forward(POINTER_CANCEL), { signal });
+	target.addEventListener("pointerleave", (event) => {
 		// 指は離すたびに leave も届く。Engine の leave はマウスのためのもの。
 		if (event.pointerType === "mouse") {
 			forward(POINTER_LEAVE)(event);
 		}
 	}, { signal });
 	// フォーカスは Engine が決める。既定の動作は文字入力用の要素からフォーカスを奪う。
-	canvas.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
-	canvas.addEventListener("contextmenu", (event) => {
+	target.addEventListener("mousedown", (event) => {
+		if (!onScrollbar(event)) {
+			event.preventDefault();
+		}
+	}, { signal });
+	target.addEventListener("contextmenu", (event) => {
 		// アプリがメニューを開いたときは、ブラウザのメニューを重ねない。
 		if (lastType !== "mouse" || handlers.isMenuUsed()) {
 			event.preventDefault();
 		}
 	}, { signal });
-	watchWheel(canvas, locate, handlers.onWheel, signal);
+	watchWheel(target, locate, handlers.onWheel, signal);
 }
 
 /**
  * ホイールを監視する。Ctrl を伴うものはブラウザの拡大操作なので渡さない。
  *
- * @param {HTMLCanvasElement} canvas 描画面
+ * @param {HTMLElement} target イベントを受ける要素
  * @param {(event: MouseEvent) => { x: number, y: number }} locate 位置の変換
- * @param {(input: WheelInput) => void} onWheel 通知先
+ * @param {(input: WheelInput) => boolean | void} onWheel 通知先。false を返したら、ブラウザのスクロールに任せる
  * @param {AbortSignal} [signal] ホスト停止時に監視を終える
  */
-function watchWheel(canvas, locate, onWheel, signal) {
+function watchWheel(target, locate, onWheel, signal) {
 	/**
 	 * 移動量をそろえて渡す。
 	 *
@@ -149,13 +166,16 @@ function watchWheel(canvas, locate, onWheel, signal) {
 			return;
 		}
 
-		event.preventDefault();
-		onWheel({
+		const used = onWheel({
 			...locate(event),
-			deltaX: wheelPixels(event.deltaX, event.deltaMode, canvas.clientWidth),
-			deltaY: wheelPixels(event.deltaY, event.deltaMode, canvas.clientHeight),
+			deltaX: wheelPixels(event.deltaX, event.deltaMode, target.clientWidth),
+			deltaY: wheelPixels(event.deltaY, event.deltaMode, target.clientHeight),
 		});
+
+		if (used !== false) {
+			event.preventDefault();
+		}
 	};
 
-	canvas.addEventListener("wheel", handleWheel, { passive: false, signal });
+	target.addEventListener("wheel", handleWheel, { passive: false, signal });
 }

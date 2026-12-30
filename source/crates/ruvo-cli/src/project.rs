@@ -361,7 +361,7 @@ fn validate(
 	// 開発以外は、配布と同じ入力の公開設定を使う。
 	let settings = crate::config::Config::load(&root)?;
 	let mode = crate::env_file::Mode::Build;
-	let public_env = crate::env_file::load(&root, &settings.public_env, mode)?;
+	let public_env = crate::env_file::load(&root, &settings, mode)?;
 
 	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
 	ruvo_compiler::write_native_types(&root)?;

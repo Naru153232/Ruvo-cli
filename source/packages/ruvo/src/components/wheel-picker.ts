@@ -3,7 +3,7 @@ import { withParts } from "ruvo/jsx-runtime";
 import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
-	Component, ElementHandle, ElementProps, KeyEvent, ScrollEvent, VNode,
+	Component, ElementHandle, ElementProps, KeyEvent, LayoutEvent, ScrollEvent, VNode,
 } from "ruvo/jsx-runtime";
 import { ScrollView } from "ruvo/layout";
 import { nativeControl } from "ruvo/native-control";
@@ -23,8 +23,9 @@ export type WheelPickerProps = ViewProps & NativeChoice & {
 	onChange?: (value: string) => void;
 } & Parts<"band" | "list" | "item">;
 
-/** 1行の高さ (px)。default.css の `.ruvo-wheel-item` と同じ。 */
+/** 1行と一覧の高さの既定値 (px)。default.css と同じ。アプリが変えたら測った値を使う。 */
 const ITEM = 32;
+const HEIGHT = 160;
 /** スクロールが止まったとみなすまでの時間 (ミリ秒)。 */
 const SETTLE = 150;
 
@@ -40,6 +41,11 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 	const index = Math.max(found, 0);
 	const list = useRef<ElementHandle | null>(null);
 	const timer = useRef<number | undefined>(undefined);
+	const [row, setRow] = useState(ITEM);
+	const [tall, setTall] = useState(HEIGHT);
+	/** 選んでいる行を中央に置くための、上下の空き。 */
+	const pad = Math.max((tall - row) / 2, 0);
+	const resized = row !== ITEM || tall !== HEIGHT;
 	const top = useRef(index * ITEM);
 	const dragging = useRef(false);
 	/** 止まるたびに進め、アプリが値を変えなかったときも元の行へ戻す。 */
@@ -58,6 +64,9 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 	const latest = useRef(choose);
 
 	latest.current = choose;
+	const measured = useRef(row);
+
+	measured.current = row;
 
 	const stop = (): void => {
 		if (timer.current !== undefined) {
@@ -69,15 +78,15 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		stop();
 		timer.current = clock.setTimeout(() => {
 			timer.current = undefined;
-			latest.current(Math.round(top.current / ITEM));
+			latest.current(Math.round(top.current / measured.current));
 			setTurn((count) => count + 1);
 		}, SETTLE);
 	};
 
 	useEffect(() => stop, []);
 	useEffect(() => {
-		list.current?.scrollTo({ y: index * ITEM, animated: true });
-	}, [index, items.length, turn]);
+		list.current?.scrollTo({ y: index * row, animated: true });
+	}, [index, items.length, turn, row]);
 
 	const system = nativeControl(native, "wheel", {
 		value: found < 0 ? undefined : found,
@@ -93,6 +102,9 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		class: at === found ? "ruvo-wheel-item ruvo-checked" : "ruvo-wheel-item",
 		tabIndex: -1,
 		onPress: () => choose(at),
+		onLayout: at === 0
+			? (event: LayoutEvent) => event.height > 0 && setRow(event.height)
+			: undefined,
 		children: jsx("text", { children: item.label }),
 	}, item.value));
 
@@ -130,13 +142,17 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		style: system ? [styleText(system.size), styleText(style)].filter(Boolean).join("; ") : style,
 		onKeyDown: press,
 		children: [
-			jsx("view", { class: "ruvo-wheel-band" }),
+			jsx("view", {
+				class: "ruvo-wheel-band",
+				style: resized ? { top: `${pad}px`, height: `${row}px` } : undefined,
+			}),
 			jsx(ScrollView, {
 				class: "ruvo-wheel-list",
 				ref: list,
 				scrollEnabled: !disabled,
 				showsVerticalScrollIndicator: false,
-				snapToInterval: ITEM,
+				snapToInterval: row,
+				onLayout: (event: LayoutEvent) => event.height > 0 && setTall(event.height),
 				contentOffset: { y: start },
 				onScroll: (event: ScrollEvent) => {
 					top.current = event.top;
@@ -154,9 +170,15 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 					settle();
 				},
 				children: [
-					jsx("view", { class: "ruvo-wheel-pad" }, "before"),
+					jsx("view", {
+						class: "ruvo-wheel-pad",
+						style: resized ? { height: `${pad}px` } : undefined,
+					}, "before"),
 					...rows,
-					jsx("view", { class: "ruvo-wheel-pad" }, "after"),
+					jsx("view", {
+						class: "ruvo-wheel-pad",
+						style: resized ? { height: `${pad}px` } : undefined,
+					}, "after"),
 				],
 			}),
 		],

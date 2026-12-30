@@ -48,7 +48,11 @@ class Resource {
 
 			try {
 				// 画面の URL を画像の配信元に知らせない。
-				this.image.referrerPolicy = "no-referrer";
+				// OpenStreetMap はウェブの利用に送り元を求めるので、地図のタイルには origin だけを送る。
+				const isMapTile = typeof source === "string"
+					&& source.startsWith("https://tile.openstreetmap.org/");
+
+				this.image.referrerPolicy = isMapTile ? "strict-origin-when-cross-origin" : "no-referrer";
 
 				if (typeof source !== "string") {
 					this.blob = URL.createObjectURL(new Blob([source], { type: imageType(source) }));

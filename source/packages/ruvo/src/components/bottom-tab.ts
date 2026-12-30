@@ -8,7 +8,8 @@ import { collectTabs, useTabPanes, useTabSelection } from "ruvo/tab-items";
 import type { TabAnimationProps, TabItemProps, TabSelectionProps } from "ruvo/tab-items";
 
 export type BottomTabViewOptions =
-	& Pick<BottomTabsProps, "appearance" | "tint" | "inactiveTint" | "labels" | "hidden">
+	& Pick<BottomTabsProps, "appearance" | "tint" | "inactiveTint" | "labels" | "hidden"
+		| "accessory" | "search" | "layout" | "minimizeBehavior">
 	& TabAnimationProps;
 
 export type BottomTabViewProps =
@@ -40,6 +41,9 @@ export function useBottomTabView(
 		icon: entry.icon,
 		selectedIcon: entry.selectedIcon,
 		badge: entry.badge,
+		role: entry.role,
+		section: entry.section,
+		hidden: entry.hidden,
 		disabled: entry.disabled,
 		systemIcon: entry.systemIcon,
 		selectedSystemIcon: entry.selectedSystemIcon,

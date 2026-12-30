@@ -33,6 +33,7 @@ export function nativeTouch(event: Payload): NativeTouch {
 /** 種類ごとの、React Native の名前を足す関数。ほかの種類は値をそのまま見せる。 */
 const SHAPES: Record<string, (event: Payload) => Payload> = {
 	layout: ({ x, y, width, height }) => ({ layout: { x, y, width, height } }),
+	scroll: ({ left, top }) => ({ contentOffset: { x: left, y: top } }),
 };
 
 /** `event.nativeEvent` の値を作る。 */
@@ -52,5 +53,8 @@ export function nativeEvent(type: string, event: Payload): Payload {
 		? { touches: [], changedTouches: [nativeTouch(event)], ...nativeTouch(event) }
 		: {};
 
-	return { ...points, ...values, ...SHAPES[type]?.(event) };
+	// 入力欄の値は、React Native の `nativeEvent.text` でも読める。
+	const text = typeof event.value === "string" ? { text: event.value } : {};
+
+	return { ...points, ...values, ...text, ...SHAPES[type]?.(event) };
 }

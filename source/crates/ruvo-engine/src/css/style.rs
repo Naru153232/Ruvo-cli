@@ -130,6 +130,8 @@ pub struct LayoutStyle {
 	pub inset: [Option<Length>; 4],
 	pub overflow_x: Overflow,
 	pub overflow_y: Overflow,
+	pub overscroll_x: Overscroll,
+	pub overscroll_y: Overscroll,
 	/// 子孫の `@container` が大きさを調べる要素か。
 	pub container: ContainerType,
 	pub container_name: Vec<Rc<str>>,
@@ -387,6 +389,16 @@ pub enum Overflow {
 	Clip,
 	Hidden,
 	Scroll,
+}
+
+/// `overscroll-behavior`。端に着いた後の余りを、外側の要素に渡すかを決める。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Overscroll {
+	Auto,
+	/// 外側に渡さない。自分は端より先へ引ける。
+	Contain,
+	/// 外側に渡さず、自分も端より先へ引かない。
+	None,
 }
 
 /// 子に継承する値。
@@ -909,6 +921,8 @@ impl Default for LayoutStyle {
 			inset: [None; 4],
 			overflow_x: Overflow::Visible,
 			overflow_y: Overflow::Visible,
+			overscroll_x: Overscroll::Auto,
+			overscroll_y: Overscroll::Auto,
 			container: ContainerType::Normal,
 			container_name: Vec::new(),
 		}

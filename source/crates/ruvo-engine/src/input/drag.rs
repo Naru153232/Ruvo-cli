@@ -54,8 +54,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&& !press.held
 			&& distance > TOUCH_SLOP;
 
+		// 回す一覧のように余りを渡さない要素の上では、外側の部品に指を渡さない。
+		let holds = starts && self.holds_scroll(target, travel);
+
+		if holds && let Some(press) = self.input.presses.get_mut(&event.id) {
+			(press.clicks, press.long_press) = (false, None);
+		}
+
 		// スクロールより先に、受け持つ要素があるかを尋ねる。
-		let offered = starts && self.tree.has_responders;
+		let offered = starts && !holds && self.tree.has_responders;
 
 		if offered && self.offer_move(&event, target) {
 			return true;
@@ -120,7 +127,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.input.auto_scroll = Some(now);
 		}
 
-		if !offered {
+		if !offered && !holds {
 			self.offer_move(&event, target);
 		}
 

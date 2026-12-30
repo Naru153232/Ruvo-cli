@@ -28,8 +28,14 @@ export type TabItemOptions = {
 	icon?: TabIcon;
 	/** 選んでいる間のアイコン。省略すると `icon` を使う。 */
 	selectedIcon?: TabIcon;
-	/** 0 と空文字は表示しない。 */
-	badge?: number | string;
+	/** 0 と空文字は表示しない。`true` は数字のない点。 */
+	badge?: number | string | boolean;
+	/** `search` は検索のタブ。iOS 18 以降は OS の検索タブになる。 */
+	role?: "search";
+	/** 横のバー (`layout`) で、項目をまとめる見出し。 */
+	section?: string;
+	/** バーに出さない。内容は `value` などで開ける。 */
+	hidden?: boolean;
 	/** 押せなくする。 */
 	disabled?: boolean;
 	/** SF Symbols の名前。`NativeBottomTab` の iOS のタブだけが使う。 */
@@ -63,8 +69,12 @@ export type TabSelectionProps = {
 	onChange?: (value: string) => void;
 };
 
-/** 100 以上は省略して表示する。 */
-export function badgeText(badge: number | string | undefined): string {
+/** 100 以上は省略して表示する。点の指定 (`true`) は空白にする。 */
+export function badgeText(badge: number | string | boolean | undefined): string {
+	if (typeof badge === "boolean") {
+		return badge ? " " : "";
+	}
+
 	if (typeof badge === "number") {
 		return badge > 99 ? "99+" : badge > 0 ? String(badge) : "";
 	}

@@ -5,8 +5,8 @@ import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { place } from "ruvo/context-menu";
-import { DateDisplay } from "ruvo/date-display";
-import type { PickerDisplay } from "ruvo/date-display";
+import { CALENDAR_PARTS, DateDisplay, LIST_PARTS, POPUP_PARTS } from "ruvo/date-display";
+import type { CalendarPart, ListPart, PickerDisplay, PopupPart } from "ruvo/date-display";
 import { dayText, isDay } from "ruvo/month-grid";
 import { nativeControl } from "ruvo/native-control";
 import { hasDialog, hasTimeSteps, openDialog } from "ruvo/native-dialog";
@@ -73,7 +73,7 @@ export type TimePickerProps = ViewProps & {
 	native?: boolean;
 	/** 欄の見せ方。省略すると、OS の選択画面か時と分の一覧を開く欄。 */
 	display?: PickerDisplay;
-} & Parts<"trigger">;
+} & Parts<PopupPart | ListPart>;
 
 export type DatePickerProps = ViewProps & {
 	/** `YYYY-MM-DD`。 */
@@ -90,7 +90,7 @@ export type DatePickerProps = ViewProps & {
 	native?: boolean;
 	/** 欄の見せ方。省略すると、OS の選択画面か年月日の一覧を開く欄。 */
 	display?: PickerDisplay;
-} & Parts<"trigger">;
+} & Parts<CalendarPart | PopupPart | ListPart>;
 
 /** 既定のクラスをアプリのクラスの前に付けて View を作る。 */
 function view(name: string, props: ViewProps): VNode {
@@ -357,6 +357,7 @@ function part(
 ): Child {
 	const props = {
 		options, value, disabled, native, onChange, placeholder: name, "aria-label": name,
+		ruvoInherit: true,
 	};
 
 	return jsx(Select, props, name);
@@ -461,7 +462,7 @@ export const TimePicker: Component<TimePickerProps> = (props) => {
 	} = given;
 
 	return jsx(DateDisplay, {
-		...rest, mode: "time", display, value, step: minuteStep, native, disabled,
+		...rest, ruvoInherit: true, mode: "time", display, value, step: minuteStep, native, disabled,
 		plain: display === "field" ? jsx(PlainTime, given) : undefined,
 		change: (next: string) => {
 			onChange?.(next);
@@ -531,7 +532,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
 	} = given;
 
 	return jsx(DateDisplay, {
-		...rest, mode: "date", display, value, minYear, maxYear, native, disabled,
+		...rest, ruvoInherit: true, mode: "date", display, value, minYear, maxYear, native, disabled,
 		min: dayText(minimumDate) ?? (minYear === undefined ? undefined : `${minYear}-01-01`),
 		max: dayText(maximumDate) ?? (maxYear === undefined ? undefined : `${maxYear}-12-31`),
 		plain: display === "field" ? jsx(PlainDate, given) : undefined,
@@ -610,5 +611,5 @@ withParts(Select, {
 	option: "ruvo-select-option",
 }, true);
 withParts(Tabs, { list: "ruvo-tab-list", tab: "ruvo-tab", panel: "ruvo-tab-panel" });
-withParts(TimePicker, { trigger: "ruvo-select-trigger" }, true);
-withParts(DatePicker, { trigger: "ruvo-select-trigger" }, true);
+withParts(TimePicker, { ...POPUP_PARTS, ...LIST_PARTS }, true);
+withParts(DatePicker, { ...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS }, true);

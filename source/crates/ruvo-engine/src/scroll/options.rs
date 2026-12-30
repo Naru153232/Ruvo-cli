@@ -4,6 +4,7 @@
 use ruvo_platform::{NodeId, Point};
 use serde_json::Value;
 
+use crate::css::style::Overscroll;
 use crate::tree::{ElementData, Tree};
 
 /// 吸着する位置の決め方。
@@ -61,7 +62,15 @@ pub(super) fn enabled(tree: &Tree, id: NodeId) -> bool {
 
 /// 端より先へ引けるか。
 pub(super) fn bounces(tree: &Tree, id: NodeId) -> bool {
-	boolean(tree, id, "bounces") != Some(false) && text(tree, id, "overScrollMode") != Some("never")
+	let held = tree.get(id).is_some_and(|node| {
+		let style = &node.style.layout;
+
+		style.overscroll_x == Overscroll::None || style.overscroll_y == Overscroll::None
+	});
+
+	!held
+		&& boolean(tree, id, "bounces") != Some(false)
+		&& text(tree, id, "overScrollMode") != Some("never")
 }
 
 /// 中身が収まる向きにも引けるかを、横と縦で返す。

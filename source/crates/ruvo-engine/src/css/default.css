@@ -1816,6 +1816,38 @@ textarea:focus {
 	min-height: 0;
 }
 
+/* 中身と、バーの上の欄。 */
+.ruvo-bottom-main {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ruvo-bottom-dock {
+	flex-shrink: 0;
+	gap: 8px;
+	padding: 8px 12px;
+}
+
+.ruvo-bottom-accessory,
+.ruvo-bottom-search {
+	min-height: 48px;
+	justify-content: center;
+	padding: 4px 16px;
+	border-radius: 24px;
+}
+
+/* 数字のないバッジ。 */
+.ruvo-bottom-bar .ruvo-bottom-badge.ruvo-bottom-dot {
+	box-sizing: border-box;
+	top: 0;
+	min-width: 8px;
+	width: 8px;
+	height: 8px;
+	padding: 0;
+	border-radius: 4px;
+}
+
 .ruvo-bottom-bar {
 	flex-direction: row;
 	flex-shrink: 0;
@@ -1858,6 +1890,7 @@ textarea:focus {
 .ruvo-bottom-icon {
 	width: 24px;
 	height: 24px;
+	object-fit: contain;
 	justify-content: center;
 	align-items: center;
 }
@@ -2007,6 +2040,34 @@ textarea:focus {
 .ruvo-bottom-inline.ruvo-bottom-glass > .ruvo-bottom-bar {
 	bottom: 12px;
 	padding: 4px;
+}
+
+/* 左に置く縦のバー (navigation rail、サイドバー)。 */
+.ruvo-bottom-side {
+	flex-direction: row-reverse;
+}
+
+.ruvo-bottom-side > .ruvo-bottom-bar {
+	flex-direction: column;
+	justify-content: flex-start;
+	flex-shrink: 0;
+	min-width: 88px;
+	gap: 4px;
+	padding: calc(env(safe-area-inset-top) + 12px) 8px env(safe-area-inset-bottom) calc(env(safe-area-inset-left) + 8px);
+	border-top: none;
+	border-right: 1px solid rgba(120, 120, 128, 0.3);
+}
+
+.ruvo-bottom-side > .ruvo-bottom-bar > .ruvo-bottom-tab {
+	flex: 0 0 auto;
+	min-height: 56px;
+}
+
+.ruvo-bottom-section {
+	padding: 12px 8px 4px;
+	font-size: 12px;
+	font-weight: 600;
+	opacity: 0.6;
 }
 
 /* 浮かぶバーの後ろに隠れないように、スクロールする中身の最後に置く。 */
@@ -3729,7 +3790,8 @@ textarea:focus {
 
 .ruvo-wheel-list {
 	position: relative;
-	height: 160px;
+	flex: 1;
+	min-height: 0;
 	overflow-x: hidden;
 }
 
@@ -3750,6 +3812,14 @@ textarea:focus {
 .ruvo-wheel-item.ruvo-checked {
 	opacity: 1;
 	font-weight: 600;
+}
+
+/* 一覧の中で指やホイールを動かしても、後ろのページや面は動かさない。 */
+.ruvo-wheel-list,
+.ruvo-select-list,
+.ruvo-combo-list,
+.ruvo-menu-panel {
+	overscroll-behavior: contain;
 }
 
 /* SDK の部品(color-picker.ts)が付けるクラス。 */

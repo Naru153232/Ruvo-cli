@@ -163,7 +163,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let Some((token, url)) = self.remote_images.waiting.pop_first() else {
 				return;
 			};
-			let request = ServiceRequest::Http(HttpRequest::image(url.to_string()));
+			let mut image = HttpRequest::image(url.to_string());
+
+			// OpenStreetMap は、通信の部品の既定の User-Agent を拒否する。
+			if url.starts_with("https://tile.openstreetmap.org/") {
+				image.headers.push((
+					"user-agent".to_owned(),
+					"Ruvo-MapView (+https://ruvodev.com)".to_owned(),
+				));
+			}
+
+			let request = ServiceRequest::Http(image);
 			let started = request
 				.validate()
 				.and_then(|()| self.platform.start_service(token, request));

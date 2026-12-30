@@ -14,11 +14,10 @@ use oxc::ast::ast::{
 };
 use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
-use oxc::span::SourceType;
 use serde_json::Value;
 
 use crate::barrel;
-use crate::resolve::{file_of, local_file};
+use crate::resolve::{file_of, local_file, source_type};
 
 /// 1 パッケージについて見付けた内容。
 #[derive(Clone, Debug, PartialEq)]
@@ -103,7 +102,7 @@ fn package_folder(id: &str) -> Option<&str> {
 /// 1 ファイルの気になる点。
 fn scan(file: &str, source: &str) -> BTreeSet<String> {
 	let allocator = Allocator::default();
-	let Ok(source_type) = SourceType::from_path(file) else {
+	let Ok(source_type) = source_type(file) else {
 		return BTreeSet::new();
 	};
 	let mut program = Parser::new(&allocator, source, source_type).parse().program;
@@ -152,7 +151,12 @@ impl Scanner {
 			}
 			"http" | "https" | "net" | "tls" | "dgram" | "dns" => self.is_networking = true,
 			// パッケージが端末の機能を直接読み込む場合。
-			"ruvo" if name != "ruvo/react" && name != "ruvo/solid" => {
+			"ruvo"
+				if !matches!(
+					name,
+					"ruvo/react" | "ruvo/react-native" | "ruvo/solid" | "ruvo/solid-store"
+				) =>
+			{
 				self.found.insert(format!("uses device features ({name})"));
 			}
 			_ => {}

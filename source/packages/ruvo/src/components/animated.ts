@@ -4,8 +4,7 @@ import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
-import { useEffect, useLayoutEffect, useRef } from "ruvo/state";
-import { useLingering } from "ruvo/timer";
+import { useDismiss, useLingering } from "ruvo/timer";
 
 /** 出る動きと消える動き。名前は現れる向きで、消えるときは同じ側へ戻る。 */
 export type AnimationName =
@@ -69,20 +68,7 @@ export const Animated: Component<AnimatedProps> = (props) => {
 	const { reducedMotion } = useViewport();
 	const shown = useLingering(visible, reducedMotion || exit === "none" ? 0 : duration ?? CLOSING);
 
-	// 取り除くときは、最後に描いたときの関数を呼ぶ。
-	const latest = useRef(onDismiss);
-
-	useLayoutEffect(() => {
-		latest.current = onDismiss;
-	}, [onDismiss]);
-
-	useEffect(() => {
-		if (!shown) {
-			return;
-		}
-
-		return () => latest.current?.();
-	}, [shown]);
+	useDismiss(shown, onDismiss);
 
 	if (!shown) {
 		return null;

@@ -11,7 +11,7 @@ use oxc::ast_visit::{VisitMut, walk_mut};
 use oxc::span::{GetSpan, Span};
 use oxc::syntax::scope::ScopeFlags;
 
-use crate::{PublicEnv, css_modules::is_css_module, resolve::is_css};
+use crate::{ANY_ENV_NAME, PublicEnv, check_env_name, css_modules::is_css_module, resolve::is_css};
 
 const LOADER: &str = "__importAsync";
 
@@ -80,6 +80,22 @@ pub(crate) struct Rewritten {
 	pub uses_meta: bool,
 }
 
+/// `name` の値。使えない名前や値のない名前は理由を返す。値は理由に含めない。
+pub(crate) fn env_value<'a>(env: &'a PublicEnv, name: &str) -> Result<&'a str, String> {
+	let missing = || format!("{name} has no value. Set it in .env or the environment");
+
+	match env.get(name) {
+		Some(Some(value)) => Ok(value),
+		Some(None) => Err(missing()),
+		None if env.contains_key(ANY_ENV_NAME) => {
+			Err(check_env_name(name).err().unwrap_or_else(missing))
+		}
+		None => Err(format!(
+			"{name} is not listed in publicEnv or secretEnv in ruvo.config.ts"
+		)),
+	}
+}
+
 struct Expressions<'a, 'b> {
 	builder: AstBuilder<'a>,
 	resolve: &'b mut dyn FnMut(&mut StringLiteral<'a>, bool) -> Option<String>,
@@ -115,24 +131,14 @@ impl<'a> Expressions<'a, '_> {
 		let span = member.span;
 		let name = member.property.name.as_str();
 
-		// 値は診断に含めない。
-		match env.get(name) {
-			Some(Some(value)) => {
+		match env_value(env, name) {
+			Ok(value) => {
 				let value = self.allocator.alloc_str(value);
 
 				self.uses_public_env = true;
 				*expression = Expression::new_string_literal(span, value, None, &self.builder);
 			}
-			Some(None) => {
-				let message = format!("{name} has no value. Set it in .env or the environment");
-
-				self.found.push((span.start as usize, message));
-			}
-			None => {
-				let message = format!("{name} is not listed in publicEnv in ruvo.config.ts");
-
-				self.found.push((span.start as usize, message));
-			}
+			Err(message) => self.found.push((span.start as usize, message)),
 		}
 
 		true

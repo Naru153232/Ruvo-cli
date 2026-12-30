@@ -1,10 +1,11 @@
-//! アプリに入れてよい公開設定。`import.meta.env.RUVO_PUBLIC_…` を文字列に置き換える。
+//! アプリに入れる設定。`import.meta.env.名前` を文字列に置き換える。名前を登録しなくても使える。
+//! secretEnv を書いたアプリでは、publicEnv と secretEnv に登録した名前だけを使える。
 //!
 //! 値の読み込み元は呼び出し側が決める。ここは名前の規則と、置き換える一覧だけを持つ。
 
 use std::collections::BTreeMap;
 
-/// publicEnv に登録した名前と値。値がどこにも書かれていない名前は `None`。
+/// 使える名前と値。値がどこにも書かれていない名前は `None`。
 pub type PublicEnv = BTreeMap<String, Option<String>>;
 
 /// 公開する名前に必ず付ける接頭辞。
@@ -41,6 +42,39 @@ pub fn check_public_name(name: &str) -> Result<(), String> {
 		return Err(format!(
 			"{name} looks like the name of a secret. Anyone who has the app can read publicEnv values"
 		));
+	}
+
+	Ok(())
+}
+
+/// この項目があると、登録していない名前も読める。名前の規則に合わないため、アプリからは参照できない。
+pub const ANY_ENV_NAME: &str = "*";
+
+/// 登録せずに読む名前を含めて、アプリが読める名前かを調べる。
+pub fn check_env_name(name: &str) -> Result<(), String> {
+	if name.starts_with(PUBLIC_PREFIX) {
+		check_public_name(name)
+	} else {
+		check_secret_name(name)
+	}
+}
+
+/// secretEnv に書ける名前かを調べる。
+///
+/// `RUVO_` で始まる名前は、署名の合言葉などの CLI の設定と publicEnv が使うので入れない。
+pub fn check_secret_name(name: &str) -> Result<(), String> {
+	let valid = name.len() <= 100
+		&& name.starts_with(|c: char| c.is_ascii_uppercase())
+		&& name
+			.bytes()
+			.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+		&& !name.starts_with("RUVO_");
+
+	if !valid {
+		return Err(
+			"secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_"
+				.to_owned(),
+		);
 	}
 
 	Ok(())

@@ -25,7 +25,7 @@ export type ColorPickerProps = ViewProps & NativeChoice & {
 	/** 透明度も選ぶ。 */
 	alpha?: boolean;
 	disabled?: boolean;
-} & Parts<"well" | "panel" | "swatches" | "swatch" | "slider" | "track" | "hex">;
+} & Parts<"well" | "panel" | "swatches" | "swatch" | "slider" | "track" | "hex" | "popover">;
 
 /** 見本に並べる色。 */
 const SWATCHES = [
@@ -241,6 +241,7 @@ export const ColorPicker: Component<ColorPickerProps> = (props) => {
 	});
 
 	return jsx(Popover, {
+		ruvoInherit: true,
 		...rest,
 		"aria-label": undefined,
 		class: ["ruvo-color", className ?? given].filter(Boolean).join(" "),
@@ -261,4 +262,5 @@ withParts(ColorPicker, {
 	slider: "ruvo-color-slider",
 	track: "ruvo-color-track",
 	hex: "ruvo-color-hex",
+	popover: "ruvo-popover",
 }, true);

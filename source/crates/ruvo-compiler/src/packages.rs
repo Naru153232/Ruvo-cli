@@ -13,7 +13,30 @@ use crate::resolve::{join, local_file, probe};
 /// `exports` で選ぶ条件。ES モジュールの入口がなければ CommonJS の `require` を使う。
 /// `solid` は、DOM を直接作るコードへ変換する前の JSX を指す。
 /// `browser` は、Node.js の機能を使わない版を選ぶために `import` より先にする。
-const CONDITIONS: [&str; 6] = ["ruvo", "solid", "browser", "import", "require", "default"];
+const CONDITIONS: [&str; 7] = [
+	"ruvo",
+	"solid",
+	"browser",
+	"import",
+	"require",
+	"react-native",
+	"default",
+];
+
+/// React Native に依存するパッケージの条件。`react-native` は DOM を使わない版を指すので先にする。
+/// ほかのパッケージ (axios など) は、これまでどおりの版を選ぶ。
+const NATIVE_CONDITIONS: [&str; 7] = [
+	"ruvo",
+	"solid",
+	"react-native",
+	"browser",
+	"import",
+	"require",
+	"default",
+];
+
+/// 端末別の版がないときに選ぶ順。変換結果はすべての OS で共通なので、一つだけを選ぶ。
+const VARIANTS: [&str; 2] = ["ios", "android"];
 
 /// `importer` に近い `node_modules` から順に `specifier` を探して id を返す。
 pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<String, String> {
@@ -85,19 +108,38 @@ fn in_package(
 	let found = match manifest.get("exports") {
 		// `exports` があるパッケージは、書かれた入口だけを公開する。
 		Some(exports) if !exports.is_null() => {
-			let target = exported(exports, subpath)
+			let conditions = if depends_on_react_native(&manifest) {
+				&NATIVE_CONDITIONS
+			} else {
+				&CONDITIONS
+			};
+			let target = exported(exports, subpath, conditions)
 				.ok_or_else(|| format!("\"{specifier}\" is not listed in the package's exports"))?;
 			let file = inside(&target)?;
 
 			root.join(&file).is_file().then_some(file)
 		}
-		_ if !subpath.is_empty() => probe(root, &inside(subpath)?),
-		_ => {
-			let main = ["browser", "module", "main"]
-				.iter()
-				.find_map(|key| manifest.get(key)?.as_str());
+		_ if !subpath.is_empty() => {
+			let base = inside(subpath)?;
 
-			probe(root, &inside(main.unwrap_or("index"))?)
+			platform(root, &base).or_else(|| probe(root, &base))
+		}
+		_ => {
+			// `react-native` が TypeScript のソースを指すときは、変換済みの入口を優先する。
+			let native = manifest.get("react-native").and_then(Value::as_str);
+			let compiled = native.filter(|path| !path.ends_with(".ts") && !path.ends_with(".tsx"));
+			let main = compiled.or_else(|| {
+				["browser", "module", "main"]
+					.iter()
+					.find_map(|key| manifest.get(key)?.as_str())
+			});
+			let base = inside(main.unwrap_or("index"))?;
+			let found = platform(root, &base).or_else(|| probe(root, &base));
+
+			match (found, native) {
+				(None, Some(path)) => probe(root, &inside(path)?),
+				(found, _) => found,
+			}
 		}
 	};
 
@@ -106,7 +148,76 @@ fn in_package(
 	Ok(substituted(root, package, &manifest, &found).unwrap_or(found))
 }
 
-/// パッケージ内の `importer` が読む `target` を、`browser` の指定で置き換える。
+/// React Native 向けのパッケージの中で、`base` が指す端末別のファイルを選ぶ。
+///
+/// `.native` 版があれば、DOM を使うことが多い共通の版より優先する。`.ios` と `.android` は、
+/// 共通の版がないときだけ使う。React Native に関係のないパッケージでは None。
+pub(crate) fn platform(root: &Path, base: &str) -> Option<String> {
+	if !for_react_native(root, base) {
+		return None;
+	}
+
+	let stem = ["js", "jsx", "ts", "tsx"]
+		.iter()
+		.find_map(|ext| base.strip_suffix(&format!(".{ext}")))
+		.unwrap_or(base);
+	let find = |platform: &str| {
+		[
+			format!("{stem}.{platform}"),
+			format!("{stem}/index.{platform}"),
+		]
+		.iter()
+		.find_map(|name| {
+			["tsx", "ts", "jsx", "js"]
+				.iter()
+				.map(|ext| format!("{name}.{ext}"))
+				.find(|id| root.join(id).is_file())
+		})
+	};
+
+	find("native").or_else(|| {
+		probe(root, base)
+			.is_none()
+			.then(|| VARIANTS.iter().find_map(|name| find(name)))
+			.flatten()
+	})
+}
+
+/// `id` を含むパッケージが、React Native を前提にしているか。
+fn for_react_native(root: &Path, id: &str) -> bool {
+	let mut folder = id;
+
+	loop {
+		if folder.ends_with("node_modules") {
+			return false;
+		}
+
+		let manifest: Option<Value> = local_file(root, &format!("{folder}/package.json"))
+			.ok()
+			.and_then(|path| fs::read_to_string(path).ok())
+			.and_then(|text| serde_json::from_str(&text).ok());
+
+		// 中の `{"type": "module"}` だけの package.json は、パッケージの境目ではない。
+		if let Some(manifest) = manifest.filter(|value| value.get("name").is_some()) {
+			return manifest.get("react-native").is_some() || depends_on_react_native(&manifest);
+		}
+
+		let Some((parent, _)) = folder.rsplit_once('/') else {
+			return false;
+		};
+
+		folder = parent;
+	}
+}
+
+/// `package.json` が React Native に依存すると書いているか。
+fn depends_on_react_native(manifest: &Value) -> bool {
+	["dependencies", "peerDependencies"]
+		.iter()
+		.any(|key| manifest[*key].get("react-native").is_some())
+}
+
+/// パッケージ内の `importer` が読む `target` を、`browser` と `react-native` の指定で置き換える。
 /// `target` はパッケージ名か、解決済みのファイルの id。
 pub(crate) fn replaced(root: &Path, importer: &str, target: &str) -> Option<String> {
 	let mut folder = importer;
@@ -135,10 +246,13 @@ pub(crate) fn replaced(root: &Path, importer: &str, target: &str) -> Option<Stri
 	None
 }
 
-/// `browser` の対応表にある置き換え先。`false` は中身のないモジュールにする。
+/// `react-native` と `browser` の対応表にある置き換え先。`false` は中身のないモジュールにする。
 fn substituted(root: &Path, package: &str, manifest: &Value, target: &str) -> Option<String> {
-	let map = manifest.get("browser")?.as_object()?;
-	let value = map.iter().find_map(|(key, value)| {
+	let mut entries = ["react-native", "browser"]
+		.iter()
+		.filter_map(|field| manifest.get(field)?.as_object())
+		.flatten();
+	let value = entries.find_map(|(key, value)| {
 		let is_match = match key.strip_prefix("./") {
 			Some(path) => probe(root, &join(package, path)?).as_deref() == Some(target),
 			None => key == target,
@@ -171,7 +285,7 @@ pub(crate) fn internal(root: &Path, importer: &str, specifier: &str) -> Result<S
 		if let Some(imports) = manifest.as_ref().and_then(|value| value.get("imports")) {
 			let target = imports
 				.as_object()
-				.and_then(|paths| matching(paths, specifier))
+				.and_then(|paths| matching(paths, specifier, &CONDITIONS))
 				.ok_or_else(missing)?;
 
 			return if target.starts_with("./") {
@@ -190,7 +304,7 @@ pub(crate) fn internal(root: &Path, importer: &str, specifier: &str) -> Result<S
 }
 
 /// `exports` の中で `subpath` に対応するファイル。`./a/*` の形にも対応する。
-fn exported(exports: &Value, subpath: &str) -> Option<String> {
+fn exported(exports: &Value, subpath: &str, conditions: &[&str]) -> Option<String> {
 	let key = if subpath.is_empty() {
 		".".to_string()
 	} else {
@@ -200,16 +314,22 @@ fn exported(exports: &Value, subpath: &str) -> Option<String> {
 		.as_object()
 		.filter(|map| map.keys().all(|k| k.starts_with('.')));
 	let Some(paths) = paths else {
-		return (key == ".").then(|| condition(exports)).flatten();
+		return (key == ".")
+			.then(|| condition(exports, conditions))
+			.flatten();
 	};
 
-	matching(paths, &key)
+	matching(paths, &key, conditions)
 }
 
 /// `key` と同じか、`*` を含む指定に当たるものを選ぶ。
-fn matching(paths: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
+fn matching(
+	paths: &serde_json::Map<String, Value>,
+	key: &str,
+	conditions: &[&str],
+) -> Option<String> {
 	if let Some(value) = paths.get(key) {
-		return condition(value);
+		return condition(value, conditions);
 	}
 
 	// 前半が長い指定ほど優先する。
@@ -219,22 +339,25 @@ fn matching(paths: &serde_json::Map<String, Value>, key: &str) -> Option<String>
 			let (head, tail) = pattern.split_once('*')?;
 			let middle = key.strip_prefix(head)?.strip_suffix(tail)?;
 
-			Some((head.len(), condition(value)?.replace('*', middle)))
+			Some((
+				head.len(),
+				condition(value, conditions)?.replace('*', middle),
+			))
 		})
 		.max_by_key(|(length, _)| *length)
 		.map(|(_, target)| target)
 }
 
 /// 条件の入れ子をたどって、使うファイルを選ぶ。
-fn condition(value: &Value) -> Option<String> {
+fn condition(value: &Value, conditions: &[&str]) -> Option<String> {
 	match value {
 		Value::String(path) => Some(path.clone()),
-		Value::Array(items) => items.iter().find_map(condition),
+		Value::Array(items) => items.iter().find_map(|item| condition(item, conditions)),
 		// JSON のキーの順は保たれないので、`default` が最後になる順で探す。
-		Value::Object(map) => CONDITIONS
+		Value::Object(map) => conditions
 			.iter()
 			.filter_map(|name| map.get(*name))
-			.find_map(condition),
+			.find_map(|item| condition(item, conditions)),
 		_ => None,
 	}
 }

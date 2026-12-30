@@ -109,7 +109,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
-		scrollers(&self.tree, target).find_map(|id| {
+		self.scroll_chain(target, rest).into_iter().find_map(|id| {
 			if !options::bounces(&self.tree, id) {
 				return None;
 			}

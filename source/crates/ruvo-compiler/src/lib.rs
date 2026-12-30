@@ -64,7 +64,9 @@ pub use native_code::{
 	NativeType, NativeUnit, native_files, native_headers, native_jars, write_native_types,
 };
 pub use package::compact;
-pub use public_env::{PUBLIC_PREFIX, PublicEnv, check_public_name};
+pub use public_env::{
+	ANY_ENV_NAME, PUBLIC_PREFIX, PublicEnv, check_env_name, check_public_name, check_secret_name,
+};
 pub use ruvo_protocol::{Asset, Module, Style};
 pub use sdk::SDK_SOURCES;
 pub use types::*;

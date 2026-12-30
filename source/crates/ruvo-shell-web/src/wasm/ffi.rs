@@ -90,6 +90,32 @@ pub fn semantics(text: &str) {
 	unsafe { raw::semantics(pointer, len) }
 }
 
+/// スクロールが落ち着いてから `ruvo_semantics` を呼ぶよう頼む。
+pub fn semantics_later() {
+	// SAFETY: 引数がない。
+	unsafe { raw::semantics_later() }
+}
+
+/// ブラウザのスクロールの枠と中身の位置を伝える。枠は x、y、幅、高さ。
+pub fn native_layout(place: [f32; 4], height: f32, top: f32, margin: f32) {
+	let [x, y, width, view] = place;
+
+	// SAFETY: 数値だけを渡す。
+	unsafe { raw::native_layout(x, y, width, view, height, top, margin) }
+}
+
+/// ブラウザのスクロールに任せるのをやめる。
+pub fn native_end() {
+	// SAFETY: 引数がない。
+	unsafe { raw::native_end() }
+}
+
+/// 続く描画の命令の先を選ぶ。0は画面全体、1はブラウザのスクロールの中の面。
+pub fn draw_target(target: u32) {
+	// SAFETY: 数値だけを渡す。
+	unsafe { raw::draw_target(target) }
+}
+
 /// コンソールに書く。`level` は0から順に debug、info、warn、error。
 pub fn log(level: u32, text: &str) {
 	let (pointer, len) = slice!(text);

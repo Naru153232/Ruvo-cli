@@ -1,8 +1,12 @@
-// 地図を、要素の位置に重ねて見せる部品。
-// この部品を使うアプリだけに、OS の地図 (Apple では MapKit) の Swift を組み込む。
+// 地図を見せる部品。iOS と macOS では OS の地図 (MapKit) を重ね、ほかはタイル画像で描く。
+// この部品を使うアプリだけに、MapKit の Swift を組み込む。
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps } from "ruvo/jsx-runtime";
+import { TiledMap } from "ruvo/map-tiles";
+import type { MapProvider } from "ruvo/map-tiles";
 import { nativeAvailable, nativeView } from "ruvo/native";
+
+export type { MapProvider } from "ruvo/map-tiles";
 
 /** 緯度と経度。単位は度。 */
 export type Coordinate = { latitude: number; longitude: number };
@@ -38,7 +42,11 @@ export type MapViewProps = Omit<ElementProps["view"], "children" | "center" | "o
 	polylines?: MapPolyline[];
 	/** 省略すると `"standard"`。 */
 	mapType?: MapType;
-	/** 今の位置を出す。`ruvo/location` で許可を得た後だけ表示される。 */
+	/** 地図の提供元。省略すると `"native"` で、OS の地図がない環境では OpenStreetMap になる。 */
+	provider?: MapProvider;
+	/** タイル画像の地図に出す現在地。`ruvo/location` で得た値を渡す。OS の地図では使わない。 */
+	userLocation?: Coordinate;
+	/** OS の地図で今の位置を出す。`ruvo/location` で許可を得た後だけ表示される。 */
 	showsUserLocation?: boolean;
 	/** `false` で、指やマウスで動かせなくする。 */
 	interactive?: boolean;
@@ -48,15 +56,15 @@ export type MapViewProps = Omit<ElementProps["view"], "children" | "center" | "o
 	onMarkerPress?: (id: string) => void;
 	/** 目印以外の場所を押したとき。 */
 	onPress?: (at: Coordinate) => void;
-	/** この部品を使えない環境で表示するもの。 */
+	/** Google の鍵が使えないなど、地図を出せないときに表示するもの。 */
 	fallback?: Child;
 };
 
 const SystemMap = nativeView("map", ["regionChange", "markerPress", "press"]);
 
-/** 地図を表示できるか。iOS と macOS の、組み込んだアプリで true になる。 */
-export function isMapAvailable(): boolean {
-	return nativeAvailable("map");
+/** 地図を表示できるか。空の Google の鍵のように、提供元の指定が使えないと false になる。 */
+export function isMapAvailable(provider: MapProvider = "native"): boolean {
+	return typeof provider !== "object" || ("google" in provider ? !!provider.google : !!provider.tiles);
 }
 
 /** 地図に置ける座標か。範囲の外の値は、OS の地図を異常終了させることがある。 */
@@ -79,7 +87,9 @@ function regionOf(region: MapRegion | undefined): MapRegion | null {
 }
 
 /** 中心と段階を確かめる。 */
-function cameraOf(center: Coordinate | undefined, zoom: number | undefined): unknown {
+function cameraOf(
+	center: Coordinate | undefined, zoom: number | undefined,
+): (Coordinate & { zoom: number }) | null {
 	if (!valid(center)) {
 		return null;
 	}
@@ -92,30 +102,40 @@ function cameraOf(center: Coordinate | undefined, zoom: number | undefined): unk
 /** 地図を見せる。大きさは CSS で決め、省略すると幅いっぱいで高さ 300px。 */
 export const MapView: Component<MapViewProps> = (props) => {
 	const {
-		region, center, zoom, markers = [], polylines = [], mapType = "standard",
-		showsUserLocation = false, interactive = true, onRegionChange, onMarkerPress, onPress,
-		fallback, class: given, className, ...rest
+		provider = "native", region, center, zoom, markers = [], polylines = [], mapType = "standard",
+		userLocation, showsUserLocation = false, interactive = true, onRegionChange, onMarkerPress,
+		onPress, fallback, class: given, className, ...rest
 	} = props;
+	const common = {
+		style: { flex: 1, alignSelf: "stretch" },
+		region: regionOf(region),
+		camera: cameraOf(center, zoom),
+		markers: markers.filter(valid),
+		polylines: polylines
+			.map((line) => ({ ...line, points: line.points.filter(valid) }))
+			.filter((line) => line.points.length > 1),
+		mapType,
+		interactive,
+		onRegionChange,
+		onMarkerPress,
+		onPress,
+	};
+	let children: Child = fallback;
+
+	if (provider === "native" && nativeAvailable("map")) {
+		children = jsx(SystemMap, { ...common, showsUserLocation });
+	} else if (isMapAvailable(provider)) {
+		children = jsx(TiledMap, {
+			...common,
+			provider: provider === "native" ? "openstreetmap" : provider,
+			userLocation: valid(userLocation) ? userLocation : undefined,
+			fallback,
+		});
+	}
 
 	return jsx("view", {
 		...rest,
 		class: ["ruvo-map", className ?? given].filter(Boolean).join(" "),
-		children: isMapAvailable()
-			? jsx(SystemMap, {
-				style: { flex: 1, alignSelf: "stretch" },
-				region: regionOf(region),
-				camera: cameraOf(center, zoom),
-				markers: markers.filter(valid),
-				polylines: polylines
-					.map((line) => ({ ...line, points: line.points.filter(valid) }))
-					.filter((line) => line.points.length > 1),
-				mapType,
-				showsUserLocation,
-				interactive,
-				onRegionChange,
-				onMarkerPress,
-				onPress,
-			})
-			: fallback,
+		children,
 	});
 };

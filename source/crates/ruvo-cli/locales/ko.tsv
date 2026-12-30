@@ -585,7 +585,11 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicE
 {} looks like the name of a secret. Anyone who has the app can read publicEnv values	{}은(는) 비밀 값의 이름처럼 보입니다. 앱을 가진 사람은 누구나 publicEnv 값을 읽을 수 있습니다
 publicEnv lists {} twice	publicEnv에 {}이(가) 두 번 있습니다
 {} has no value. Set it in .env or the environment	{}에 값이 없습니다. .env 또는 환경 변수에 설정하세요
-{} is not listed in publicEnv in ruvo.config.ts	{}은(는) ruvo.config.ts의 publicEnv에 등록되어 있지 않습니다
+{} is not listed in publicEnv or secretEnv in ruvo.config.ts	{}이(가) ruvo.config.ts의 publicEnv나 secretEnv에 없습니다
+Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	경고: 코드가 import.meta.env로 읽으면 앱을 가진 누구나 다음 값을 읽을 수 있습니다: {}
+secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	secretEnv의 이름은 A~Z로 시작하고 A-Z, 0-9, _만 사용하며 RUVO_로 시작할 수 없습니다
+secretEnv lists {} twice	secretEnv에 {}이(가) 두 번 있습니다
+Import names from ruvo/env with { }	ruvo/env의 이름은 { }로 import하세요
 Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	import.meta.env.RUVO_PUBLIC_NAME처럼 직접 쓰는 형식만 지원합니다
 The value of {} is not UTF-8	{}의 값이 UTF-8이 아닙니다
 The value of {} must be one line of at most 8 KiB	{}의 값은 8 KiB 이하의 한 줄이어야 합니다

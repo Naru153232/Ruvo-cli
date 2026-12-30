@@ -14,6 +14,38 @@ import { WheelPicker } from "ruvo/wheel-picker";
 
 type ViewProps = Omit<ElementProps["view"], "children" | "onChange">;
 
+/** 暦の部分と、そのクラス。 */
+export const CALENDAR_PARTS = {
+	head: "ruvo-calendar-head",
+	title: "ruvo-calendar-title",
+	turn: "ruvo-calendar-turn",
+	weekday: "ruvo-calendar-weekday",
+	week: "ruvo-calendar-week",
+	day: "ruvo-calendar-day",
+};
+
+/** 欄と、開く面と、回す一覧の部分。 */
+export const POPUP_PARTS = {
+	trigger: "ruvo-select-trigger",
+	overlay: "ruvo-menu-overlay",
+	panel: "ruvo-popover",
+	wheels: "ruvo-wheels",
+	wheel: "ruvo-wheel",
+	band: "ruvo-wheel-band",
+	wheelList: "ruvo-wheel-list",
+	item: "ruvo-wheel-item",
+};
+
+/** OS の選択画面がないときに開く、候補の一覧の部分。 */
+export const LIST_PARTS = {
+	list: "ruvo-select-list",
+	option: "ruvo-select-option",
+};
+
+export type CalendarPart = keyof typeof CALENDAR_PARTS;
+export type PopupPart = keyof typeof POPUP_PARTS;
+export type ListPart = keyof typeof LIST_PARTS;
+
 /** `compact` は押すと開く欄、`graphical` は暦、`wheel` は回す一覧、`field` は OS の入力欄。 */
 export type PickerDisplay = "compact" | "graphical" | "wheel" | "field";
 
@@ -33,7 +65,7 @@ export type DateDisplayProps = ViewProps & {
 	change: (value: string) => void;
 	/** `field` の OS の部品がないときに見せる要素。 */
 	plain?: Child;
-} & PartProps<"head" | "title" | "weekday" | "week" | "day" | "trigger">;
+} & PartProps<CalendarPart | PopupPart | ListPart>;
 
 type Parts = { day: string; hour: string; minute: string };
 
@@ -70,7 +102,7 @@ function dateWheels(props: DateDisplayProps, day: string, pick: (day: string) =>
 	const [year = "", month = "", date = ""] = day.split("-");
 	const wheel = (name: string, options: string[], value: string, set: (value: string) => void) =>
 		jsx(WheelPicker, {
-			options, value, disabled, native: false, onChange: set, "aria-label": name,
+			options, value, disabled, native: false, onChange: set, "aria-label": name, ruvoInherit: true,
 		}, name);
 
 	return jsx("view", {
@@ -102,7 +134,7 @@ function timeWheels(props: DateDisplayProps, at: Parts, pick: (at: Parts) => voi
 
 	const wheel = (name: string, options: string[], value: string, set: (value: string) => void) =>
 		jsx(WheelPicker, {
-			options, value, disabled, native: false, onChange: set, "aria-label": name,
+			options, value, disabled, native: false, onChange: set, "aria-label": name, ruvoInherit: true,
 		}, name);
 
 	return jsx("view", {
@@ -177,6 +209,7 @@ const Compact: Component<DateDisplayProps> = (props) => {
 	}, [disabled]);
 
 	return jsx(Popover, {
+		ruvoInherit: true,
 		visible: open && !disabled,
 		onClose: () => setOpen(false),
 		panelClass: "ruvo-picker-panel",
@@ -233,11 +266,4 @@ export const DateDisplay: Component<DateDisplayProps> = (props) => {
 	});
 };
 
-withParts(DateDisplay, {
-	head: "ruvo-calendar-head",
-	title: "ruvo-calendar-title",
-	weekday: "ruvo-calendar-weekday",
-	week: "ruvo-calendar-week",
-	day: "ruvo-calendar-day",
-	trigger: "ruvo-select-trigger",
-}, true);
+withParts(DateDisplay, { ...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS }, true);

@@ -68,7 +68,8 @@ fn thumb(track: f32, view: f32, range: f32, scroll: f32, over: f32) -> (f32, f32
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// スクロールバーを出し、消えるまでの時間を数え直す。
 	pub(crate) fn show_bar(&mut self, id: NodeId) {
-		if !self.platform.scroll_style().bars {
+		// ホストに任せた要素には、ホストのスクロールバーが出る。
+		if !self.platform.scroll_style().bars || self.native == Some(id) {
 			return;
 		}
 

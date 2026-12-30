@@ -79,7 +79,7 @@ export default function App(): JSXElement {
 | `GlassPanel` | 非推奨（次の版で削除）。`GlassView` の中に `Text` で見出しを置く |
 | `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
-| `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
+| `SplashView` | `visible` `animation` `exit` `duration` `onDismiss` (動きは `Animated` と同じ名前)。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
 | `List` | `data` `renderItem` `keyExtractor` `ListHeaderComponent` `ItemSeparatorComponent` `numColumns` |
 | `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧） |
@@ -186,7 +186,7 @@ export default function App() {
 | 読み込み先 | 内容 |
 |---|---|
 | `ruvo/router` | `Router` `Screen` `router`（画面の移動。`Screen` の `animation` は `default` `none` `fade` `fade-left/right/top/bottom` `slide-left/right/top/bottom` `push-left/right/top/bottom` `zoom` `zoom-out` `pop` `flip` `flip-up` `rotate`（向きは現れる側。ほかの1語は CSS のクラス `.ruvo-screen-名前`、TS では `screenAnimation`。[一覧と作り方](use/screen-animation.md)）、時間は `animationDuration`） |
-| `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う。`BottomTab` は iOS で OS のタブバー。切り替えの動きは `animation` (`fade` `shift` など、省略時はなし) |
+| `ruvo` | `BottomTab` (`BottomTab.View` `BottomTab.Item`)、`Tab` (`Tab.View` `Tab.Item`)。タブはまずこれを使う。`BottomTab` は iOS で OS のタブバー。`icon` は `import` した画像、URL、`<House />` (npm のアイコン)。`role="search"` と `options` の `search`、`accessory`、`layout`、`minimizeBehavior` がある。切り替えの動きは `animation` (`fade` `shift` など、省略時はなし) |
 | `ruvo` | `SymbolView` `isSymbolAvailable` (iOS と macOS の SF Symbols。ほかは `fallback`) |
 | `ruvo/native-stack` | `createNativeStackNavigator` (`Navigator` `Screen`)、`useNavigation` `useRoute` `navigation`。アプリの一番上に画面をまとめて登録し、名前で移動する |
 | `ruvo/bottom-tabs` | `BottomTabs` (`appearance` `tint` `inactiveTint` `renderTab` `renderBar`) |
@@ -194,7 +194,7 @@ export default function App() {
 | `ruvo/events` | `Device.on` `useDeviceEvent` `useDeviceValue`。傾き、加速度、向き、電池、通信、配色、アプリの状態などの端末のイベント（`docs/use/events.md`） |
 | `ruvo/video` `ruvo/audio` | 動画、音声 |
 | `ruvo/web-view` | `WebView` (`src` `html` `allowedHosts` `allowsLink` `onLoad` `onError` `onNavigate` `onMessage` `onReady` `fallback`)、`isWebViewAvailable`。既にある Web のページを見せる部品。画面は Ruvo の部品で作る（`docs/use/web-view.md`） |
-| `ruvo/map` | `MapView` (`region` か `center` と `zoom`、`markers` `polylines` `mapType` `showsUserLocation` `interactive` `onRegionChange` `onMarkerPress` `onPress` `fallback`)、`isMapAvailable`。iOS と macOS（`docs/use/map.md`） |
+| `ruvo/map` | `MapView` (`region` か `center` と `zoom`、`markers` `polylines` `mapType` `showsUserLocation` `interactive` `onRegionChange` `onMarkerPress` `onPress` `provider` `userLocation` `fallback`)、`isMapAvailable`。全 OS。`provider` は `"native"`（既定。Apple は MapKit、ほかは OpenStreetMap）、`"openstreetmap"`、`{ google: APIキー }`、`{ tiles, attribution }`（`docs/use/map.md`） |
 | `ruvo/pdf-view` | `PdfView` (`src` `page` `onPageChange` `scale` `onLoad` `onError` `fallback`)、`isPdfAvailable`。iOS、macOS、Web（`docs/use/pdf-view.md`） |
 | `ruvo/preview` | `previewFile(source, { name, title })`、`isPreviewAvailable`。iOS のファイルのプレビュー。押下の中で最初の `await` より前に呼ぶ（`docs/use/preview.md`） |
 | `ruvo/apple-sign-in` | `AppleSignInButton` (`scopes` `nonce` `type` `variant` `radius` `disabled` `onSignIn` `onError` `fallback`)、`signInWithApple`、`appleCredentialState`、`isAppleSignInAvailable`。iOS だけ。`identityToken` は必ずサーバーで検証する（`docs/use/apple-sign-in.md`） |
@@ -225,7 +225,7 @@ ruvo build ios --release --submit   # 署名は自動。ストアへ送る (andr
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 
-- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。秘密の値はアプリに入れない。
+- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。サーバーなしで API キーを使う場合は、`.env` に値を書き、設定を足さずに `import { OPENAI_API_KEY } from "ruvo/env"` か `import.meta.env.OPENAI_API_KEY` で読める（配布物から取り出せるので、利用者にそう伝え、DB のパスワードや管理用の鍵は入れない）。
 
 ## 確認
 

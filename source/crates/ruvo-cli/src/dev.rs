@@ -117,6 +117,13 @@ pub fn run(
 				.iter()
 				.any(|file| paths.contains(&root.join(file)))
 			{
+				// 補完の型は、値の読み直しを待たずに作り直す。
+				if let Ok(config) = crate::config::Config::load(&root) {
+					if let Err(error) = crate::env_file::write_types(&root, &config) {
+						eprintln!("Warning: {error}");
+					}
+				}
+
 				if keys.is_some() {
 					eprintln!("Press c to reload .env");
 				} else {
@@ -182,7 +189,7 @@ fn app_settings(root: &Path) -> Result<AppSettings> {
 	let mode = crate::env_file::Mode::Development;
 
 	Ok(AppSettings {
-		public_env: crate::env_file::load(root, &config.public_env, mode)?,
+		public_env: crate::env_file::load(root, &config, mode)?,
 		allow_http: config.allow_http,
 	})
 }

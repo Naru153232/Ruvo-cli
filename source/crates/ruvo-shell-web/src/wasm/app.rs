@@ -1,6 +1,6 @@
 //! Engine と描画、ブラウザの入力欄をまとめて持つ。
 
-use ruvo_engine::{EditCommand, Engine, Motion, SelectionEnd};
+use ruvo_engine::{EditCommand, Engine, Motion, NativePage, SelectionEnd};
 use ruvo_platform::msg;
 use ruvo_platform::{
 	AutoFill, Capitalize, EnterKey, Event, InputHints, Point, Renderer, ScriptError, TextInput,
@@ -22,6 +22,8 @@ pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
 	last_semantics: Vec<ruvo_platform::SemanticsNode>,
+	/// ブラウザのスクロールに任せた中身を、最後に描いた位置と余分。任せていなければ None。
+	native: Option<(f32, f32)>,
 }
 
 /// Engine の処理が終わった後に、ブラウザの入力欄へ反映する内容。
@@ -67,6 +69,7 @@ impl App {
 			engine,
 			renderer: CanvasRenderer::new(fonts),
 			last_semantics: Vec::new(),
+			native: None,
 		};
 
 		app.resize(viewport);
@@ -147,6 +150,80 @@ impl App {
 			ffi::log(3, &error.to_string());
 		}
 
+		self.sync_native();
+
+		// スクロール中は位置が毎回変わる。全要素の読み上げ情報を毎フレーム作り直して
+		// DOM に写すと重いので、止まってからまとめて渡す。
+		if self.engine.take_scrolled() {
+			ffi::semantics_later();
+			return;
+		}
+
+		self.publish_semantics();
+	}
+
+	/// 画面の主なスクロールをブラウザに任せられるかを調べ、任せた中身を描く。
+	fn sync_native(&mut self) {
+		if let Some(page) = self.engine.native_page() {
+			self.engine.set_native_scroll(Some(page.id));
+			self.draw_native(page);
+		} else if self.native.take().is_some() {
+			self.engine.set_native_scroll(None);
+			ffi::native_end();
+			// 任せていた間のスクロールバーと指の操作を、Engine に戻して描き直す。
+			self.engine.invalidate();
+			ffi::request_frame();
+		}
+	}
+
+	/// ブラウザのスクロールの中に置く面を描く。
+	fn draw_native(&mut self, page: NativePage) {
+		// 上下の余分。大きいほど描き直しは減り、1回の描画は重くなる。
+		let margin = (page.rect.height * 0.5).ceil();
+		let Some(scene) = self.engine.native_scene(page, margin) else {
+			return;
+		};
+		let pixels = |length: f32| (length * scene.scale).round().max(1.0) as u32;
+		let rect = page.rect;
+		let place = [rect.x, rect.y, rect.width, rect.height];
+
+		self.native = Some((page.top, margin));
+		ffi::native_layout(place, page.height, page.top, margin);
+		ffi::draw_target(1);
+		self.renderer
+			.resize(pixels(scene.size.width), pixels(scene.size.height));
+
+		if let Err(error) = self.renderer.render(&scene) {
+			ffi::log(3, &error.to_string());
+		}
+
+		ffi::draw_target(0);
+	}
+
+	/// ブラウザのスクロールが動いた。描いた範囲を出そうになったら描き足す。
+	pub fn native_scroll(&mut self, top: f32) {
+		let Some((painted, margin)) = self.native else {
+			return;
+		};
+
+		self.engine.native_scroll_to(top);
+
+		// 描き足すときは、通知を受けたアプリの変更を配置してから描くため、全体を描き直す。
+		if (top - painted).abs() > margin * 0.6 || self.engine.native_surface_visible() {
+			self.engine.invalidate();
+			self.draw();
+		}
+
+		ffi::semantics_later();
+	}
+
+	/// ホイールを Engine が受けるかを返す。
+	pub fn native_wheel(&self, point: Point, delta: Point) -> bool {
+		self.engine.native_wheel(point, delta)
+	}
+
+	/// 読み上げ情報が変わっていれば、ブラウザに渡す。
+	pub fn publish_semantics(&mut self) {
 		let nodes = self.engine.semantics();
 
 		if nodes != self.last_semantics {

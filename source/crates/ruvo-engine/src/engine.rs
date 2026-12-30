@@ -89,6 +89,10 @@ pub struct Engine<P, J, T> {
 	pub(crate) image_results: Vec<(u64, Option<ruvo_platform::Size>)>,
 	/// 描き直しが必要か。
 	pub(crate) dirty: bool,
+	/// 前に [`Self::take_scrolled`] を呼んでから、要素をスクロールしたか。
+	pub(crate) scrolled: bool,
+	/// ホストの標準のスクロールに任せている要素。
+	pub(crate) native: Option<NodeId>,
 	background: bool,
 	/// JSのタイマーの時刻と、描く前に呼ぶ処理の有無。
 	js_wake: Option<Time>,
@@ -223,6 +227,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			measures: Default::default(),
 			image_results: Default::default(),
 			dirty: true,
+			scrolled: false,
+			native: None,
 			background: false,
 			js_wake: None,
 			js_frame: false,
@@ -672,6 +678,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// OS に任せる画面の移り変わりを受け取る。`push`、`pop`、`present`、`dismiss` で始まる。
 	pub fn take_transition(&mut self) -> Option<String> {
 		self.tree.transition.take()
+	}
+
+	/// 前に呼んでから要素をスクロールしたかを返し、記録を消す。
+	/// 入力欄の中の移動は数えない。ホストは、位置だけが変わる間の重い処理を後に回せる。
+	pub fn take_scrolled(&mut self) -> bool {
+		std::mem::take(&mut self.scrolled)
+	}
+
+	/// 見た目に変化がなくても、次の画面を描き直す。
+	pub fn invalidate(&mut self) {
+		self.dirty = true;
 	}
 
 	/// [`Self::frame`] が最後に返した画面。

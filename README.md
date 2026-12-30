@@ -2,14 +2,14 @@
 
 **English** · [日本語](languages/readme/ja.md) · [简体中文](languages/readme/zh-Hans.md) · [繁體中文](languages/readme/zh-Hant.md) · [한국어](languages/readme/ko.md) · [Español](languages/readme/es.md) · [Français](languages/readme/fr.md) · [Deutsch](languages/readme/de.md) · [Português](languages/readme/pt.md) · [Русский](languages/readme/ru.md) · [Italiano](languages/readme/it.md) · [हिन्दी](languages/readme/hi.md) · [Bahasa Indonesia](languages/readme/id.md) · [Tiếng Việt](languages/readme/vi.md) · [ไทย](languages/readme/th.md) · [Türkçe](languages/readme/tr.md) · [العربية](languages/readme/ar.md)
 
-Create, check, run and build [Ruvo](https://ruvodev.com) apps written in TypeScript, TSX and CSS. This repository mirrors the CLI and build sources published on npm as **0.1.24**.
+Create, check, run and build [Ruvo](https://ruvodev.com) apps written in TypeScript, TSX and CSS. This repository mirrors the CLI and build sources published on npm as **0.1.25**.
 
 ## Create an app
 
 Install Node.js 22.18 or later, npm and [rustup](https://rustup.rs/).
 
 ```sh
-npm install -g @ruvodev/cli@0.1.24
+npm install -g @ruvodev/cli@0.1.25
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ Edit `src/App.tsx` and save to see your changes. The npm CLI updates automatical
 
 | Directory | Contents |
 | --- | --- |
-| [cli/](cli/) | Node.js launcher and package manifest for [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.24) |
-| [source/](source/) | Rust workspace and TypeScript SDK from [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.24) |
+| [cli/](cli/) | Node.js launcher and package manifest for [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.25) |
+| [source/](source/) | Rust workspace and TypeScript SDK from [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.25) |
 | [source/crates/ruvo-cli/](source/crates/ruvo-cli/) | CLI implementation, commands and app templates |
 
 ## Build the CLI

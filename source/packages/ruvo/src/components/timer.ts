@@ -1,5 +1,5 @@
 // 閉じる動きが終わるまで待つための、部品どうしで共通の時計。アプリは直接使わない。
-import { useEffect, useRef, useState } from "ruvo/state";
+import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 
 // DOM の型がないアプリの型検査でも使えるように、必要な関数だけを宣言する。
 export const clock = globalThis as unknown as {
@@ -39,4 +39,21 @@ export function useLingeringValue<T>(value: T | null, delay: number): T | null {
 	}
 
 	return useLingering(value !== null, delay) ? last.current : null;
+}
+
+/** 表示していた部品を取り除いた後に、最後に描いたときの `onDismiss` を呼ぶ。 */
+export function useDismiss(shown: boolean, onDismiss: (() => void) | undefined): void {
+	const latest = useRef(onDismiss);
+
+	useLayoutEffect(() => {
+		latest.current = onDismiss;
+	}, [onDismiss]);
+
+	useEffect(() => {
+		if (!shown) {
+			return;
+		}
+
+		return () => latest.current?.();
+	}, [shown]);
 }

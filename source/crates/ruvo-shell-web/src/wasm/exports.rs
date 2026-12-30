@@ -215,6 +215,12 @@ extern "C" fn ruvo_frame() {
 	with_app(false, App::draw);
 }
 
+/// スクロールが落ち着いたので、後に回した読み上げ情報を渡す。
+#[unsafe(no_mangle)]
+extern "C" fn ruvo_semantics() {
+	with_app(false, App::publish_semantics);
+}
+
 /// 頼んだ時刻になった、または JS が Engine の外で画面を変えた。
 #[unsafe(no_mangle)]
 extern "C" fn ruvo_wake() {
@@ -330,6 +336,23 @@ extern "C" fn ruvo_wheel(x: f32, y: f32, delta_x: f32, delta_y: f32) {
 	};
 
 	with_app(false, |app| app.handle(Event::Wheel(event)));
+}
+
+/// ブラウザに任せたスクロールが動いた。
+#[unsafe(no_mangle)]
+extern "C" fn ruvo_native_scroll(top: f32) {
+	with_app(false, |app| app.native_scroll(top));
+}
+
+/// ブラウザに任せた面のホイールを、Engine が受けるなら1を返す。
+#[unsafe(no_mangle)]
+extern "C" fn ruvo_native_wheel(x: f32, y: f32, delta_x: f32, delta_y: f32) -> u32 {
+	let delta = Point {
+		x: delta_x,
+		y: delta_y,
+	};
+
+	with_app(false, |app| app.native_wheel(Point { x, y }, delta)).into()
 }
 
 /// キーが押された、または離された。処理したら1を返す。

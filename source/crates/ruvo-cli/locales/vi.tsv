@@ -585,7 +585,11 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Tên tr
 {} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} trông giống tên của một bí mật. Bất kỳ ai có ứng dụng đều đọc được giá trị trong publicEnv
 publicEnv lists {} twice	publicEnv liệt kê {} hai lần
 {} has no value. Set it in .env or the environment	{} chưa có giá trị. Hãy đặt trong .env hoặc biến môi trường
-{} is not listed in publicEnv in ruvo.config.ts	{} không có trong publicEnv của ruvo.config.ts
+{} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} không có trong publicEnv hoặc secretEnv của ruvo.config.ts
+Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Cảnh báo: nếu mã đọc các giá trị này bằng import.meta.env, ai có ứng dụng đều đọc được: {}
+secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Tên trong secretEnv phải bắt đầu bằng A-Z, chỉ dùng A-Z, 0-9 hoặc _, và không bắt đầu bằng RUVO_
+secretEnv lists {} twice	secretEnv liệt kê {} hai lần
+Import names from ruvo/env with { }	Hãy import tên từ ruvo/env bằng { }
 Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	Chỉ hỗ trợ viết trực tiếp import.meta.env.RUVO_PUBLIC_NAME
 The value of {} is not UTF-8	Giá trị của {} không phải UTF-8
 The value of {} must be one line of at most 8 KiB	Giá trị của {} phải là một dòng tối đa 8 KiB

@@ -1,7 +1,7 @@
 //! 配布する JSX 呼び出しから、ホストで取得する画像だけを選ぶ。
 
 use oxc::ast::AstKind;
-use oxc::ast::ast::{CallExpression, Expression, ObjectPropertyKind, Program};
+use oxc::ast::ast::{CallExpression, Expression, ObjectProperty, ObjectPropertyKind, Program};
 use oxc::ast_visit::{Visit, walk};
 use oxc::semantic::{Semantic, SemanticBuilder};
 
@@ -239,6 +239,25 @@ impl<'a> Visit<'a> for Images<'a> {
 			if !self.found {
 				walk::walk_call_expression(self, call);
 			}
+		}
+	}
+
+	/// タブの `icon` と `selectedIcon` に直接書いた URL も、外部の画像として数える。
+	fn visit_object_property(&mut self, property: &ObjectProperty<'a>) {
+		let icon = property
+			.key
+			.static_name()
+			.is_some_and(|name| name == "icon" || name == "selectedIcon");
+
+		if icon
+			&& let Expression::StringLiteral(value) = property.value.get_inner_expression()
+			&& value.value.as_str().is_some_and(|text| self.url(text))
+		{
+			self.found = true;
+		}
+
+		if !self.found {
+			walk::walk_object_property(self, property);
 		}
 	}
 }

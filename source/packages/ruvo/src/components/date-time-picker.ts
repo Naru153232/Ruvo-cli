@@ -1,8 +1,8 @@
 // 日付と時刻をまとめて選ぶ部品と、日を何日でも選ぶ部品。
 import { withParts } from "ruvo/jsx-runtime";
 import type { Parts } from "ruvo/jsx-runtime";
-import { DateDisplay } from "ruvo/date-display";
-import type { PickerDisplay } from "ruvo/date-display";
+import { CALENDAR_PARTS, DateDisplay, LIST_PARTS, POPUP_PARTS } from "ruvo/date-display";
+import type { CalendarPart, ListPart, PickerDisplay, PopupPart } from "ruvo/date-display";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";
 import { dayText, isDay, MonthGrid } from "ruvo/month-grid";
@@ -26,7 +26,7 @@ export type DateTimePickerProps = ViewProps & {
 	disabled?: boolean;
 	/** `false` で、OS の部品があっても Ruvo が描く。 */
 	native?: boolean;
-} & Parts<"head" | "title" | "weekday" | "week" | "day">;
+} & Parts<CalendarPart | PopupPart | ListPart>;
 
 export type MultiDatePickerProps = ViewProps & {
 	/** 選んでいる日 (`YYYY-MM-DD`)。 */
@@ -38,7 +38,7 @@ export type MultiDatePickerProps = ViewProps & {
 	disabled?: boolean;
 	/** `false` で、OS の部品があっても Ruvo が描く。 */
 	native?: boolean;
-} & Parts<"head" | "title" | "weekday" | "week" | "day">;
+} & Parts<CalendarPart>;
 
 /** 範囲の指定を `YYYY-MM-DDTHH:MM` にそろえる。日だけなら、その日の初めか終わり。 */
 function edge(value: string | Date | undefined, time: string): string | undefined {
@@ -63,7 +63,7 @@ export const DateTimePicker: Component<DateTimePickerProps> = (props) => {
 
 	if (display !== undefined) {
 		return jsx(DateDisplay, {
-			...rest, class: className ?? given, mode: "datetime", display, value, min, max,
+			...rest, ruvoInherit: true, class: className ?? given, mode: "datetime", display, value, min, max,
 			step: minuteStep, disabled, native, change,
 		});
 	}
@@ -83,11 +83,11 @@ export const DateTimePicker: Component<DateTimePickerProps> = (props) => {
 		children: [
 			jsx(DatePicker, {
 				value: day, minimumDate: min?.slice(0, 10), maximumDate: max?.slice(0, 10),
-				disabled, native,
+				disabled, native, ruvoInherit: true,
 				onChange: (next: string) => emit(`${next}T${time ?? "00:00"}`),
 			}),
 			jsx(TimePicker, {
-				value: time, minuteStep, disabled, native,
+				value: time, minuteStep, disabled, native, ruvoInherit: true,
 				onChange: (next: string) => emit(`${day ?? dayText(new Date())}T${next}`),
 			}),
 		],
@@ -136,17 +136,5 @@ export const MultiDatePicker: Component<MultiDatePickerProps> = (props) => {
 	});
 };
 
-withParts(DateTimePicker, {
-	head: "ruvo-calendar-head",
-	title: "ruvo-calendar-title",
-	weekday: "ruvo-calendar-weekday",
-	week: "ruvo-calendar-week",
-	day: "ruvo-calendar-day",
-}, true);
-withParts(MultiDatePicker, {
-	head: "ruvo-calendar-head",
-	title: "ruvo-calendar-title",
-	weekday: "ruvo-calendar-weekday",
-	week: "ruvo-calendar-week",
-	day: "ruvo-calendar-day",
-}, true);
+withParts(DateTimePicker, { ...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS }, true);
+withParts(MultiDatePicker, CALENDAR_PARTS, true);

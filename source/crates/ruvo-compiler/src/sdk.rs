@@ -403,6 +403,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/map.ts"),
 	),
 	(
+		"ruvo/map-tiles",
+		"map-tiles.ts",
+		include_str!("../../../packages/ruvo/src/components/map-tiles.ts"),
+	),
+	(
 		"ruvo/pdf-view",
 		"pdf-view.ts",
 		include_str!("../../../packages/ruvo/src/components/pdf-view.ts"),
@@ -491,6 +496,81 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		"ruvo/solid",
 		"solid.ts",
 		include_str!("../../../packages/ruvo/src/solid.ts"),
+	),
+	(
+		"ruvo/solid-store",
+		"solid-store.ts",
+		include_str!("../../../packages/ruvo/src/solid-store.ts"),
+	),
+	(
+		"ruvo/react-native",
+		"react-native.ts",
+		include_str!("../../../packages/ruvo/src/compat/react-native.ts"),
+	),
+	(
+		"ruvo/rn-style",
+		"rn-style.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-style.ts"),
+	),
+	(
+		"ruvo/rn-api",
+		"rn-api.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-api.ts"),
+	),
+	(
+		"ruvo/rn-components",
+		"rn-components.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-components.ts"),
+	),
+	(
+		"ruvo/rn-controls",
+		"rn-controls.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-controls.ts"),
+	),
+	(
+		"ruvo/rn-scroll",
+		"rn-scroll.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-scroll.ts"),
+	),
+	(
+		"ruvo/rn-lists",
+		"rn-lists.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-lists.ts"),
+	),
+	(
+		"ruvo/rn-dialogs",
+		"rn-dialogs.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-dialogs.ts"),
+	),
+	(
+		"ruvo/rn-device",
+		"rn-device.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-device.ts"),
+	),
+	(
+		"ruvo/rn-animated",
+		"rn-animated.ts",
+		include_str!("../../../packages/ruvo/src/compat/rn-animated.ts"),
+	),
+	(
+		"ruvo/compat-safe-area",
+		"compat-safe-area.ts",
+		include_str!("../../../packages/ruvo/src/compat/compat-safe-area.ts"),
+	),
+	(
+		"ruvo/compat-svg",
+		"compat-svg.ts",
+		include_str!("../../../packages/ruvo/src/compat/compat-svg.ts"),
+	),
+	(
+		"ruvo/compat-async-storage",
+		"compat-async-storage.ts",
+		include_str!("../../../packages/ruvo/src/compat/compat-async-storage.ts"),
+	),
+	(
+		"ruvo/compat-linear-gradient",
+		"compat-linear-gradient.ts",
+		include_str!("../../../packages/ruvo/src/compat/compat-linear-gradient.ts"),
 	),
 	(
 		"ruvo/jsx-runtime",
@@ -1016,6 +1096,55 @@ fn implementation(
 		("ruvo/device", "Window") => Some("ruvo/window"),
 		("ruvo/device", "MenuBar") => Some("ruvo/menu"),
 		("ruvo/device", "FileSystem" | "createMemoryFileSystem") => Some("ruvo/files"),
+		("react-native" | "ruvo/react-native", "StyleSheet") => Some("ruvo/rn-style"),
+		(
+			"react-native" | "ruvo/react-native",
+			"Platform"
+			| "Dimensions"
+			| "useWindowDimensions"
+			| "PixelRatio"
+			| "Appearance"
+			| "useColorScheme"
+			| "AppState"
+			| "Keyboard"
+			| "I18nManager"
+			| "InteractionManager"
+			| "LogBox"
+			| "NativeModules"
+			| "TurboModuleRegistry"
+			| "unstable_batchedUpdates",
+		) => Some("ruvo/rn-api"),
+		(
+			"react-native" | "ruvo/react-native",
+			"View"
+			| "Text"
+			| "TextInput"
+			| "Image"
+			| "ImageBackground"
+			| "Pressable"
+			| "TouchableOpacity"
+			| "TouchableHighlight"
+			| "TouchableWithoutFeedback"
+			| "TouchableNativeFeedback"
+			| "Button"
+			| "SafeAreaView"
+			| "KeyboardAvoidingView"
+			| "PanResponder",
+		) => Some("ruvo/rn-components"),
+		("react-native" | "ruvo/react-native", "Switch" | "ActivityIndicator" | "StatusBar") => {
+			Some("ruvo/rn-controls")
+		}
+		("react-native" | "ruvo/react-native", "ScrollView" | "RefreshControl") => {
+			Some("ruvo/rn-scroll")
+		}
+		("react-native" | "ruvo/react-native", "FlatList" | "SectionList") => Some("ruvo/rn-lists"),
+		("react-native" | "ruvo/react-native", "Modal" | "Alert" | "FeedbackHost") => {
+			Some("ruvo/rn-dialogs")
+		}
+		("react-native" | "ruvo/react-native", "Linking" | "Share") => Some("ruvo/rn-device"),
+		("react-native" | "ruvo/react-native", "Animated" | "Easing" | "useAnimatedValue") => {
+			Some("ruvo/rn-animated")
+		}
 		_ => None,
 	}
 }
@@ -1030,7 +1159,10 @@ pub(crate) fn split_imports<'a>(
 	use oxc::ast::ast::Statement;
 	let candidate = |s: &Statement| {
 		matches!(s, Statement::ImportDeclaration(import)
-		if matches!(import.source.value.as_str(), Some("ruvo" | "ruvo/device"))
+		if matches!(
+				import.source.value.as_str(),
+				Some("ruvo" | "ruvo/device" | "react-native" | "ruvo/react-native")
+			)
 			&& import.with_clause.is_none())
 	};
 

@@ -585,7 +585,11 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	ชื�
 {} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} ดูเหมือนชื่อของข้อมูลลับ ใครก็ตามที่มีแอปสามารถอ่านค่าใน publicEnv ได้
 publicEnv lists {} twice	publicEnv มี {} ซ้ำสองครั้ง
 {} has no value. Set it in .env or the environment	{} ไม่มีค่า กำหนดใน .env หรือตัวแปรสภาพแวดล้อม
-{} is not listed in publicEnv in ruvo.config.ts	{} ไม่ได้อยู่ใน publicEnv ของ ruvo.config.ts
+{} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} ไม่อยู่ใน publicEnv หรือ secretEnv ใน ruvo.config.ts
+Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	คำเตือน: ถ้าโค้ดอ่านค่าเหล่านี้ด้วย import.meta.env ผู้ที่มีแอปจะอ่านค่าได้: {}
+secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	ชื่อใน secretEnv ต้องขึ้นต้นด้วย A-Z ใช้ได้เฉพาะ A-Z, 0-9 หรือ _ และห้ามขึ้นต้นด้วย RUVO_
+secretEnv lists {} twice	secretEnv ระบุ {} ซ้ำสองครั้ง
+Import names from ruvo/env with { }	import ชื่อจาก ruvo/env ด้วย { }
 Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	รองรับเฉพาะการเขียน import.meta.env.RUVO_PUBLIC_NAME โดยตรง
 The value of {} is not UTF-8	ค่าของ {} ไม่ใช่ UTF-8
 The value of {} must be one line of at most 8 KiB	ค่าของ {} ต้องเป็นบรรทัดเดียวและไม่เกิน 8 KiB

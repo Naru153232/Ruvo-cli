@@ -158,6 +158,9 @@ fn layout(layout: &mut LayoutStyle, name: &str, from: &LayoutStyle) -> bool {
 		"overflow" => overflow_x, overflow_y;
 		"overflow-x" => overflow_x;
 		"overflow-y" => overflow_y;
+		"overscroll-behavior" => overscroll_x, overscroll_y;
+		"overscroll-behavior-x" => overscroll_x;
+		"overscroll-behavior-y" => overscroll_y;
 		"container" => container, container_name;
 		"container-type" => container;
 		"container-name" => container_name;

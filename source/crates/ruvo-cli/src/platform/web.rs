@@ -79,6 +79,7 @@ impl Driver for Web {
 			"index.html",
 			"keyboard-input.js",
 			"lifecycle.js",
+			"native-scroll.js",
 			"pointer-input.js",
 			"projector.js",
 			"script-host.js",

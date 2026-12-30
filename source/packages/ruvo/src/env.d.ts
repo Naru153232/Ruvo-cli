@@ -70,6 +70,9 @@ declare module "*.mp4" {
 	export default source;
 }
 
+// React Native の開発用の目印。compiler が `false` にする。
+declare const __DEV__: boolean;
+
 // ブラウザ以外でも共通して使える記録と時計。DOM の型を読み込む必要はない。
 interface Console {
 	/** 追加の診断情報を出力する。 */
@@ -119,10 +122,9 @@ declare function cancelAnimationFrame(id: number): void;
 /** 現在の同期処理の後に呼び出す。 */
 declare function queueMicrotask(callback: () => void): void;
 
-// 公開してよい設定だけを読む `import.meta.env`。名前は ruvo.config.ts の publicEnv に
-// 登録したものに限り、登録していない名前はコンパイラがエラーにする。
+// アプリに埋め込む設定を読む `import.meta.env`。値がない名前は、コンパイラがエラーにする。
 interface ImportMetaEnv {
-	readonly [name: `RUVO_PUBLIC_${string}`]: string;
+	readonly [name: string]: string;
 }
 interface ImportMeta {
 	readonly env: ImportMetaEnv;

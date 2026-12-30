@@ -91,6 +91,8 @@ impl UpdateSet {
 			features.widgets |= module.id == "ruvo/widgets";
 			features.native.mark(&module.id);
 			features.mark_code(&module.code);
+			// SDK の中は下の画像の検査から除くので、地図のタイル画像はここで数える。
+			remote |= module.id == "ruvo/map-tiles";
 
 			features.native.app |= crate::native_code::is_native(&module.id);
 			output.push('[');

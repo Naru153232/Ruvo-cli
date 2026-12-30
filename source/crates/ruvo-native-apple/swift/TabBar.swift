@@ -11,6 +11,7 @@ private struct TabItem: Decodable, Equatable {
 	let selectedIcon: String?
 	let badge: String?
 	let disabled: Bool?
+	let role: String?
 }
 
 /// TS から届く部品の値。
@@ -38,7 +39,37 @@ private struct TabPicture: Decodable {
 		pixels = try list.decode(Data.self)
 	}
 
-	/// 色を OS に任せる画像にする。
+	/// 見える画素がすべて同じ灰色 (黒と白を含む) かどうか。形だけの絵柄は色を OS に任せる。
+	private var isPlain: Bool {
+		var gray: Int?
+
+		for start in stride(from: 0, to: pixels.count, by: 4) {
+			let alpha = Int(pixels[start + 3])
+
+			// 薄い画素は丸めの誤差が大きいので、色の判定に使わない。
+			if alpha < 128 {
+				continue
+			}
+
+			let red = Int(pixels[start]) * 255 / alpha
+			let green = Int(pixels[start + 1]) * 255 / alpha
+			let blue = Int(pixels[start + 2]) * 255 / alpha
+
+			if max(red, green, blue) - min(red, green, blue) > 12 {
+				return false
+			}
+
+			if let first = gray, abs(red - first) > 24 {
+				return false
+			}
+
+			gray = gray ?? red
+		}
+
+		return true
+	}
+
+	/// 形だけの絵柄は色を OS に任せ、写真や色のある画像は元の色のまま出す画像にする。
 	var image: UIImage? {
 		guard width > 0, height > 0, pixels.count == width * height * 4,
 			let provider = CGDataProvider(data: pixels as CFData),
@@ -53,7 +84,7 @@ private struct TabPicture: Decodable {
 		}
 
 		return UIImage(cgImage: made, scale: CGFloat(scale), orientation: .up)
-			.withRenderingMode(.alwaysTemplate)
+			.withRenderingMode(isPlain ? .alwaysTemplate : .alwaysOriginal)
 	}
 }
 
@@ -124,8 +155,13 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 		height: iconHeight + ceil(textSize.height)
 	)
 
+	// 元の色で出す画像は塗り替えない。
+	let drawn = icon?.renderingMode == .alwaysOriginal
+		? icon
+		: icon?.withTintColor(color, renderingMode: .alwaysOriginal)
+
 	return UIGraphicsImageRenderer(size: size).image { _ in
-		icon?.withTintColor(color, renderingMode: .alwaysOriginal).draw(at: CGPoint(
+		drawn?.draw(at: CGPoint(
 			x: (size.width - iconSize.width) / 2,
 			y: (iconHeight - iconSize.height) / 2
 		))
@@ -167,21 +203,25 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 	/// iOS 26 は選んでいないタブの色の設定を使わないので、画像に色を付ける。
 	func image(_ index: Int) -> UIImage? {
 		let item = items[index]
-		let icon = picture(index)
+		// 検索のタブは、絵柄の指定がなければ虫眼鏡にする。
+		let icon = picture(index) ?? (item.role == "search" ? tabSymbol("magnifyingglass", label: item.label) : nil)
 
 		guard let color = inactiveTint else {
 			return icon
 		}
 
 		let chosen = item.value == selected
+		let colored = icon?.renderingMode == .alwaysOriginal
 
 		if !drawsLabels {
-			return chosen ? icon : icon?.withTintColor(color, renderingMode: .alwaysOriginal)
+			return chosen || colored ? icon : icon?.withTintColor(color, renderingMode: .alwaysOriginal)
 		}
 
 		// 選んだタブは `tint` に任せ、ほかは指定の色のまま出す。
-		let drawn = tabTitled(icon, item.label, color: chosen ? .black : color)
-			.withRenderingMode(chosen ? .alwaysTemplate : .alwaysOriginal)
+		// 元の色の画像は全体を塗れないので、選んだ見出しの色もここで決める。
+		let selectedColor: UIColor = colored ? tint.map { UIColor($0) } ?? .tintColor : .black
+		let drawn = tabTitled(icon, item.label, color: chosen ? selectedColor : color)
+			.withRenderingMode(chosen && !colored ? .alwaysTemplate : .alwaysOriginal)
 
 		drawn.accessibilityLabel = item.label
 
@@ -213,26 +253,53 @@ private struct TabsView: View {
 	@ObservedObject var model: TabModel
 
 	var body: some View {
-		TabView(selection: Binding(get: { model.selected }, set: { model.select($0) })) {
-			ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
-				Color.clear
-					.background(ClearBehind())
-					.tabItem {
-						if let image = model.image(index) {
-							Image(uiImage: image)
-						}
+		tabs
+			.tint(model.tint)
+			// 見出しの有無は、作り直さないと項目に反映されない。
+			.id("\(model.labels) \(model.drawsLabels)")
+	}
 
-						if model.labels && !model.drawsLabels {
-							Text(item.label)
-						}
+	private var selection: Binding<String> {
+		Binding(get: { model.selected }, set: { model.select($0) })
+	}
+
+	/// 検索のタブがあれば、iOS 18 以降は役割を付けた Tab にする。OS が検索タブを分けて置く。
+	@ViewBuilder private var tabs: some View {
+		if #available(iOS 18.0, *), model.items.contains(where: { $0.role == "search" }) {
+			TabView(selection: selection) {
+				ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
+					Tab(value: item.value, role: item.role == "search" ? .search : nil) {
+						content
+					} label: {
+						label(index, item)
 					}
 					.badge(item.badge.map { Text($0) })
-					.tag(item.value)
+				}
+			}
+		} else {
+			TabView(selection: selection) {
+				ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
+					content
+						.tabItem { label(index, item) }
+						.badge(item.badge.map { Text($0) })
+						.tag(item.value)
+				}
 			}
 		}
-		.tint(model.tint)
-		// 見出しの有無は、作り直さないと項目に反映されない。
-		.id("\(model.labels) \(model.drawsLabels)")
+	}
+
+	private var content: some View {
+		Color.clear.background(ClearBehind())
+	}
+
+	@ViewBuilder private func label(_ index: Int, _ item: TabItem) -> some View {
+		if let image = model.image(index) {
+			Image(uiImage: image)
+		}
+
+		if model.labels && !model.drawsLabels {
+			Text(item.label)
+		}
 	}
 }
 

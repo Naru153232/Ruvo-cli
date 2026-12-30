@@ -14,12 +14,19 @@
 		"allowImportingTsExtensions": true,
 		"paths": {
 			"ruvo": ["../../packages/ruvo/src/index.ts"],
-			"ruvo/*": ["../../packages/ruvo/src/*.ts", "../../packages/ruvo/src/core/*.ts", "../../packages/ruvo/src/components/*.ts", "../../packages/ruvo/src/navigation/*.ts", "../../packages/ruvo/src/markdown/*.ts", "../../packages/ruvo/src/i18n/*.ts", "../../packages/ruvo/src/data/*.ts", "../../packages/ruvo/src/device/*.ts"],
+			"ruvo/*": ["../../packages/ruvo/src/*.ts", "../../packages/ruvo/src/compat/*.ts", "../../packages/ruvo/src/core/*.ts", "../../packages/ruvo/src/components/*.ts", "../../packages/ruvo/src/navigation/*.ts", "../../packages/ruvo/src/markdown/*.ts", "../../packages/ruvo/src/i18n/*.ts", "../../packages/ruvo/src/data/*.ts", "../../packages/ruvo/src/device/*.ts"],
 			"react": ["../../packages/ruvo/src/react.ts"],
 			"react/jsx-runtime": ["../../packages/ruvo/src/jsx-runtime.ts"],
 			"preact": ["../../packages/ruvo/src/react.ts"],
 			"solid-js": ["../../packages/ruvo/src/solid.ts"],
-			"solid-js/web": ["../../packages/ruvo/src/solid.ts"]
+			"solid-js/web": ["../../packages/ruvo/src/solid.ts"],
+			"solid-js/store": ["../../packages/ruvo/src/solid-store.ts"],
+			"react-native": ["../../packages/ruvo/src/compat/react-native.ts"],
+			"react-native-safe-area-context": ["../../packages/ruvo/src/compat/compat-safe-area.ts"],
+			"react-native-svg": ["../../packages/ruvo/src/compat/compat-svg.ts"],
+			"@react-native-async-storage/async-storage": ["../../packages/ruvo/src/compat/compat-async-storage.ts"],
+			"expo-linear-gradient": ["../../packages/ruvo/src/compat/compat-linear-gradient.ts"],
+			"react-native-linear-gradient": ["../../packages/ruvo/src/compat/compat-linear-gradient.ts"]
 		}
 	},
 	"include": ["src", "ruvo.config.ts"]

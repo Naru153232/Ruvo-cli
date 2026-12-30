@@ -110,7 +110,7 @@ pub(crate) fn find(root: &Path, id: &str, program: &Program<'_>, scoping: &Scopi
 		WEB.iter().any(|(_, names)| names.contains(&name))
 			|| matches!(
 				name,
-				"Buffer" | "process" | "navigator" | "setImmediate" | "clearImmediate"
+				"Buffer" | "process" | "navigator" | "setImmediate" | "clearImmediate" | "__DEV__"
 			)
 	};
 
@@ -133,6 +133,11 @@ pub(crate) fn find(root: &Path, id: &str, program: &Program<'_>, scoping: &Scopi
 			.is_some_and(|count| *count > usage.checked.get(name).copied().unwrap_or(0))
 	};
 	let package = is_package(id);
+
+	// React Native の開発用の目印。Ruvo では配布用の分岐を選ぶ。
+	if counts.contains_key("__DEV__") {
+		globals.prelude.push_str("const __DEV__ = false;");
+	}
 
 	if package {
 		// Ruvo の Web ホストにも、部品が操作できる DOM はない。`typeof window` で処理を分ける

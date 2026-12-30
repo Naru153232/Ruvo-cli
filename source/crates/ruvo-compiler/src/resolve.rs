@@ -2,6 +2,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use oxc::span::{SourceType, UnknownExtension};
+
 use crate::assets::is_asset;
 use crate::{native_code, packages};
 
@@ -12,7 +14,7 @@ pub(crate) fn is_sdk(name: &str) -> bool {
 
 /// npm の部品が読む UI ライブラリの名前と、同じ機能を用意した SDK のモジュール。
 /// 本物が node_modules にあっても使わない。画面の作り方が違い、Ruvo では描けないため。
-const COMPATIBLE: [(&str, &str); 10] = [
+const COMPATIBLE: [(&str, &str); 18] = [
 	("react", "ruvo/react"),
 	("react/jsx-runtime", "ruvo/jsx-runtime"),
 	("react/jsx-dev-runtime", "ruvo/react"),
@@ -23,6 +25,20 @@ const COMPATIBLE: [(&str, &str); 10] = [
 	("solid-js", "ruvo/solid"),
 	("solid-js/web", "ruvo/solid"),
 	("solid-js/jsx-runtime", "ruvo/jsx-runtime"),
+	("solid-js/store", "ruvo/solid-store"),
+	("react-native", "ruvo/react-native"),
+	("react-native-web", "ruvo/react-native"),
+	("react-native-safe-area-context", "ruvo/compat-safe-area"),
+	("react-native-svg", "ruvo/compat-svg"),
+	(
+		"@react-native-async-storage/async-storage",
+		"ruvo/compat-async-storage",
+	),
+	("expo-linear-gradient", "ruvo/compat-linear-gradient"),
+	(
+		"react-native-linear-gradient",
+		"ruvo/compat-linear-gradient",
+	),
 ];
 
 /// 大きなファイルのうち、使う公開名だけを取り出したモジュールの id に付ける印。
@@ -38,6 +54,18 @@ pub(crate) fn file_of(id: &str) -> &str {
 const DATA: &str = ".json";
 
 const SCRIPTS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
+
+/// ファイルの構文の種類。React Native 向けのパッケージは `.js` にも JSX を書くので、
+/// JavaScript はどれも JSX を読めるようにする。
+pub(crate) fn source_type(id: &str) -> Result<SourceType, UnknownExtension> {
+	let source_type = SourceType::from_path(file_of(id))?.with_module(true);
+
+	Ok(if source_type.is_javascript() {
+		source_type.with_jsx(true)
+	} else {
+		source_type
+	})
+}
 
 /// CSS の id かどうか。
 pub(crate) fn is_css(id: &str) -> bool {
@@ -62,6 +90,13 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 		// `package.json` の `imports` に書いた、パッケージの中だけの名前。
 		if specifier.starts_with('#') {
 			return packages::internal(root, importer, specifier).and_then(supported_or_builtin);
+		}
+
+		// React Native の内部のファイルは Flow で書かれた実装で、Ruvo では使えない。
+		if specifier.starts_with("react-native/") {
+			return Err(format!(
+				"cannot import \"{specifier}\": React Native internals and native modules are not available in Ruvo. Import from \"react-native\" instead"
+			));
 		}
 
 		if specifier.starts_with('/') {
@@ -98,7 +133,11 @@ pub(crate) fn resolve(root: &Path, importer: &str, specifier: &str) -> Result<St
 	let base = join(folder, specifier)
 		.ok_or_else(|| format!("\"{specifier}\" points outside the project"))?;
 
-	if let Some(found) = probe(root, &base) {
+	let variant = crate::barrel::is_package(importer)
+		.then(|| packages::platform(root, &base))
+		.flatten();
+
+	if let Some(found) = variant.or_else(|| probe(root, &base)) {
 		if crate::barrel::is_package(importer)
 			&& let Some(replaced) = packages::replaced(root, importer, &found)
 		{

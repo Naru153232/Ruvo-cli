@@ -588,7 +588,11 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicE
 {} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} は秘密の値の名前に見えます。publicEnv の値はアプリを持つ人なら読めます
 publicEnv lists {} twice	publicEnv に {} が 2 回書かれています
 {} has no value. Set it in .env or the environment	{} の値がありません。.env か環境変数で指定してください
-{} is not listed in publicEnv in ruvo.config.ts	{} は ruvo.config.ts の publicEnv に登録されていません
+{} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} が ruvo.config.ts の publicEnv にも secretEnv にもありません
+Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	警告: 次の値はコードが import.meta.env で読むとアプリに埋め込まれ、アプリを持つ人なら読めます: {}
+secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	secretEnv の名前は A〜Z で始め、A〜Z、0〜9、_ だけを使い、RUVO_ で始めないでください
+secretEnv lists {} twice	secretEnv に {} が 2 回書かれています
+Import names from ruvo/env with { }	ruvo/env の名前は { } を使って import してください
 Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	使えるのは import.meta.env.RUVO_PUBLIC_NAME と直接書く形だけです
 The value of {} is not UTF-8	{} の値が UTF-8 ではありません
 The value of {} must be one line of at most 8 KiB	{} の値は 8 KiB 以下の 1 行にしてください

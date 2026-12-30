@@ -25,6 +25,8 @@ pub struct Layer {
 /// 画面全体の重ね方。
 pub struct Stacking<'a> {
 	tree: &'a Tree,
+	/// それだけを描くために、重ね合わせの範囲とみなす要素。
+	forced: Option<NodeId>,
 	/// 画面に固定した要素。キーは、描く範囲の中で代わりに位置を決める要素。
 	fixed: HashMap<NodeId, Vec<NodeId>>,
 	/// すべての要素より手前に出す要素。奥から並べる。
@@ -137,6 +139,7 @@ impl<'a> Stacking<'a> {
 	pub fn new(tree: &'a Tree) -> Self {
 		let mut stacking = Self {
 			tree,
+			forced: None,
 			fixed: HashMap::new(),
 			top: Vec::new(),
 			passed: HashSet::new(),
@@ -299,7 +302,12 @@ impl<'a> Stacking<'a> {
 
 	/// 重ね合わせの範囲を作る要素かを返す。
 	pub fn is_context(&self, id: NodeId) -> bool {
-		is_context(self.tree, &self.tree.nodes[&id])
+		self.forced == Some(id) || is_context(self.tree, &self.tree.nodes[&id])
+	}
+
+	/// `id` を重ね合わせの範囲とみなし、位置を指定した子孫もその中で描く。
+	pub fn force_context(&mut self, id: NodeId) {
+		self.forced = Some(id);
 	}
 
 	/// 範囲を作る要素 `id` の段を、奥から順に返す。`id` 自身の中身は、負の段と0以上の段の間に描く。

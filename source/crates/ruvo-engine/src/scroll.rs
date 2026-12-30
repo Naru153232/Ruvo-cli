@@ -5,6 +5,7 @@
 //! - 縦か横だけに動かす固定
 
 mod bars;
+mod native;
 mod options;
 mod overscroll;
 mod settle;
@@ -15,11 +16,12 @@ use ruvo_platform::{
 use serde_json::json;
 
 use crate::containing::scrollers;
-use crate::css::style::Overflow;
+use crate::css::style::{Overflow, Overscroll};
 use crate::engine::Engine;
 use crate::hit::{ScrollRange, hit, scroll_range};
 
 pub use bars::Bar;
+pub use native::NativePage;
 pub(crate) use options::dismisses_keyboard;
 use overscroll::Pull;
 pub(crate) use settle::paged;
@@ -290,6 +292,43 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.pull(target, rest);
 	}
 
+	/// `overscroll-behavior` の指定で、この向きの余りを外側に渡さない要素か。
+	fn contains_scroll(&self, id: NodeId, delta: Point) -> bool {
+		let style = &self.tree.nodes[&id].style.layout;
+		let range = self.user_range(id).size();
+
+		match delta.x.abs() > delta.y.abs() {
+			true => style.overscroll_x != Overscroll::Auto && range.x > 0.0,
+			false => style.overscroll_y != Overscroll::Auto && range.y > 0.0,
+		}
+	}
+
+	/// `delta` の動きが届く要素を、内側から順に返す。余りを渡さない要素で打ち切る。
+	pub(crate) fn scroll_chain(&self, target: NodeId, delta: Point) -> Vec<NodeId> {
+		let mut chain = Vec::new();
+
+		for id in scrollers(&self.tree, target) {
+			chain.push(id);
+
+			if self.contains_scroll(id, delta) {
+				break;
+			}
+		}
+
+		chain
+	}
+
+	/// `travel` の向きの指を、余りを渡さない要素が受け持つか。受け持つ指は、外側の引く操作に渡さない。
+	pub(crate) fn holds_scroll(&self, target: NodeId, travel: Point) -> bool {
+		(self.scroll_chain(target, travel).last())
+			.is_some_and(|id| self.contains_scroll(*id, travel))
+	}
+
+	/// [`Engine::holds_scroll`] を画面の位置で調べる。OS のシートを持つホストが使う。
+	pub fn holds_scroll_at(&self, point: Point, travel: Point) -> bool {
+		hit(&self.tree, point).is_some_and(|target| self.holds_scroll(target, travel))
+	}
+
 	/// ドラッグで動かす要素と向きを返す。動かせるものがなければ `None`。
 	///
 	/// 押した要素ではなく、スクロールする要素を返す。長い一覧では、動かしている間に押した行が消える。
@@ -302,7 +341,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		// 縦の一覧の上で横に動かしたときのように、この向きに動かない内側の要素は選ばない。
 		let is_scrollable = |id: &NodeId| axis.mask(self.pull_range(*id)) != Point::default();
-		let target = scrollers(&self.tree, target).find(is_scrollable)?;
+		let chain = self.scroll_chain(target, axis.mask(travel));
+		let target = chain.into_iter().find(is_scrollable)?;
+
+		// ホストに任せた要素は、指ではホストが動かす。
+		if Some(target) == self.native {
+			return None;
+		}
 
 		Some(Drag { target, axis })
 	}
@@ -322,7 +367,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// この向きに動かせる祖先があるかを返す。端より先へ引ける場合も含む。
 	fn can_scroll(&self, target: NodeId, delta: Point) -> bool {
-		let moves = scrollers(&self.tree, target).any(|id| {
+		let moves = self.scroll_chain(target, delta).into_iter().any(|id| {
 			let (new, _) = self.scroll_step(id, delta);
 
 			new != self.tree.nodes[&id].layout.scroll
@@ -380,7 +425,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 内側の要素から順にスクロールし、余りを外側に渡す。最後まで使わなかった量を返す。
 	fn scroll(&mut self, target: NodeId, mut delta: Point) -> Point {
-		for id in scrollers(&self.tree, target).collect::<Vec<_>>() {
+		for id in self.scroll_chain(target, delta) {
 			// `scroll` の通知を受けたアプリが、この祖先を消すことがある。
 			let Some(node) = self.tree.get(id) else {
 				break;
@@ -412,6 +457,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// スクロールの位置を変え、アプリに伝える。
 	fn set_scroll(&mut self, id: NodeId, scroll: Point) {
 		if let Some(node) = self.tree.get_mut(id) {
+			self.scrolled |= !node.is_text_field();
 			node.layout.scroll = scroll;
 			self.dirty = true;
 			self.show_bar(id);
@@ -641,7 +687,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			range.x * direction.x.abs() + range.y * direction.y.abs() > 0.0
 		};
-		let path: Vec<NodeId> = scrollers(&self.tree, start).filter(is_scrollable).collect();
+		let path: Vec<NodeId> = (self.scroll_chain(start, direction).into_iter())
+			.filter(is_scrollable)
+			.collect();
 		let moves = |id: &&NodeId| {
 			let (new, _) = self.scroll_step(**id, direction);
 

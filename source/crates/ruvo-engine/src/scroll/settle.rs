@@ -88,7 +88,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let fling = self.input.scrolling.fling.as_ref()?;
 
 		// 内側が端に着いていれば、動いているのは余りを受け取る外側になる。
-		scrollers(&self.tree, fling.target).find(|id| self.moves_by(*id, fling.velocity))
+		let chain = self.scroll_chain(fling.target, fling.velocity);
+
+		chain.into_iter().find(|id| self.moves_by(*id, fling.velocity))
 	}
 
 	/// この向きに、範囲の中で動けるかを返す。
@@ -382,7 +384,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		let fast = length(velocity) > FLING_STOP;
-		let chain: Vec<NodeId> = scrollers(&self.tree, target).collect();
+		let chain = self.scroll_chain(target, velocity);
 		// 離した後に動く要素。勢いがないか、どれも端に着いていれば、一番内側の動ける要素にする。
 		let lead = (chain.iter().copied())
 			.find(|id| fast && self.moves_by(*id, velocity))

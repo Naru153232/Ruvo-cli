@@ -51,6 +51,16 @@ export class Suspended extends Error {
 /** [`memo`] が作る部品。 */
 export type Memoized = { $$memo?: (before: any, next: any) => boolean };
 
+/** 関数ではない部品(クラス)が、呼べる関数への変換を持つための印。 */
+export type Adaptable = { $$adapt?: (type: any) => Component };
+
+/** 部品を、属性を渡して呼べる関数にする。関数の部品はそのまま返す。 */
+export function callable<P>(type: Component<P>): Component<P> {
+	const adapt = (type as Adaptable).$$adapt;
+
+	return adapt ? adapt(type) : type;
+}
+
 /** 属性ごとの値が、すべて同じ参照かを返す。 */
 function shallowEqual(before: Record<string, unknown>, next: Record<string, unknown>): boolean {
 	const names = Object.keys(next);
@@ -69,7 +79,7 @@ export function memo<P>(
 	component: Component<P>,
 	equal: (before: P, next: P) => boolean = shallowEqual as never,
 ): Component<P> {
-	const wrapper = (props: P): Child => component(props);
+	const wrapper = (props: P): Child => callable(component)(props);
 
 	// コードを保存しても state を引き継げるように、元の部品の識別子を使う。
 	Object.defineProperty(wrapper, "$$ruvo", {
@@ -661,7 +671,7 @@ export type ElementProps = { [name in SvgTag]: SvgProps } & {
 
 export declare namespace JSX {
 	type Element = VNode;
-	type ElementType = string | Component;
+	type ElementType = string | Component | (new (props: any) => { render(): unknown });
 	interface ElementChildrenAttribute {
 		children: {};
 	}

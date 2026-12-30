@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · **한국어** · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · [Русский](ru.md) · [Italiano](it.md) · [हिन्दी](hi.md) · [Bahasa Indonesia](id.md) · [Tiếng Việt](vi.md) · [ไทย](th.md) · [Türkçe](tr.md) · [العربية](ar.md)
 
-Ruvo CLI로 TypeScript, TSX, CSS 앱을 만들고 검사하고 실행하고 빌드합니다. 이 저장소에는 npm에 배포한 **0.1.24** 버전의 소스가 있습니다.
+Ruvo CLI로 TypeScript, TSX, CSS 앱을 만들고 검사하고 실행하고 빌드합니다. 이 저장소에는 npm에 배포한 **0.1.25** 버전의 소스가 있습니다.
 
 ## 앱 만들기
 
@@ -11,7 +11,7 @@ Ruvo CLI로 TypeScript, TSX, CSS 앱을 만들고 검사하고 실행하고 빌�
 - iOS와 macOS 앱에는 Xcode가 설치된 Mac이 필요합니다. Linux와 Windows 앱에는 각각 해당 OS가 필요합니다.
 
 ```sh
-npm install -g @ruvodev/cli@0.1.24
+npm install -g @ruvodev/cli@0.1.25
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ ruvo dev web
 
 ## 소스 구조
 
-- [cli/](../../cli/) — Node.js 실행 스크립트 · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.24)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.24)
+- [cli/](../../cli/) — Node.js 실행 스크립트 · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.25)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.25)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — CLI 명령과 앱 템플릿
 
 ## CLI 빌드

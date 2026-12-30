@@ -87,18 +87,36 @@ function readCarets(numbers) {
 function connectInput(host, canvas, textInput, selection) {
 	const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
 
-	watchPointer(canvas, {
+	const handlers = {
+		/** @param {import("./pointer-input.js").PointerInput} input 入力 */
 		onPointer: ({ phase, id, kind, x, y, button, modifiers, pressure, tiltX, tiltY }) => {
 			const pen = [pressure, tiltX, tiltY];
 
 			selection.handlePointer(kind, phase);
 			host.run("ruvo_pointer", phase, id, kind, x, y, button, modifiers, ...pen);
 		},
+		/** @param {import("./pointer-input.js").WheelInput} input 入力 */
 		onWheel: ({ x, y, deltaX, deltaY }) => {
 			host.run("ruvo_wheel", x, y, deltaX, deltaY);
 		},
 		isMenuUsed: () => host.run("ruvo_menu_used") !== 0,
-	}, host.signal);
+	};
+
+	watchPointer(canvas, handlers, host.signal);
+	// ブラウザのスクロールの面でも、同じ入力を受ける。座標は描画面の左上からのままにする。
+	watchPointer(host.native.root, {
+		...handlers,
+		onWheel: ({ x, y, deltaX, deltaY }) => {
+			// 内側に動かせる要素がなければ、ブラウザ標準のスクロールに任せる。
+			if (host.run("ruvo_native_wheel", x, y, deltaX, deltaY) === 0) {
+				return false;
+			}
+
+			host.run("ruvo_wheel", x, y, deltaX, deltaY);
+			return true;
+		},
+	}, host.signal, canvas);
+	host.native.watch((top) => host.run("ruvo_native_scroll", top), host.signal);
 	watchKeyboard((event, isDown) => {
 		const flags = [Number(isDown), Number(event.repeat), modifierBits(event)];
 

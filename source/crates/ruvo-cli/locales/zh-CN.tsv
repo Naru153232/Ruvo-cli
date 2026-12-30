@@ -585,7 +585,11 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicE
 {} looks like the name of a secret. Anyone who has the app can read publicEnv values	{} 看起来是机密信息的名称。任何拿到应用的人都能读取 publicEnv 的值
 publicEnv lists {} twice	publicEnv 中 {} 出现了两次
 {} has no value. Set it in .env or the environment	{} 没有值。请在 .env 或环境变量中设置
-{} is not listed in publicEnv in ruvo.config.ts	{} 未在 ruvo.config.ts 的 publicEnv 中登记
+{} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} 未列在 ruvo.config.ts 的 publicEnv 或 secretEnv 中
+Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	警告：如果代码用 import.meta.env 读取以下变量，任何拿到应用的人都能读取它们的值：{}
+secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	secretEnv 的名称必须以 A 到 Z 开头，只能使用 A 到 Z、0 到 9 或 _，且不能以 RUVO_ 开头
+secretEnv lists {} twice	secretEnv 中 {} 出现了两次
+Import names from ruvo/env with { }	请用 { } 从 ruvo/env 导入名称
 Only import.meta.env.RUVO_PUBLIC_NAME written directly is supported	只支持直接写作 import.meta.env.RUVO_PUBLIC_NAME 的形式
 The value of {} is not UTF-8	{} 的值不是 UTF-8
 The value of {} must be one line of at most 8 KiB	{} 的值必须是不超过 8 KiB 的单行文本

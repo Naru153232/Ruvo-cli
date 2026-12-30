@@ -16,7 +16,7 @@ use objc2_ui_kit::{
 	UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{
-	Control, ControlEvent, ControlKind, NodeId, Overlay, OverlayContent, PointerPhase,
+	Control, ControlEvent, ControlKind, NodeId, Overlay, OverlayContent, Point, PointerPhase,
 };
 
 use super::controller::RootController;
@@ -499,6 +499,26 @@ impl RootController {
 
 		// SAFETY: 上で UIPanGestureRecognizer だと確かめた。ビューの座標の速さを返す。
 		let velocity: CGPoint = unsafe { msg_send![recognizer, velocityInView: &**canvas] };
+		// SAFETY: 同じ認識器の、描画面の座標の位置を返す。
+		let at: CGPoint = unsafe { msg_send![recognizer, locationInView: &**canvas] };
+		let at = Point {
+			x: at.x as f32,
+			y: at.y as f32,
+		};
+		// スクロールの移動量は、指の動きと逆の向き。
+		let travel = Point {
+			x: -velocity.x as f32,
+			y: -velocity.y as f32,
+		};
+		// 回す一覧などの上の指は、シートではなく中身の操作にする。
+		let held = (self.ivars().host.try_borrow().ok()).is_some_and(|host| {
+			(host.as_ref()).is_some_and(|host| host.engine.holds_scroll_at(at, travel))
+		});
+
+		if held {
+			return Some(false);
+		}
+
 		let list = heights(&sheet.control);
 		let tallest = list.iter().copied().fold(0.0, f64::max);
 		let at_top = list

@@ -19,6 +19,22 @@ unsafe extern "C" {
 	pub fn diagnostic(text: *const u8, len: usize);
 	/// 読み上げ要素の一覧をブラウザへ渡す。
 	pub fn semantics(text: *const u8, len: usize);
+	/// 読み上げ情報の更新を、スクロールが落ち着いた後に頼み直す。
+	pub fn semantics_later();
+	/// ブラウザのスクロールの枠と中身の位置を渡す。
+	pub fn native_layout(
+		x: f32,
+		y: f32,
+		width: f32,
+		view: f32,
+		height: f32,
+		top: f32,
+		margin: f32,
+	);
+	/// ブラウザのスクロールを外す。
+	pub fn native_end();
+	/// 描画の命令の先を選ぶ。
+	pub fn draw_target(target: u32);
 	/// ポインターの表示を変更する。
 	pub fn set_cursor(name: *const u8, len: usize);
 	/// クリップボードにテキストを書き込む。

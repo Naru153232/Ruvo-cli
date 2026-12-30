@@ -143,6 +143,11 @@ export interface Config {
 	 */
 	publicEnv?: readonly `RUVO_PUBLIC_${string}`[];
 	/**
+	 * 省略できる。`.env` の値は、登録しなくても `import.meta.env.名前` で使える。書くと、使える名前を
+	 * publicEnv とここに書いたものに限る。**コードが読んだ値は、アプリを持つ人なら取り出せる。**
+	 */
+	secretEnv?: readonly string[];
+	/**
 	 * 暗号化しない `http://` と `ws://` の通信を許す。省略時は false で、`https://` と `wss://` だけを使える。
 	 * 内容は途中で読まれたり書き換えられたりするので、LAN の機器など、https を使えない相手がある場合だけ指定する。
 	 */
