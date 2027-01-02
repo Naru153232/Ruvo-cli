@@ -26,7 +26,7 @@ export type Engine = {
 		menu?: boolean;
 		/** OS の警告、操作の一覧、メニューのうち、使える種類。 */
 		dialogs?: Readonly<{
-			alert: boolean; sheet: boolean; menu: boolean; date?: boolean; time?: boolean;
+			alert: boolean; sheet: boolean; menu: boolean; date?: boolean; time?: boolean; month?: boolean;
 			/** 時刻の選択で、分の刻みを指定できる。 */
 			steps?: boolean;
 			color?: boolean;
