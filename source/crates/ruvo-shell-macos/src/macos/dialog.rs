@@ -40,6 +40,7 @@ pub const SUPPORT: DialogSupport = DialogSupport {
 	menu: true,
 	date: true,
 	time: true,
+	month: false,
 	steps: false,
 	color: true,
 };

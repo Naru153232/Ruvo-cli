@@ -59,9 +59,63 @@ fn dev_version(source: &Path) -> String {
 	}
 }
 
+/// rustup が選択中の版を返せないときは、pull 後の固定版を使う。
+fn pinned_channel(source: &Path) -> Option<String> {
+	let text = fs::read_to_string(source.join("rust-toolchain.toml")).ok()?;
+	let mut toolchain = false;
+	for line in text.lines().map(str::trim) {
+		if line.starts_with('[') {
+			toolchain = line == "[toolchain]";
+		} else if toolchain
+			&& let Some((key, value)) = line.split_once('=')
+			&& key.trim() == "channel"
+		{
+			let (channel, _) = value.trim_start().strip_prefix('"')?.split_once('"')?;
+			return (!channel.is_empty()).then(|| channel.to_owned());
+		}
+	}
+	None
+}
+
+/// rustup を経由しない cargo には選択子を渡さない。
+fn cargo_selector(source: &Path, name: &str) -> Option<String> {
+	let selector = format!("+{name}");
+	let probe = Command::new("cargo")
+		.arg(&selector)
+		.arg("--version")
+		.current_dir(source)
+		.output()
+		.ok()?;
+	probe.status.success().then_some(selector)
+}
+
+/// rustup の指定を優先し、ホスト名付きの指定が使えない場合も固定版を試す。
+fn cargo_toolchain(source: &Path) -> Option<String> {
+	let active = Command::new("rustup")
+		.args(["show", "active-toolchain"])
+		.current_dir(source)
+		.output()
+		.ok()
+		.filter(|active| active.status.success())
+		.and_then(|active| String::from_utf8(active.stdout).ok());
+	let name = active
+		.as_deref()
+		.and_then(|text| text.split_whitespace().next());
+	if let Some(selector) = name.and_then(|version| cargo_selector(source, version)) {
+		return Some(selector);
+	}
+
+	let channel = pinned_channel(source)?;
+	if name == Some(channel.as_str()) {
+		return None;
+	}
+	cargo_selector(source, &channel)
+}
+
 /// クローンのソースから本体を入れる。`extra` は cargo への追加の指定。
 fn install(source: &Path, dev: &str, extra: &[&str]) -> Result<()> {
 	let status = Command::new("cargo")
+		.args(cargo_toolchain(source))
 		.args(["install", "--locked", "--path", "crates/ruvo-cli"])
 		.args(extra)
 		.env("RUVO_DEV_VERSION", dev)

@@ -2,12 +2,12 @@
 
 use ruvo_platform::{ControlKind, Overlay, OverlayContent};
 
-/// ガラスとタブバーの影、ボタンを押したときの広がりやフォーカスを四角く切らない。
+/// ガラス、タブバー、ツールバーの影、ボタンを押したときの広がりやフォーカスを四角く切らない。
 /// スクロールなどで枠の一部が隠れたときは切り抜く。ほかの部品は作成時の設定を保つ。
 pub fn clip_shadow(overlay: &Overlay) -> Option<bool> {
 	let shadowed = match &overlay.content {
 		OverlayContent::Glass { .. } => true,
-		OverlayContent::Native { module, .. } => module == "tabBar",
+		OverlayContent::Native { module, .. } => module == "tabBar" || module == "toolbar",
 		OverlayContent::Control(control) => control.kind == ControlKind::Button,
 		OverlayContent::Video { .. } => false,
 	};

@@ -98,6 +98,8 @@ export const Button: Component<ButtonProps> = ({ title, color, ...props }) => {
 		children: props.children ?? title,
 	});
 };
+// iOS の `Toolbar` が、OS の帯に置けるボタンと見分ける。
+Object.assign(Button, { $$bar: "button" });
 /** 1行の入力欄。入力は `onChange` の `event.value` で受け取る。 */
 export const Input = "input" as unknown as Component<ElementProps["input"]>;
 /** 複数行の入力欄。入力は `onChange` の `event.value` で受け取る。 */

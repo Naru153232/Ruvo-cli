@@ -51,8 +51,9 @@ const MODULES: [(&str, &[&str], &str); 14] = [
 /// 画面に重ねる部品の名前、Swift のファイル、部品を作る型の名前。
 ///
 /// 手続きも持つものは [`MODULES`] にもあり、同じファイルに両方の型を書く。
-const VIEWS: [(&str, &str, &str); 6] = [
+const VIEWS: [(&str, &str, &str); 7] = [
 	("tabBar", "TabBar.swift", "RuvoTabBarBox"),
+	("toolbar", "Toolbar.swift", "RuvoToolbarBox"),
 	("symbol", "Symbol.swift", "RuvoSymbolBox"),
 	("webView", "WebView.swift", "RuvoWebViewBox"),
 	("map", "Map.swift", "RuvoMapBox"),
@@ -79,8 +80,9 @@ const MACOS: [&str; 7] = [
 /// 開発用のアプリにも入れる機能。
 ///
 /// ほかの機能は、Info.plist の申告、利用目的の説明、開発者ごとの権限のどれかが要る。
-const DEVELOPMENT: [&str; 8] = [
+const DEVELOPMENT: [&str; 9] = [
 	"tabBar",
+	"toolbar",
 	"symbol",
 	"webView",
 	"map",

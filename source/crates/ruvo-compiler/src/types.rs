@@ -59,6 +59,8 @@ pub struct NativeModules {
 	pub push: bool,
 	/// OS 標準のタブバー。
 	pub tab_bar: bool,
+	/// OS 標準のツールバー。
+	pub toolbar: bool,
 	/// ガラスの板。
 	/// SF Symbols の絵柄。
 	pub symbol: bool,
@@ -104,7 +106,7 @@ impl NativeFeatures {
 
 impl NativeModules {
 	/// SDK のモジュール名と、ホストの機能名の対応。
-	pub const SDK: [(&'static str, &'static str); 17] = [
+	pub const SDK: [(&'static str, &'static str); 18] = [
 		("ruvo/contacts", "contacts"),
 		("ruvo/calendar", "calendar"),
 		("ruvo/photos", "photos"),
@@ -122,6 +124,7 @@ impl NativeModules {
 		("ruvo/pdf-view", "pdf"),
 		("ruvo/preview", "quickLook"),
 		("ruvo/apple-sign-in", "appleSignIn"),
+		("ruvo/toolbar", "toolbar"),
 	];
 
 	/// SDK のモジュールを使うなら、その機能を有効にする。
@@ -153,6 +156,7 @@ impl NativeModules {
 			"system" => &mut self.system,
 			"background" => &mut self.background,
 			"tabBar" => &mut self.tab_bar,
+			"toolbar" => &mut self.toolbar,
 			"symbol" => &mut self.symbol,
 			"webView" => &mut self.web_view,
 			"map" => &mut self.map,
@@ -183,6 +187,7 @@ impl NativeModules {
 			self.pdf,
 			self.quick_look,
 			self.apple_sign_in,
+			self.toolbar,
 		];
 
 		Self::SDK

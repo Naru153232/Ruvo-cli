@@ -13,6 +13,8 @@ pub enum DialogKind {
 	Date,
 	/// 時刻の選択。答えの文字は `HH:MM`。
 	Time,
+	/// 年と月の選択。答えの文字は `YYYY-MM`。
+	Month,
 	/// 色の選択。最初の値は `input` の `value`。値も答えの文字も `#rrggbbaa`。
 	Color,
 }
@@ -88,6 +90,21 @@ pub fn parse_date(text: &str) -> Option<i64> {
 	(format_date(seconds) == format!("{year:04}-{month:02}-{day:02}")).then_some(seconds)
 }
 
+/// `YYYY-MM` を、その月の初日の秒数にする。
+#[must_use]
+pub fn parse_month(text: &str) -> Option<i64> {
+	parse_date(&format!("{text}-01"))
+}
+
+/// 秒数を `YYYY-MM` にする。
+#[must_use]
+pub fn format_month(seconds: i64) -> String {
+	let mut text = format_date(seconds);
+
+	text.truncate(7);
+	text
+}
+
 /// `HH:MM` を秒数にする。
 #[must_use]
 pub fn parse_time(text: &str) -> Option<i64> {
@@ -160,10 +177,10 @@ impl DialogRequest {
 	/// 選んだ日付か時刻を、答えの文字にする。
 	#[must_use]
 	pub fn moment_text(kind: DialogKind, seconds: i64) -> String {
-		if kind == DialogKind::Time {
-			format_time(seconds)
-		} else {
-			format_date(seconds)
+		match kind {
+			DialogKind::Time => format_time(seconds),
+			DialogKind::Month => format_month(seconds),
+			_ => format_date(seconds),
 		}
 	}
 }
@@ -185,6 +202,7 @@ pub struct DialogSupport {
 	pub menu: bool,
 	pub date: bool,
 	pub time: bool,
+	pub month: bool,
 	pub color: bool,
 	/// 時刻の選択で、分の刻みを指定できる。
 	pub steps: bool,

@@ -47,3 +47,6 @@ export const SymbolView: Component<SymbolViewProps> = (props) => {
 			: fallback,
 	});
 };
+
+// iOS の `Toolbar` が、OS の帯の絵柄にできる部品と見分ける。
+Object.assign(SymbolView, { $$bar: "symbol" });

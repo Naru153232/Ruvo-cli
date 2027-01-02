@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · **繁體中文** · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · [Русский](ru.md) · [Italiano](it.md) · [हिन्दी](hi.md) · [Bahasa Indonesia](id.md) · [Tiếng Việt](vi.md) · [ไทย](th.md) · [Türkçe](tr.md) · [العربية](ar.md)
 
-使用 Ruvo CLI 建立、檢查、執行及建置 TypeScript、TSX 和 CSS 應用程式。此儲存庫收錄了 npm 上發布的 **0.1.26** 版原始碼。
+使用 Ruvo CLI 建立、檢查、執行及建置 TypeScript、TSX 和 CSS 應用程式。此儲存庫收錄了 npm 上發布的 **0.1.27** 版原始碼。
 
 ## 建立應用程式
 
@@ -11,7 +11,7 @@
 - iOS 與 macOS 應用程式需要安裝 Xcode 的 Mac。Linux 與 Windows 應用程式需要各自對應的作業系統。
 
 ```sh
-npm install -g @ruvodev/cli@0.1.26
+npm install -g @ruvodev/cli@0.1.27
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ ruvo dev web
 
 ## 原始碼目錄
 
-- [cli/](../../cli/) — Node.js 啟動指令碼 · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.26)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.26)
+- [cli/](../../cli/) — Node.js 啟動指令碼 · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.27)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.27)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — CLI 指令與應用程式範本
 
 ## 建置 CLI

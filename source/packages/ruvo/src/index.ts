@@ -110,9 +110,10 @@ export { Accordion, Avatar, Badge, Card, Chip, FloatingButton, SearchBar } from 
 export type {
 	AccordionProps, AvatarProps, BadgeProps, ChipProps, FloatingButtonProps, SearchBarProps,
 } from "ruvo/display";
-export { DatePicker, Select, Tabs, TimePicker } from "ruvo/picker";
+export { DatePicker, MonthPicker, Select, Tabs, TimePicker } from "ruvo/picker";
 export type {
 	DatePickerProps,
+	MonthPickerProps,
 	Option,
 	SelectProps,
 	TabsProps,

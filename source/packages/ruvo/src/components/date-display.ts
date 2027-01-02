@@ -50,7 +50,7 @@ export type ListPart = keyof typeof LIST_PARTS;
 export type PickerDisplay = "compact" | "graphical" | "wheel" | "field";
 
 export type DateDisplayProps = ViewProps & {
-	mode: "date" | "time" | "datetime";
+	mode: "date" | "time" | "datetime" | "month";
 	display: PickerDisplay;
 	value: string | undefined;
 	/** 日付の範囲。`mode` と同じ形の文字。 */
@@ -74,7 +74,8 @@ const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 /** 値を日と時と分に分ける。欠けている部分は今日と 0 時にする。 */
 function split(mode: DateDisplayProps["mode"], value: string | undefined): Parts {
 	const [first = "", second = ""] = (value ?? "").split("T");
-	const day = mode !== "time" && isDay(first) ? first : dayText(new Date())!;
+	const full = mode === "month" ? `${first}-01` : first;
+	const day = mode !== "time" && isDay(full) ? full : dayText(new Date())!;
 	const time = TIME.exec(mode === "time" ? first : second);
 
 	return { day, hour: time?.[1] ?? "00", minute: time?.[2] ?? "00" };
@@ -91,7 +92,7 @@ function numbers(from: number, to: number, width: number, step = 1): string[] {
 	return list;
 }
 
-/** 年、月、日の回す一覧。 */
+/** 年、月、日の回す一覧。`month` では日を出さない。 */
 function dateWheels(props: DateDisplayProps, day: string, pick: (day: string) => void): VNode {
 	const { min, max, minYear, maxYear, disabled } = props;
 	const current = new Date().getFullYear();
@@ -100,9 +101,11 @@ function dateWheels(props: DateDisplayProps, day: string, pick: (day: string) =>
 	const first = Math.max(minYear ?? lowest ?? current - 100, lowest ?? 1);
 	const last = Math.max(Math.min(maxYear ?? highest ?? current + 10, highest ?? 9999), first);
 	const [year = "", month = "", date = ""] = day.split("-");
+	// 年月をその場で回すときは、OS の輪も使う。開いた面の中は Ruvo が描く。
+	const native = props.mode === "month" && props.display === "wheel" ? props.native : false;
 	const wheel = (name: string, options: string[], value: string, set: (value: string) => void) =>
 		jsx(WheelPicker, {
-			options, value, disabled, native: false, onChange: set, "aria-label": name, ruvoInherit: true,
+			options, value, disabled, native, onChange: set, "aria-label": name, ruvoInherit: true,
 		}, name);
 
 	return jsx("view", {
@@ -114,9 +117,10 @@ function dateWheels(props: DateDisplayProps, day: string, pick: (day: string) =>
 			wheel("MM", numbers(1, 12, 2), month, (next) => {
 				pick(addMonths(day, Number(next) - Number(month)));
 			}),
-			wheel("DD", numbers(1, monthLength(Number(year), Number(month) - 1), 2), date, (next) => {
-				pick(`${year}-${month}-${next}`);
-			}),
+			props.mode === "month" ? null : wheel(
+				"DD", numbers(1, monthLength(Number(year), Number(month) - 1), 2), date,
+				(next) => pick(`${year}-${month}-${next}`),
+			),
 		],
 	});
 }
@@ -152,13 +156,16 @@ function body(props: DateDisplayProps, wheels: boolean): VNode {
 	const at = split(mode, value);
 	const emit = (next: Parts): void => {
 		const time = `${next.hour}:${next.minute}`;
-		const text = mode === "date" ? next.day : mode === "time" ? time : `${next.day}T${time}`;
+		const text = mode === "date" ? next.day
+			: mode === "month" ? next.day.slice(0, 7)
+			: mode === "time" ? time : `${next.day}T${time}`;
 		const early = min !== undefined && text < min ? min : text;
 
 		change(max !== undefined && early > max ? max : early);
 	};
 	const pickDay = (day: string) => emit({ ...at, day });
-	const calendar = mode === "time" ? null : wheels ? dateWheels(props, at.day, pickDay) : jsx(
+	const spinning = wheels || mode === "month";
+	const calendar = mode === "time" ? null : spinning ? dateWheels(props, at.day, pickDay) : jsx(
 		MonthGrid,
 		{
 			selected: value === undefined ? [] : [at.day],
@@ -171,15 +178,18 @@ function body(props: DateDisplayProps, wheels: boolean): VNode {
 
 	return jsx("view", {
 		class: "ruvo-date-body",
-		children: [calendar, mode === "date" ? null : timeWheels(props, at, emit)],
+		children: [
+			calendar, mode === "date" || mode === "month" ? null : timeWheels(props, at, emit),
+		],
 	});
 }
 
 /** 言語に合わせた値の書き方。Intl のない環境では値のまま。 */
 function shown(mode: DateDisplayProps["mode"], value: string): string {
-	const moment = new Date(
-		mode === "time" ? `1970-01-01T${value}Z` : `${value}${mode === "date" ? "T00:00" : ""}Z`,
-	);
+	const full = mode === "time" ? `1970-01-01T${value}`
+		: mode === "date" ? `${value}T00:00`
+		: mode === "month" ? `${value}-01T00:00` : value;
+	const moment = new Date(`${full}Z`);
 
 	if (typeof Intl === "undefined" || !Intl.DateTimeFormat || Number.isNaN(moment.getTime())) {
 		return value;
@@ -187,6 +197,7 @@ function shown(mode: DateDisplayProps["mode"], value: string): string {
 
 	const options: Intl.DateTimeFormatOptions = mode === "date"
 		? { dateStyle: "medium" }
+		: mode === "month" ? { year: "numeric", month: "long" }
 		: mode === "time" ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" };
 
 	return new Intl.DateTimeFormat(systemLocale(), {
@@ -201,7 +212,8 @@ const CompactBody: Component<DateDisplayProps> = (props) => body(props, props.mo
 const Compact: Component<DateDisplayProps> = (props) => {
 	const { mode, value, disabled } = props;
 	const [open, setOpen] = useState(false);
-	const hint = mode === "date" ? "YYYY-MM-DD" : mode === "time" ? "HH:mm" : "YYYY-MM-DD HH:mm";
+	const hint = mode === "date" ? "YYYY-MM-DD" : mode === "month" ? "YYYY-MM"
+		: mode === "time" ? "HH:mm" : "YYYY-MM-DD HH:mm";
 	const text = value === undefined ? undefined : shown(mode, value);
 
 	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
@@ -235,7 +247,8 @@ export const DateDisplay: Component<DateDisplayProps> = (props) => {
 		mode, display, value, min, max, step, minYear, maxYear, disabled, native, change, plain,
 		class: given, className, style, ...rest
 	} = props;
-	const system = nativeControl(native, mode, {
+	// 年月には埋め込む OS の部品がない。中の輪が OS の部品を使う。
+	const system = nativeControl(mode === "month" ? false : native, mode === "month" ? "date" : mode, {
 		variant: display,
 		text: value ?? "",
 		min,

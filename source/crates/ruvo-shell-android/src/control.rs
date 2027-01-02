@@ -145,7 +145,8 @@ pub fn dialog(request: &DialogRequest) -> String {
 		"id": request.id,
 		"kind": match request.kind {
 			DialogKind::Menu => "menu",
-			DialogKind::Date => "date",
+			// 年月の OS の画面はないと答えるので、依頼は届かない。
+			DialogKind::Date | DialogKind::Month => "date",
 			DialogKind::Time => "time",
 			DialogKind::Color => "color",
 			DialogKind::Alert | DialogKind::Sheet => "alert",

@@ -48,3 +48,6 @@ export const SystemButton: Component<SystemButtonProps> = (props) => {
 		children: title,
 	});
 };
+
+// iOS の `Toolbar` が、OS の帯に置けるボタンと見分ける。
+Object.assign(SystemButton, { $$bar: "system" });

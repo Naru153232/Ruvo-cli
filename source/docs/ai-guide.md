@@ -96,6 +96,7 @@ export default function App(): JSXElement {
 | `SystemButton` `PasteButton` | `title` `variant` `destructive` `onPress` / `onPaste(text)` |
 | `Tabs` | 非推奨 (次の版で削除)。`Tab.View` と `Tab.Item` を使う |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
+| `MonthPicker` | 年月を回して選ぶ。`value`（`YYYY-MM`） `onChange(next)` `minimumDate` `maximumDate` `minYear` `maxYear` `display="compact" \| "wheel"` |
 | `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
 | `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く。iOS と Android の長押しは要素のプレビューを浮かせる (iOS は OS のメニュー。`preview` で中身を変更、`false` でプレビューなし)。dropdown と `MenuButton` の位置は `placement` (既定 `auto`) |
@@ -108,7 +109,7 @@ export default function App(): JSXElement {
 | `Label` `Link` | `icon` `title` / `href` `title` `onError`（押すと URL を開く文字） |
 | `ShareLink`（`ruvo/share-link`） | `url` `text` `title` `onShared` `onError`（共有画面を開くボタン） |
 | `FormSection` `LabeledContent` `GroupBox` | `title` `footer`（設定画面の面） / `label` `value` / 見出しと枠 |
-| `Toolbar` `ControlGroup` `EmptyState` | `leading` `title` `trailing` `bottom` / ボタンをまとめる枠 / `icon` `title` `description` `actions` |
+| `Toolbar` `ControlGroup` `EmptyState` | `leading` `title` `trailing` `bottom`（iOS はボタンだけの帯を OS の標準の部品にする。`native={false}` で Ruvo が描く） / ボタンをまとめる枠 / `icon` `title` `description` `actions` |
 | `TreeView` | `data`（`{ id, label, icon, children }`） `expanded` `onExpandedChange` `selected` `onSelect` |
 | `DataTable` | `columns`（`{ key, title, width, align, sortable, render }`） `data` `keyExtractor` `sort` `onSortChange` `selected` `onSelectionChange` |
 | `SplitView` | `sidebar` `content` `detail` `inspector` `column` `onColumnChange` `resizable`（広い画面は並べ、狭い画面は1欄） |

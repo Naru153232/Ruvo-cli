@@ -65,6 +65,7 @@ pub fn support() -> DialogSupport {
 		menu: ready,
 		date: ready,
 		time: ready,
+		month: false,
 		color: ready,
 		steps: false,
 	}

@@ -20,7 +20,7 @@ const MAX_VIEW = 1024 * 1024;
 /** ホストが知らせる、使える機能の名前。 */
 export type NativeModuleName =
 	| "contacts" | "calendar" | "photos" | "motion" | "liveActivities" | "purchases" | "review"
-	| "system" | "background" | "push" | "tabBar" | "symbol"
+	| "system" | "background" | "push" | "tabBar" | "toolbar" | "symbol"
 	| "webView" | "map" | "pdf" | "quickLook" | "appleSignIn"
 	| "windows" | "mac";
 

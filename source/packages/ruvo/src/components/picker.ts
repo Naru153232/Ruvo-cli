@@ -90,6 +90,24 @@ export type DatePickerProps = ViewProps & {
 	display?: PickerDisplay;
 } & Parts<CalendarPart | PopupPart | ListPart>;
 
+export type MonthPickerProps = ViewProps & {
+	/** `YYYY-MM`。 */
+	value?: string;
+	onChange?: (value: string) => void;
+	/** `onChange` と同じ。 */
+	onValueChange?: (value: string) => void;
+	minYear?: number;
+	maxYear?: number;
+	/** 選べる最初と最後の月。`YYYY-MM`、`YYYY-MM-DD`、`Date` のどれか。 */
+	minimumDate?: string | Date;
+	maximumDate?: string | Date;
+	disabled?: boolean;
+	/** `false` で、OS の部品があっても Ruvo が描く。 */
+	native?: boolean;
+	/** `compact` は押すと回す一覧を開く欄、`wheel` はその場の回す一覧。 */
+	display?: "compact" | "wheel";
+} & Parts<PopupPart>;
+
 /** 既定のクラスをアプリのクラスの前に付けて View を作る。 */
 function view(name: string, props: ViewProps): VNode {
 	const { class: given, className, ...rest } = props;
@@ -304,20 +322,24 @@ function part(
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** 言語に合わせた書き方にする。Intl のない環境では、値をそのまま見せる。 */
-function momentText(kind: "date" | "time", value: string): string {
-	const moment = new Date(kind === "date" ? `${value}T00:00:00Z` : `1970-01-01T${value}:00Z`);
+function momentText(kind: "date" | "time" | "month", value: string): string {
+	const moment = new Date(kind === "date" ? `${value}T00:00:00Z`
+		: kind === "month" ? `${value}-01T00:00:00Z` : `1970-01-01T${value}:00Z`);
 
 	if (typeof Intl === "undefined" || !Intl.DateTimeFormat || Number.isNaN(moment.getTime())) {
 		return value;
 	}
 
-	return new Intl.DateTimeFormat(systemLocale(), kind === "date"
-		? { dateStyle: "medium", timeZone: "UTC" }
-		: { timeStyle: "short", timeZone: "UTC" }).format(moment);
+	const options: Intl.DateTimeFormatOptions = kind === "date" ? { dateStyle: "medium" }
+		: kind === "month" ? { year: "numeric", month: "long" } : { timeStyle: "short" };
+
+	return new Intl.DateTimeFormat(systemLocale(), {
+		...options, calendar: "gregory", timeZone: "UTC",
+	}).format(moment);
 }
 
 type MomentProps = ViewProps & {
-	kind: "date" | "time";
+	kind: "date" | "time" | "month";
 	value: string | undefined;
 	/** 値がないときに、選択画面で最初に選んでおく値。 */
 	initial: string;
@@ -544,13 +566,53 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 	return view("ruvo-picker", { ...rest, children });
 };
 
+/** `YYYY-MM-DD` や `Date` の指定を `YYYY-MM` にそろえる。 */
+function monthText(value: string | Date | undefined): string | undefined {
+	return dayText(value)?.slice(0, 7);
+}
+
+/** 年と月を回して選ぶ。 */
+export const MonthPicker: Component<MonthPickerProps> = (props) => {
+	const {
+		value, onChange, onValueChange, minYear, maxYear, minimumDate, maximumDate, native,
+		disabled, display, ...rest
+	} = props;
+	const min = monthText(minimumDate)
+		?? (minYear === undefined ? undefined : `${String(minYear).padStart(4, "0")}-01`);
+	const max = monthText(maximumDate)
+		?? (maxYear === undefined ? undefined : `${String(maxYear).padStart(4, "0")}-12`);
+	/** 選べる期間に収めて知らせる。`YYYY-MM` は文字の順が月の順になる。 */
+	const change = (next: string): void => {
+		const early = min !== undefined && next < min ? min : next;
+		const inside = max !== undefined && early > max ? max : early;
+
+		onChange?.(inside);
+		onValueChange?.(inside);
+	};
+	const valid = value === undefined || isDay(`${value}-01`);
+	const ordered = min === undefined || max === undefined || min <= max;
+
+	// 見せ方の指定がなく、OS の年月の画面があれば、`TimePicker` と同じく下から出す。
+	if (display === undefined && native !== false && hasDialog("month") && valid && ordered) {
+		return jsx(MomentField, {
+			...rest, kind: "month", value, initial: monthText(new Date())!, min, max,
+			hint: "YYYY-MM", disabled, change,
+		});
+	}
+
+	return jsx(DateDisplay, {
+		...rest, ruvoInherit: true, mode: "month", display: display ?? "compact", value,
+		minYear, maxYear, min, max, native, disabled, change,
+	});
+};
+
 /** iOS では開く欄を Ruvo が描き、選択画面だけを UIKit に任せられる。 */
 export function keepPickerDialog(props: VNode["props"], parts: readonly string[]): boolean {
 	if (Platform.os !== "ios" || props.display !== undefined) {
 		return false;
 	}
 
-	if (!hasDialog("date") && !hasDialog("time")) {
+	if (!hasDialog("date") && !hasDialog("time") && !hasDialog("month")) {
 		return false;
 	}
 
@@ -570,3 +632,4 @@ withParts(TimePicker, { ...POPUP_PARTS, ...LIST_PARTS }, true, keepPickerDialog)
 withParts(DatePicker, {
 	...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS,
 }, true, keepPickerDialog);
+withParts(MonthPicker, { ...POPUP_PARTS }, true, keepPickerDialog);

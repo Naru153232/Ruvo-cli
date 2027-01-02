@@ -2,7 +2,7 @@
 
 use ruvo_platform::{
 	DialogAnswer, DialogButton, DialogInput, DialogKind, DialogMoment, DialogRequest, DialogRole,
-	JsEngine, Platform, TextSystem, parse_date, parse_time,
+	JsEngine, Platform, TextSystem, parse_date, parse_month, parse_time,
 };
 use ruvo_protocol::{EngineMessage, msg};
 use serde_json::{Value, json};
@@ -32,6 +32,7 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 		"menu" => DialogKind::Menu,
 		"date" => DialogKind::Date,
 		"time" => DialogKind::Time,
+		"month" => DialogKind::Month,
 		"color" => DialogKind::Color,
 		_ => return None,
 	};
@@ -67,6 +68,7 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 		moment: match kind {
 			DialogKind::Date => moment(value.get("moment")?, parse_date)?,
 			DialogKind::Time => moment(value.get("moment")?, parse_time)?,
+			DialogKind::Month => moment(value.get("moment")?, parse_month)?,
 			_ => DialogMoment::default(),
 		},
 	})

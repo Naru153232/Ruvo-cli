@@ -38,7 +38,7 @@ impl Tracks {
 	}
 
 	/// 現在位置の両側にある指定を探す。始点か終点を省いた場合だけ基準スタイルから補う。
-	pub fn sample(&self, values: &mut Values, base: &Style, progress: f32, easing: &Easing) {
+	pub(super) fn sample(&self, values: &mut Values, base: &Style, progress: f32, easing: &Easing) {
 		for track in &self.0 {
 			let property = &PROPERTIES[track.index];
 			let at = track.values.partition_point(|(time, _)| *time <= progress);

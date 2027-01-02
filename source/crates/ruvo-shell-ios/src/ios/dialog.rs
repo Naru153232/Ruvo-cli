@@ -41,11 +41,15 @@ pub struct Open {
 
 /// 使える種類を返す。
 pub fn supported() -> DialogSupport {
+	// `performPrimaryAction` と年月の輪は、どちらも iOS 17.4 からある。
+	let recent = AnyClass::get(c"UIControl")
+		.is_some_and(|class| class.instance_method(sel!(performPrimaryAction)).is_some());
+
 	DialogSupport {
 		alert: true,
 		sheet: true,
-		menu: AnyClass::get(c"UIControl")
-			.is_some_and(|class| class.instance_method(sel!(performPrimaryAction)).is_some()),
+		menu: recent,
+		month: recent,
 		date: true,
 		time: true,
 		color: true,
@@ -71,7 +75,7 @@ impl RootController {
 		match request.kind {
 			DialogKind::Alert | DialogKind::Sheet => self.open_alert(request),
 			DialogKind::Menu => self.open_menu(request),
-			DialogKind::Date | DialogKind::Time => self.open_moment(request),
+			DialogKind::Date | DialogKind::Time | DialogKind::Month => self.open_moment(request),
 			DialogKind::Color => self.open_color(request),
 		}
 	}
@@ -179,7 +183,7 @@ impl RootController {
 			.presentViewController_animated_completion(&alert, true, None);
 	}
 
-	/// 日付は暦、時刻は回す輪で選ぶ画面を、下から出す。
+	/// 日付は暦、時刻と年月は回す輪で選ぶ画面を、下から出す。
 	fn open_moment(&self, request: &DialogRequest) {
 		let mtm = self.mtm();
 		let (id, kind) = (request.id, request.kind);
@@ -187,10 +191,10 @@ impl RootController {
 		let picker = UIDatePicker::new(mtm);
 		let is_date = kind == DialogKind::Date;
 
-		picker.setDatePickerMode(if is_date {
-			UIDatePickerMode::Date
-		} else {
-			UIDatePickerMode::Time
+		picker.setDatePickerMode(match kind {
+			DialogKind::Date => UIDatePickerMode::Date,
+			DialogKind::Month => UIDatePickerMode::YearAndMonth,
+			_ => UIDatePickerMode::Time,
 		});
 		picker.setPreferredDatePickerStyle(if is_date {
 			UIDatePickerStyle::Inline

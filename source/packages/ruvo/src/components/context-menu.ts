@@ -581,3 +581,5 @@ withParts(MenuButton, {
 	title: "ruvo-menu-title",
 	item: "ruvo-menu-item",
 }, true);
+// iOS の `Toolbar` が、OS の帯に置けるメニューのボタンと見分ける。
+Object.assign(MenuButton, { $$bar: "menu" });
