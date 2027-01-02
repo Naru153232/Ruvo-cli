@@ -98,6 +98,13 @@ impl Location {
 		Ok(())
 	}
 
+	/// JS が止まったので、受け取る先のない測位をやめる。
+	pub(super) fn stop(&mut self, platform: &mut impl Platform) {
+		if let Some(item) = self.pending.take() {
+			platform.cancel_location(item.token);
+		}
+	}
+
 	/// 背面に移ったら SDK を経由しない要求も止める。
 	pub(super) fn pause(
 		&mut self,

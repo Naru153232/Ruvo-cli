@@ -31,6 +31,7 @@ use super::control::WM_CONTROL;
 use super::dialog::WM_DIALOG;
 use super::features::WM_NATIVE;
 use super::pointer::Contact;
+use super::pressure::WM_MEMORY;
 use super::startup::Application;
 use super::tray::{Tray, WM_TRAY};
 
@@ -59,6 +60,10 @@ pub struct Window {
 	/// 表示中の画面の画素と、その幅と高さ。
 	pub pixels: RefCell<Vec<u8>>,
 	pub painted: Cell<(u16, u16)>,
+	/// 画素を描いている間に WM_PAINT に答えたので、表示し直す必要があるか。
+	pub missed: Cell<bool>,
+	/// メモリ不足の監視。
+	pub pressure: RefCell<Option<super::pressure::Monitor>>,
 	/// 次の画面更新で描くか。
 	pub frame: Cell<bool>,
 	/// ウィンドウの移動やメニューの表示で、OS がメッセージの処理を受け持っているか。
@@ -121,6 +126,8 @@ impl Window {
 			connection: RefCell::new(None),
 			pixels: RefCell::default(),
 			painted: Cell::new((0, 0)),
+			missed: Cell::new(false),
+			pressure: RefCell::default(),
 			frame: Cell::new(false),
 			modal: Cell::new(false),
 			active: Cell::new(true),
@@ -380,6 +387,9 @@ impl Window {
 			WM_GETOBJECT => return self.get_object(wparam, lparam),
 			WM_ACCESSIBILITY => self.perform_accessibility(),
 			WM_NATIVE => self.perform_native(),
+			WM_MEMORY => {
+				self.drive(Host::release_memory);
+			}
 			WM_CONTROL => self.perform_controls(),
 			WM_DIALOG => self.perform_dialogs(),
 			#[cfg(feature = "media")]

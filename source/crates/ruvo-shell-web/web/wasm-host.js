@@ -12,6 +12,7 @@ import { Accessibility } from "./accessibility.js";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import { Device } from "./device.js";
 import { showDiagnostic } from "./diagnostics.js";
+import { compileEngine } from "./engine.js";
 import { Fonts } from "./fonts.js";
 import { Images } from "./images.js";
 import { NativeScroll } from "./native-scroll.js";
@@ -92,19 +93,16 @@ export class WasmHost {
 	}
 
 	/**
-	 * Engine を読み込む。
+	 * 先にコンパイルした Engine をこの画面に接続する。単独での起動時だけここで読み込む。
 	 *
-	 * @param {string | URL} url wasm の場所
+	 * @param {WebAssembly.Module | string | URL} [source] 用意した Engine または wasm の場所
 	 */
-	async load(url) {
-		const response = await fetch(url, { signal: this.signal });
-
-		if (!response.ok) {
-			throw new Error((navigator.language.startsWith("ja") ? `Engine を取得できません（${response.status}）: ${url}` : `Cannot fetch the engine (${response.status}): ${url}`));
-		}
-
+	async load(source) {
+		const module = source instanceof WebAssembly.Module
+			? source
+			: await compileEngine(this.signal, source);
 		const imports = { ruvo: { ...this.createImports(), ...this.createDrawImports() } };
-		const { instance } = await WebAssembly.instantiateStreaming(response, imports);
+		const instance = await WebAssembly.instantiate(module, imports);
 
 		/** @type {any} */
 		this.exports = instance.exports;
@@ -130,6 +128,7 @@ export class WasmHost {
 		this.images.dispose();
 		this.fonts.dispose();
 		this.accessibility.dispose();
+		this.trim();
 		this.native.dispose();
 		this.elements.dispose();
 	}
@@ -217,7 +216,13 @@ export class WasmHost {
 		}
 	}
 
-	/** 読み上げ情報の更新を、スクロールが落ち着くまで待つ。 */
+	/** 命令の送り先にかかわらず、画面とスクロール両方の作業用の面を手放す。 */
+	trim() {
+		this.renderer.trim();
+		this.pageRenderer?.trim();
+	}
+
+	/** 読み上げ情報の更新を、スクロールが落ち着くか期限が来るまで待つ。 */
 	deferSemantics() {
 		if (this.hasFailed) {
 			return;
@@ -284,12 +289,21 @@ export class WasmHost {
 			log: (level, text, length) => {
 				(LOG_METHODS[level] ?? LOG_METHODS[1])(read(text, length));
 			},
-			semantics: (text, length) => this.accessibility.update(read(text, length)),
+			semantics: (text, length) => {
+				clearTimeout(this.semanticsTimer);
+				this.semanticsDeadline = null;
+				this.accessibility.update(read(text, length));
+			},
+			shift_semantics: (start, end, count, offset) =>
+				Number(this.accessibility.shift(start, end, count, offset)),
 			semantics_later: () => this.deferSemantics(),
 			native_layout: (x, y, width, view, height, top, margin) => {
 				this.native.layout({ x, y, width, view, height, top, margin });
 			},
-			native_end: () => this.native.hide(),
+			native_end: () => {
+				this.pageRenderer?.trim();
+				this.native.hide();
+			},
 			draw_target: (target) => {
 				if (target === 0) {
 					this.drawing = this.renderer;
@@ -381,7 +395,7 @@ export class WasmHost {
 		/** @type {ImportTable} */
 		const table = {
 			draw_resize: (width, height) => this.drawing.resize(width, height),
-			draw_trim: () => this.drawing.trim(),
+			draw_trim: () => this.trim(),
 			draw_begin: (scale, background) => {
 				this.drawing.begin(scale, background);
 			},

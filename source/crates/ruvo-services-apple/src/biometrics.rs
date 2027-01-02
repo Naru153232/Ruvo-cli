@@ -7,6 +7,7 @@ use objc2::rc::Retained;
 use objc2::runtime::Bool;
 use objc2_foundation::{NSBundle, NSError, NSString};
 use objc2_local_authentication::{LAContext, LAError, LAPolicy};
+use ruvo_host_apple::{callback, callback_or};
 use ruvo_platform::{DeviceError, ServiceReply};
 
 use crate::{Stop, post};
@@ -46,17 +47,22 @@ pub(crate) fn start(id: u64, reason: &str) -> Result<Stop, DeviceError> {
 	// SAFETY: 引数のない初期化で、返った所有権だけを持つ。
 	let context: Retained<LAContext> = unsafe { LAContext::new() };
 	let block = RcBlock::new(move |success: Bool, error: *mut NSError| {
-		// SAFETY: OS は、呼び出しの間だけ有効なオブジェクトか null を渡す。
-		let code = unsafe { error.as_ref() }.map(|error| LAError(error.code()));
+		// 結果を読めなくても、依頼には失敗を返す。
+		let reply = callback_or(
+			|| {
+				// SAFETY: OS は、呼び出しの間だけ有効なオブジェクトか null を渡す。
+				let code = unsafe { error.as_ref() }.map(|error| LAError(error.code()));
 
-		post(
-			id,
-			if success.as_bool() {
-				Ok(ServiceReply::Done)
-			} else {
-				Err(code.map_or(DeviceError::Io, convert))
+				if success.as_bool() {
+					Ok(ServiceReply::Done)
+				} else {
+					Err(code.map_or(DeviceError::Io, convert))
+				}
 			},
+			|| Err(DeviceError::Io),
 		);
+
+		callback(|| post(id, reply));
 	});
 
 	// SAFETY: block が別のスレッドへ持ち出すのは番号だけである。空の題名は、対応していない

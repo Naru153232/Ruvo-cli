@@ -292,6 +292,9 @@ Unsupported condition	Desteklenmeyen koşul
 Replace it with a supported at-rule and condition.	Desteklenen bir at-rule ve koşulla değiştirin.
 Check for missing parentheses, colons or semicolons.	Eksik parantez, iki nokta veya noktalı virgülleri denetleyin.
 Warning {}:{} {} {}	Uyarı {}:{} {} {}
+{} is deprecated. Use {}.	{} artık önerilmiyor. {} kullanın.
+{} is unavailable on {}. Provide {}.	{} şu platformlarda kullanılamıyor: {}. {} belirtin.
+{} is not exported by ruvo. Try {}.	ruvo, {} bileşenini dışa aktarmıyor. {} deneyin.
 \n  Did you mean this property: {}	\n  Şu özelliği mi demek istediniz: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Nasıl düzeltilir: {} (docs/cli.md içinde "CSS warnings")
 Type check failed. {}	Tür denetimi başarısız. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Oluşturulmuş projen
 Type check TypeScript including unused declarations and missing returns	Kullanılmayan bildirimler ve eksik return'ler dahil TypeScript türlerini denetler
 Show names and identifiers of available virtual devices	Kullanılabilir sanal cihazların adlarını ve kimliklerini gösterir
 Diagnose development tools and SDKs	Geliştirme araçlarını ve SDK'ları tanılar
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts ayarlarını platformlara göre ayır
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts ayarları platformlara göre ayrıldı
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo.config.ts ayarlarını taşımak için ruvo check --fix çalıştırın
+ruvo.config.ts is read-only	ruvo.config.ts salt okunur
+ruvo.config.ts changed while migrating. Try again	Taşıma sırasında ruvo.config.ts değişti. Tekrar deneyin
 Check TypeScript types, TSX and CSS, and dependencies	TypeScript türlerini, TSX'i, CSS'i ve bağımlılıkları denetler
 Build an app that does not connect to the development server	Geliştirme sunucusuna bağlanmayan bir uygulama derler
 Output directory inside the project (default: dist/<platform>)	Proje içindeki çıktı dizini (varsayılan: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicE
 publicEnv lists {} twice	publicEnv içinde {} iki kez var
 {} has no value. Set it in .env or the environment	{} için değer yok. .env dosyasında veya ortamda belirleyin
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} ruvo.config.ts içindeki publicEnv veya secretEnv listesinde yok
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Uyarı: kod bunları import.meta.env ile okursa uygulamaya sahip herkes değerlerini okuyabilir: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	Uyarı: kod bunları import.meta.env / ruvo/env ile okursa uygulamaya sahip herkes değerlerini okuyabilir: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	secretEnv adları A-Z ile başlamalı, yalnızca A-Z, 0-9 veya _ içermeli ve RUVO_ ile başlamamalı
 secretEnv lists {} twice	secretEnv, {} adını iki kez listeliyor
 Import names from ruvo/env with { }	ruvo/env içindeki adları { } ile içe aktarın
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	{} değeri en fazla 8 KiB olan
 Restart ruvo dev to reload .env	.env dosyasını yeniden okumak için ruvo dev'i yeniden başlatın
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Bu CLI ile eşleşen SDK olan ruvo {} yüklenemedi. Ağı kontrol edip yeniden deneyin veya npm install -g @ruvodev/cli@latest ile yayımlanmış bir CLI yükleyin
 The SDK in the Ruvo source is not version {}	Ruvo kaynağındaki SDK {} sürümü değil
-Updated ruvo to SDK {}	ruvo SDK {} sürümüne güncellendi
+No packages were updated	Hiçbir paket güncellenmedi
 {} is not valid JSON	{} geçerli bir JSON değil
 Could not update the lock file: {}	Kilit dosyası güncellenemedi: {}
 Cannot read package.json	package.json okunamıyor
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	java çalıştırılamıyor. Bir JDK kurun
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	Yükleme başarısız. Önce Play Console’da uygulamayı oluşturun ve hizmet hesabına yayınlama izni verin
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity ve signing.ios.provisioningProfile değerlerinin ikisini de ayarlayın veya otomatik imzalama için ikisini de boş bırakın
 No answer was entered	Hiçbir yanıt girilmedi
+Checking packages	Paketler denetleniyor
+ruvo {} is up to date	ruvo {} güncel
+Using ruvo {}	ruvo {} kullanılıyor
+Install the build on a connected device and open it, without a development server	Derlemeyi geliştirme sunucusu olmadan bağlı cihaza yükle ve aç
+Device name or ID for --install (without a value: choose from a list)	--install için cihaz adı veya kimliği (değer yoksa: listeden seçin)
+--install supports only ios and android	--install yalnızca ios ve android destekler
+"{wanted}" is not a connected device	"{wanted}" bağlı bir cihaz değil
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Bağlı cihaz yok. Kabloyla bağlayın, kilidini açın ve Geliştirici Modu'nu (iOS) veya USB hata ayıklamayı (Android) açın
+Several devices are connected. Choose one with --device	Birden fazla cihaz bağlı. --device ile birini seçin
+The device CPU {other} is not supported	Cihaz işlemcisi {other} desteklenmiyor
+Installing on {}	{} cihazına yükleniyor
+The app was installed but could not be opened. Open it on the device	Uygulama yüklendi ancak açılamadı. Cihazda açın
+--install requires an appId specific to the app	--install için uygulamaya özel bir appId gerekir
+Preparing development signing with Xcode	Xcode ile geliştirme imzası hazırlanıyor
+Xcode did not create a provisioning profile	Xcode bir provisioning profili oluşturmadı
+Cannot read the code signature	Kod imzası okunamıyor
+Installed on the device	Cihaza yüklendi

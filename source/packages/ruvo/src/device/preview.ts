@@ -46,8 +46,14 @@ export function previewFile(
 	}, (finish, fail) => {
 		const reading = readDocument(source);
 		let step: { cancel(): void } = reading;
+		let cancelled = false;
 
 		reading.then((found) => {
+			// 読み取りが完了しても、ここが呼ばれるまでに表示を取り消せる。
+			if (cancelled) {
+				return;
+			}
+
 			const name = nameOf(options.name ?? found.name);
 			// 中身は大きいので、画面を開く手続きだけは引数の上限を広げてある。
 			const showing = callNative("quickLook", "open", {
@@ -58,6 +64,9 @@ export function previewFile(
 			return showing;
 		}).then(() => finish(), fail);
 
-		return () => step.cancel();
+		return () => {
+			cancelled = true;
+			step.cancel();
+		};
 	});
 }

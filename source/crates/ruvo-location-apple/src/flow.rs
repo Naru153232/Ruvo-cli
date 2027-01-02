@@ -90,6 +90,11 @@ impl Flow {
 			.is_some()
 	}
 
+	/// 処理の途中で失敗したときに、番号を問わず今の依頼を終える。依頼があったかを返す。
+	pub fn abandon(&mut self) -> bool {
+		self.current.take().is_some()
+	}
+
 	/// 番号の合う依頼を取り消す。取り消したかを返す。
 	pub fn cancel(&mut self, token: u64) -> bool {
 		self.current.take_if(|(id, _)| *id == token).is_some()

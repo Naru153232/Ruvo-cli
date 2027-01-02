@@ -21,6 +21,7 @@ mod os;
 mod picture;
 #[cfg(feature = "native")]
 mod power;
+mod pressure;
 mod requests;
 mod screen;
 mod settings;
@@ -53,6 +54,8 @@ pub enum Signal {
 	Accessibility(accesskit_winit::Event),
 	/// デスクトップの設定を読んだか、設定が変わった。
 	Settings(Settings),
+	/// メモリが足りない。
+	MemoryWarning,
 }
 
 impl From<accesskit_winit::Event> for Signal {
@@ -81,6 +84,8 @@ fn start() -> Result<(), String> {
 	let mut app = App::new(events.create_proxy())?;
 
 	settings::watch(events.create_proxy());
+	// run_app から戻るまで持ち、戻ったらスレッドを止める。
+	let _pressure = pressure::watch(events.create_proxy());
 
 	#[cfg(feature = "native")]
 	{

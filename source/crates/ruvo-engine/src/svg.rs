@@ -19,6 +19,7 @@ use crate::css::style::Style;
 use crate::css::token::{Tok, Vars, expand_vars, tokenize};
 use crate::css::value;
 use crate::engine::Engine;
+use crate::input::is_laid_out;
 use crate::paint::content_rect;
 use crate::tree::{Content, ElementData, ImageOwner, ImageState, Node, Tree};
 
@@ -375,16 +376,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let Some(element) = self.tree.get_mut(id).and_then(Node::element_mut) else {
 				continue;
 			};
-			let image = element.image.get_or_insert_with(|| ImageState {
-				id: 0,
-				source: String::new(),
-				size: None,
-				vector: None,
-				shown: None,
-				frame: None,
-				keeps_ratio: false,
-				title: None,
-			});
+			let image = element
+				.image
+				.get_or_insert_with(|| Box::new(ImageState::new(0, "")));
 
 			image.title = title;
 
@@ -537,6 +531,11 @@ fn next_frame(tree: &Tree, id: NodeId, state: &SvgState) -> Option<Size> {
 		|frame: &Size| *frame == area || has_view && (is_stretched || has_same_ratio(*frame, area));
 
 	if !state.redraw && image.frame.as_ref().is_some_and(fits) {
+		return None;
+	}
+
+	// 一度表示した子には以前の枠が残る。親が隠れていれば再表示まで描き直す印を残す。
+	if node.style.text.hidden || !is_laid_out(tree, id) {
 		return None;
 	}
 
@@ -766,7 +765,7 @@ impl Writer<'_> {
 	fn attributes(&self, element: &ElementData) -> BTreeMap<String, String> {
 		let mut found = BTreeMap::new();
 
-		for (name, value) in &element.props {
+		for (name, value) in element.props.iter() {
 			let Some(name) = attribute_name(name) else {
 				continue;
 			};

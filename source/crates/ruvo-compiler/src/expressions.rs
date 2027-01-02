@@ -11,7 +11,7 @@ use oxc::ast_visit::{VisitMut, walk_mut};
 use oxc::span::{GetSpan, Span};
 use oxc::syntax::scope::ScopeFlags;
 
-use crate::{ANY_ENV_NAME, PublicEnv, check_env_name, css_modules::is_css_module, resolve::is_css};
+use crate::{PublicEnv, css_modules::is_css_module, resolve::is_css};
 
 const LOADER: &str = "__importAsync";
 
@@ -87,9 +87,6 @@ pub(crate) fn env_value<'a>(env: &'a PublicEnv, name: &str) -> Result<&'a str, S
 	match env.get(name) {
 		Some(Some(value)) => Ok(value),
 		Some(None) => Err(missing()),
-		None if env.contains_key(ANY_ENV_NAME) => {
-			Err(check_env_name(name).err().unwrap_or_else(missing))
-		}
 		None => Err(format!(
 			"{name} is not listed in publicEnv or secretEnv in ruvo.config.ts"
 		)),

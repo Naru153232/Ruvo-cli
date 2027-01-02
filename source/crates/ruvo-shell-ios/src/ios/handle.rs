@@ -5,7 +5,7 @@
 use std::cell::Cell;
 
 use objc2::rc::{Retained, Weak};
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSObjectProtocol, NSSet};
 use objc2_ui_kit::{UIColor, UIEvent, UITouch, UIView};
@@ -38,7 +38,7 @@ pub struct Ivars {
 	stem: Retained<UIView>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 選択範囲の片方の端に置くビュー。
 	// SAFETY: 上書きするメソッドは UIResponder の約束を守る。Drop はない。
 	#[unsafe(super(UIView))]

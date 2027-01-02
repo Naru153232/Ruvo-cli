@@ -146,6 +146,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		self.dialog_answered(id);
 		self.emit(
 			0,
 			"dialog",

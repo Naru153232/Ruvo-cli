@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	Стили п
 On a short landscape screen, reduce the vertical sizes.	На низком горизонтальном экране уменьшаются вертикальные размеры.
 On a short screen, make the mascot and the spacing smaller.	На невысоком экране уменьшаются талисман и отступы.
 App settings. Every item is optional.	Настройки приложения. Все пункты необязательны.
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	Идентификатор приложения для iOS, Android, Windows и macOS. Перед публикацией замените его на идентификатор на основе своего домена.
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Подпись для распространения. Без неё подписываются только локальные тестовые сборки. Пароли передаются через переменные окружения.
+Values read from either list are bundled with the app. Never add secrets or tokens.	Значения, которые код читает из обоих списков, попадают в приложение. Не добавляйте секреты и токены.
+List public names starting with RUVO_PUBLIC_.	Укажите имена общедоступных настроек с префиксом RUVO_PUBLIC_.
+Only for existing public names without this prefix.	Только для существующих общедоступных настроек без этого префикса.
+Use your own reversed domain in each app ID before publishing.	Перед публикацией укажите свой домен в обратном порядке в начале каждого ID приложения.
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	Настройте подпись для каждой платформы. Передавайте пароли через переменные окружения при сборке, вне этих списков.
 The first file to run. It shows the screen written in App.tsx.	Файл, который запускается первым. Он показывает экран из App.tsx.
 The first file to run. Without it, src/App.tsx is used.	Файл, который запускается первым. Если не указан, используется src/App.tsx.

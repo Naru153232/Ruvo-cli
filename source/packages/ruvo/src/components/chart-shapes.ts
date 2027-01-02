@@ -208,18 +208,44 @@ export function lines(
 	return commands;
 }
 
-/** 円グラフの扇形。0 以下の値は描かない。扇形の番号は値の番号。 */
+/** 扇形の両辺を境界に平行にずらす。外周と中心のどちらでも同じ幅の背景が見える。 */
+function sector(
+	cx: number, cy: number, radius: number, from: number, to: number, inset: number,
+): string {
+	const half = (to - from) / 2;
+	const trim = Math.asin(inset / radius);
+	const point = (angle: number, r: number) =>
+		`${cx + r * Math.sin(angle)} ${cy - r * Math.cos(angle)}`;
+	const start = point(from + trim, radius);
+	const end = point(to - trim, radius);
+	const arc = `A${radius} ${radius} 0 ${half - trim > Math.PI / 2 ? 1 : 0} 1 ${end}`;
+
+	if (half > Math.PI / 2 && inset > 0) {
+		// 半円より広い側では、平行にずらした辺が交わらない。半径 inset の円弧でつなぐ。
+		const a = point(from + Math.PI / 2, inset);
+		const b = point(to - Math.PI / 2, inset);
+
+		return `M${a}L${start}${arc}L${b}A${inset} ${inset} 0 0 0 ${a}Z`;
+	}
+
+	const tip = point(from + half, inset > 0 && half > 0 ? inset / Math.sin(half) : 0);
+
+	return `M${tip}L${start}${arc}Z`;
+}
+
+/** 円グラフの扇形。選択と読み上げには、隙間を引く前の割合を使う。 */
 export function slices(
-	width: number, height: number, values: ChartSeries["values"],
+	width: number, height: number, values: ChartSeries["values"], separatorWidth = GAP,
 ): { index: number; share: number; command: CanvasCommand; from: number; to: number }[] {
 	const sizes = values.map((value) => (finite(value) && value > 0 ? value : 0));
 	const total = sizes.reduce((sum, value) => sum + value, 0);
 	const [cx, cy] = [width / 2, height / 2];
 	const radius = Math.max(Math.min(width, height) / 2 - 4, 1);
-	const count = sizes.filter((value) => value > 0).length;
-	const gap = count > 1 ? 2 / radius : 0;
-	const at = (angle: number) =>
-		`${cx + radius * Math.sin(angle)} ${cy - radius * Math.cos(angle)}`;
+	// 細い扇形も半径の半分以上が残るよう、すべての境界を同じ幅にそろえる。
+	const smallest = sizes.reduce((min, value) => value > 0 ? Math.min(min, value) : min, total);
+	const single = smallest === total;
+	const gap = finite(separatorWidth) ? Math.max(0, separatorWidth) : GAP;
+	const inset = single ? 0 : Math.min(gap, radius * Math.sin(Math.PI * (smallest / total))) / 2;
 	let turned = 0;
 
 	return sizes.flatMap((size, index) => {
@@ -229,15 +255,9 @@ export function slices(
 
 		const share = size / total;
 		const [from, to] = [turned, turned + share * Math.PI * 2];
-		const sweep = Math.max(to - from - gap, 0.001);
-		const start = from + gap / 2;
-		const command: CanvasCommand = count === 1
+		const command: CanvasCommand = single
 			? { type: "circle", x: cx, y: cy, radius }
-			: {
-				type: "path",
-				d: `M${cx} ${cy}L${at(start)}A${radius} ${radius} 0 ${sweep > Math.PI ? 1 : 0} 1 `
-					+ `${at(start + sweep)}Z`,
-			};
+			: { type: "path", d: sector(cx, cy, radius, from, to, inset) };
 
 		turned = to;
 

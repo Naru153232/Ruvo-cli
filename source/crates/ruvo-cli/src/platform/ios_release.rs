@@ -1,4 +1,4 @@
-//! App Store に送る IPA の仕上げ。実機向けの設定を足し、利用者の証明書で署名して固める。
+//! App Store に送る IPA と、実機に直接入れる `.app` の仕上げ。実機向けの設定を足して署名する。
 //!
 //! 指定の証明書があれば、権限 (entitlements) はプロファイルに書かれたものをそのまま使う。
 //! なければアプリが使う機能から権限を作り、Xcode の自動署名で書き出す。
@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
+
+use super::ios_provision;
 
 use crate::package::{CompiledApp, escape};
 use crate::signing::{IosKeys, IosRelease};
@@ -57,6 +59,15 @@ pub(super) fn package(
 ) -> Result<()> {
 	let work = tempfile::tempdir()?;
 	let extension = !data.widgets.is_empty() || data.native.live_activities;
+	// 実機に直接入れる場合は、証明書とプロファイルを Xcode に用意してもらう。
+	let provisioned = match &release.signing {
+		IosKeys::Development(development) => Some(ios_provision::provision(
+			development,
+			data,
+			work.path(),
+		)?),
+		_ => None,
+	};
 	// 識別子や権限の足りない指定は、組み立てる前に知らせる。
 	let prepared = match &release.signing {
 		IosKeys::Manual {
@@ -65,6 +76,22 @@ pub(super) fn package(
 			..
 		} => from_profiles(data, profile, widget_profile.as_deref(), work.path())?,
 		IosKeys::Automatic(account) => from_features(data, account, work.path())?,
+		IosKeys::Development(development) => {
+			let provisioned = provisioned
+				.as_ref()
+				.context("Xcode did not create a provisioning profile")?;
+
+			Prepared {
+				app: provisioned.app.entitlements.clone(),
+				widgets: provisioned
+					.widgets
+					.as_ref()
+					.map(|widgets| widgets.entitlements.clone())
+					.unwrap_or_default(),
+				group: provisioned.group.clone(),
+				team: development.account.team.clone(),
+			}
+		}
 	};
 	let built = work.path().join("built");
 
@@ -111,6 +138,19 @@ pub(super) fn package(
 			identity.as_str()
 		}
 		IosKeys::Automatic(_) => "-",
+		IosKeys::Development(_) => {
+			let provisioned = provisioned
+				.as_ref()
+				.context("Xcode did not create a provisioning profile")?;
+
+			fs::copy(&provisioned.app.profile, app.join("embedded.mobileprovision"))?;
+
+			if let Some(widgets) = &provisioned.widgets {
+				fs::copy(&widgets.profile, appex.join("embedded.mobileprovision"))?;
+			}
+
+			provisioned.app.identity.as_str()
+		}
 	};
 
 	// 中の拡張機能は、本体より先に署名する。
@@ -123,6 +163,14 @@ pub(super) fn package(
 
 	sign(&app, identity, &prepared.app)?;
 	fs::create_dir(staging)?;
+
+	// 実機に直接入れる場合は、固めずに `.app` を渡す。
+	if matches!(release.signing, IosKeys::Development(_)) {
+		run(Command::new("ditto")
+			.arg(&app)
+			.arg(staging.join("Ruvo.app")))?;
+		return Ok(());
+	}
 	let archive = staging.join("Ruvo.xcarchive");
 	let automatic = matches!(release.signing, IosKeys::Automatic(_));
 
@@ -131,6 +179,8 @@ pub(super) fn package(
 	}
 
 	match &release.signing {
+		// 上で終えている。
+		IosKeys::Development(_) => {}
 		IosKeys::Manual { .. } => {
 			run(Command::new("ditto")
 				.args(["-c", "-k", "--keepParent"])
@@ -248,7 +298,8 @@ fn from_features(data: &CompiledApp, account: &Account, work: &Path) -> Result<P
 	let mut extra = String::new();
 
 	if data.native.apple_sign_in {
-		extra += "<key>com.apple.developer.applesignin</key><array><string>Default</string></array>";
+		extra +=
+			"<key>com.apple.developer.applesignin</key><array><string>Default</string></array>";
 	}
 
 	if data.native.push {

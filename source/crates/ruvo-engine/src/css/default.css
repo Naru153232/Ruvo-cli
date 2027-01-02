@@ -115,6 +115,12 @@ textarea:focus {
 	flex-direction: row;
 }
 
+/* 件数の多い表と階層の一覧の高さ。`height` を渡すか、アプリの CSS で変える。 */
+.ruvo-tree > .ruvo-virtual-list,
+.ruvo-table-content > .ruvo-virtual-list {
+	height: 400px;
+}
+
 .ruvo-horizontal > .ruvo-virtual-list-row {
 	flex-direction: row;
 }
@@ -520,6 +526,13 @@ textarea:focus {
 	}
 }
 
+/* 始まりの位置は枠の外なので、動きの軽減では短い棒を見える所に置く。 */
+@media (prefers-reduced-motion: reduce) {
+	.ruvo-progress-indeterminate {
+		animation: none !important;
+	}
+}
+
 /* 弧と星は文字の色で描く。 */
 .ruvo-ring {
 	color: var(--ruvo-accent, #2563eb);
@@ -537,9 +550,9 @@ textarea:focus {
 	animation: ruvo-spin 0.9s linear infinite;
 }
 
-/* 回転は OS の部品がする。 */
+/* 回転は OS の部品がする。アプリが回る速さを変えても、二重には回さない。 */
 .ruvo-spinner-still {
-	animation: none;
+	animation: none !important;
 }
 
 .ruvo-spinner-ring {
@@ -1826,11 +1839,27 @@ textarea:focus {
 .ruvo-bottom-dock {
 	flex-shrink: 0;
 	gap: 8px;
+	padding: 8px calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+}
+
+.ruvo-bottom-inline > .ruvo-bottom-main > .ruvo-bottom-dock {
 	padding: 8px 12px;
+}
+
+/* 浮かぶバーと左右の端をそろえる。iOS の OS のタブバーは、さらに内側に浮かぶ。 */
+.ruvo-bottom-glass > .ruvo-bottom-main > .ruvo-bottom-dock {
+	padding-left: calc(16px + env(safe-area-inset-left));
+	padding-right: calc(16px + env(safe-area-inset-right));
+}
+
+.ruvo-bottom-ios.ruvo-bottom-system > .ruvo-bottom-main > .ruvo-bottom-dock {
+	padding-left: calc(21px + env(safe-area-inset-left));
+	padding-right: calc(21px + env(safe-area-inset-right));
 }
 
 .ruvo-bottom-accessory,
 .ruvo-bottom-search {
+	box-sizing: border-box;
 	min-height: 48px;
 	justify-content: center;
 	padding: 4px 16px;
@@ -2001,7 +2030,7 @@ textarea:focus {
 }
 
 /* appearance="glass" と NativeBottomTabs の代わりの表示。中身はバーの後ろまで広がる。 */
-.ruvo-bottom-glass .ruvo-bottom-bar {
+.ruvo-bottom-glass > .ruvo-bottom-bar {
 	position: absolute;
 	left: 16px;
 	right: 16px;
@@ -2014,17 +2043,17 @@ textarea:focus {
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 }
 
-.ruvo-bottom-glass .ruvo-bottom-tab {
+.ruvo-bottom-glass > .ruvo-bottom-bar > .ruvo-bottom-tab {
 	height: 56px;
 	border-radius: 28px;
 }
 
-.ruvo-bottom-glass .ruvo-bottom-tab.ruvo-checked {
+.ruvo-bottom-glass > .ruvo-bottom-bar > .ruvo-bottom-tab.ruvo-checked {
 	background-color: rgba(120, 120, 128, 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
-	.ruvo-bottom-glass .ruvo-bottom-bar {
+	.ruvo-bottom-glass > .ruvo-bottom-bar {
 		border-color: rgba(255, 255, 255, 0.14);
 		background-color: rgba(30, 30, 32, 0.6);
 	}
@@ -2042,6 +2071,59 @@ textarea:focus {
 	padding: 4px;
 }
 
+/* 縮小時はタブの文字と絵柄を基準に幅を決め、残りを中央の欄に渡す。 */
+.ruvo-bottom-bar.ruvo-bottom-compact {
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 0;
+	border: none;
+	background-color: transparent;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-tab {
+	box-sizing: border-box;
+	flex: 0 0 auto;
+	min-width: 48px;
+	max-width: 33%;
+	height: 48px;
+	padding: 4px 8px;
+	border-radius: 24px;
+	background-color: #f1f2f5;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-tab > .ruvo-bottom-indicator {
+	min-width: 0;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-accessory,
+.ruvo-bottom-compact > .ruvo-bottom-custom {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-accessory {
+	box-sizing: border-box;
+	padding: 4px 12px;
+}
+
+.ruvo-bottom-compact > .ruvo-glass,
+.ruvo-bottom-sidebar.ruvo-glass {
+	background-color: rgba(255, 255, 255, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-bottom-compact > .ruvo-bottom-tab {
+		background-color: #27272a;
+	}
+
+	.ruvo-bottom-compact > .ruvo-glass,
+	.ruvo-bottom-sidebar.ruvo-glass {
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+}
+
 /* 左に置く縦のバー (navigation rail、サイドバー)。 */
 .ruvo-bottom-side {
 	flex-direction: row-reverse;
@@ -2052,13 +2134,30 @@ textarea:focus {
 	justify-content: flex-start;
 	flex-shrink: 0;
 	min-width: 88px;
+	max-width: 45%;
 	gap: 4px;
 	padding: calc(env(safe-area-inset-top) + 12px) 8px env(safe-area-inset-bottom) calc(env(safe-area-inset-left) + 8px);
 	border-top: none;
 	border-right: 1px solid rgba(120, 120, 128, 0.3);
 }
 
-.ruvo-bottom-side > .ruvo-bottom-bar > .ruvo-bottom-tab {
+.ruvo-bottom-inline.ruvo-bottom-side > .ruvo-bottom-bar {
+	padding: 12px 8px;
+}
+
+.ruvo-bottom-sidebar-header,
+.ruvo-bottom-sidebar-footer {
+	flex-shrink: 0;
+}
+
+.ruvo-bottom-sidebar-items {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	gap: 4px;
+}
+
+.ruvo-bottom-sidebar-items > .ruvo-bottom-tab {
 	flex: 0 0 auto;
 	min-height: 56px;
 }
@@ -2081,6 +2180,22 @@ textarea:focus {
 .ruvo-tab-pane {
 	flex: 1;
 	min-height: 0;
+}
+
+/* 直前のタブの内容。既定は隠し、アプリの CSS が表示と動きを指定する。 */
+.ruvo-tab-pane.ruvo-tab-leaving {
+	display: none;
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	pointer-events: none;
+}
+
+/* Router は履歴の順に画面を保つので、どちらから切り替えても前の画面を手前に出す。 */
+.ruvo-screen.ruvo-tab-leaving {
+	z-index: 1;
 }
 
 .ruvo-top-tabs {
@@ -2359,9 +2474,23 @@ textarea:focus {
 	-ruvo-top-layer: auto;
 	align-items: center;
 	padding: 12px 16px;
+}
+
+/* ガラスの角と背景は GlassView の配色をそのまま使う。 */
+.ruvo-toast:not(.ruvo-glass) {
 	border-radius: 8px;
 	color: #ffffff;
 	background-color: rgba(17, 24, 39, 0.92);
+}
+
+.ruvo-toast.ruvo-glass {
+	color: #111827;
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-toast.ruvo-glass {
+		color: #f2f2f7;
+	}
 }
 
 .ruvo-toast-top {
@@ -2419,17 +2548,18 @@ textarea:focus {
 /* SDK の部品(packages/ruvo/src/components/bottom-sheet.ts)が付けるクラス。 */
 .ruvo-bottom-sheet-overlay {
 	justify-content: flex-end;
-	animation: ruvo-fade-in 0.25s ease-out;
-	transition: background-color 0.25s ease-in;
-}
-
-.ruvo-bottom-sheet-overlay.ruvo-leaving,
-.ruvo-bottom-sheet-clear {
-	background-color: transparent;
+	/* 背景の色だけを変え、面と文字は不透明なまま下端から動かす。 */
+	animation: ruvo-dim-in 0.25s ease-out;
 }
 
 .ruvo-bottom-sheet-overlay.ruvo-leaving {
-	transition-duration: 0.2s;
+	animation: ruvo-dim-out 0.2s ease-in forwards;
+}
+
+/* 背景を暗くしない面。アプリが背景の動きを変えても、色を一瞬見せない。 */
+.ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-clear {
+	animation: none !important;
+	background-color: transparent;
 }
 
 .ruvo-leaving > .ruvo-bottom-sheet {
@@ -2449,18 +2579,21 @@ textarea:focus {
 	transition: height 0.25s cubic-bezier(0.32, 0.72, 0, 1), transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* OS のシートに載せる面。出し入れ、背景、角の丸みは OS が受け持つ。 */
+/*
+ * OS のシートに載せる面。出し入れ、背景、角の丸みは OS が受け持つ。
+ * アプリが Ruvo の描く面の動きを変えても、OS の動きと重ならないよう、停止は !important にする。
+ */
 .ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-system {
-	animation: none;
+	animation: none !important;
 	background-color: transparent;
-	transition: none;
+	transition: none !important;
 }
 
 .ruvo-bottom-sheet-system > .ruvo-bottom-sheet {
 	border-radius: 0;
 	box-shadow: none;
-	animation: none;
-	transition: none;
+	animation: none !important;
+	transition: none !important;
 }
 
 .ruvo-bottom-sheet-marker {
@@ -3281,6 +3414,19 @@ textarea:focus {
 	align-self: stretch;
 }
 
+/* 行は現れるときに上から少し下りながら出る。件数が多い一覧は、最初に出るときに全体を動かす。 */
+.ruvo-tree > .ruvo-tree-enter,
+.ruvo-tree-appear > .ruvo-virtual-list {
+	animation: ruvo-tree-appear 0.2s ease-out backwards;
+}
+
+@keyframes ruvo-tree-appear {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+
 .ruvo-tree-row {
 	flex-direction: row;
 	flex-shrink: 0;
@@ -3520,12 +3666,12 @@ textarea:focus {
 	transition: transform 0.15s ease-out;
 }
 
-/* 持ち上げた行は指に遅れず、ほかの行より手前に出す。 */
+/* 持ち上げた行は、アプリが並べ替えの動きを変えても指に遅れず、ほかの行より手前に出す。 */
 .ruvo-reorder-lifted {
 	z-index: 1;
 	background-color: rgba(118, 118, 128, 0.22);
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-	transition: none;
+	transition: none !important;
 }
 
 .ruvo-reorder-body {
@@ -3981,6 +4127,53 @@ textarea:focus {
 	width: auto;
 }
 
+.ruvo-combo-field {
+	flex-direction: row;
+	align-items: center;
+	min-height: 44px;
+}
+
+.ruvo-combo-field:focus-within {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-combo-field > .ruvo-combo-input {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 8px 0 8px 16px;
+	border: none;
+	outline: none;
+	background-color: transparent;
+}
+
+.ruvo-combo-toggle {
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border-radius: 22px;
+	background-color: transparent;
+}
+
+.ruvo-combo-indicator {
+	pointer-events: none;
+}
+
+.ruvo-combo-arrow {
+	width: 9px;
+	height: 9px;
+	margin-bottom: 4px;
+	color: #8e8e93;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(45deg);
+}
+
+.ruvo-combo-arrow.ruvo-open {
+	margin: 4px 0 0;
+	transform: rotate(225deg);
+}
+
 .ruvo-combo-list {
 	position: fixed;
 	z-index: 1100;
@@ -3989,11 +4182,22 @@ textarea:focus {
 	min-width: 160px;
 	overflow: auto;
 	padding: 4px;
+	color: #111827;
+}
+
+.ruvo-combo-plain {
 	border: 1px solid #d1d5db;
 	border-radius: 8px;
-	color: #111827;
 	background-color: #ffffff;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.ruvo-combo-virtual {
+	overflow: hidden;
+}
+
+.ruvo-combo-virtual > .ruvo-virtual-list {
+	overscroll-behavior: contain;
 }
 
 .ruvo-combo-option {
@@ -4003,15 +4207,57 @@ textarea:focus {
 	cursor: pointer;
 }
 
+.ruvo-combo-list.ruvo-glass .ruvo-combo-option {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	min-height: 44px;
+	border-radius: 18px;
+}
+
+.ruvo-combo-label {
+	flex-grow: 1;
+	min-width: 0;
+}
+
+.ruvo-combo-mark {
+	flex-shrink: 0;
+	color: #007aff;
+	font-weight: 600;
+}
+
+.ruvo-combo-toggle:active,
+.ruvo-combo-list.ruvo-glass .ruvo-combo-option:active {
+	background-color: rgba(118, 118, 128, 0.15);
+}
+
 .ruvo-combo-option.ruvo-checked {
 	color: #ffffff;
 	background-color: #2563eb;
+}
+
+.ruvo-combo-list.ruvo-glass .ruvo-combo-option.ruvo-checked {
+	background-color: #007aff;
+}
+
+.ruvo-combo-option.ruvo-checked > .ruvo-combo-mark {
+	color: #ffffff;
 }
 
 /* SDK の部品(system-button.ts、paste-button.ts)が付けるクラス。 */
 .ruvo-system-button,
 .ruvo-paste-button {
 	align-self: flex-start;
+}
+
+/* Ruvo が描く場合も、押したときの面とキーボードの輪郭をボタンの丸みに合わせる。 */
+.ruvo-system-button {
+	border-radius: 9999px;
+}
+
+.ruvo-system-button:focus-visible {
+	outline-offset: 2px;
 }
 
 .ruvo-system-plain {
@@ -4122,10 +4368,18 @@ textarea:focus {
 		color: #2c2c2e;
 	}
 
+	.ruvo-combo-field > .ruvo-combo-input,
 	.ruvo-combo-list {
-		border-color: #48484a;
 		color: #f2f2f7;
+	}
+
+	.ruvo-combo-plain {
+		border-color: #48484a;
 		background-color: #2c2c2e;
+	}
+
+	.ruvo-combo-mark {
+		color: #60a5fa;
 	}
 
 	.ruvo-calendar-turn,

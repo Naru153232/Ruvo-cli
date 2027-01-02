@@ -38,55 +38,55 @@ import { createEditor } from "./text-input.js";
 const UNKNOWN_RANGE = { min: 0, max: 2, now: 1 };
 
 /**
- * 状態を表す aria 属性を求める。
+ * 状態ごとの配列を作らず、その場で差分だけ反映する。
  *
+ * @param {HTMLElement} element 対象の要素
  * @param {Item} item 読み上げ要素
- * @returns {Record<string, string | number | boolean | null | undefined>} 値のない属性は外す
+ * @param {boolean} fresh 作ったばかりで古い属性を外す必要がないか
  */
-function describeStates(item) {
+function updateStates(element, item, fresh) {
+	/**
+	 * 同じ値は書き直さず、読み上げの繰り返しを防ぐ。
+	 * @param {string} name 属性名
+	 * @param {string | number | boolean | null | undefined} value 値がなければ外す
+	 */
+	function apply(name, value) {
+		if (value === undefined || value === null || value === "") {
+			if (!fresh) {
+				element.removeAttribute(name);
+			}
+			return;
+		}
+
+		const text = String(value);
+
+		if (fresh || element.getAttribute(name) !== text) {
+			element.setAttribute(name, text);
+		}
+	}
+
 	const isSelectable = item.role === "tab" || item.role === "treeitem";
 	const isToggle = item.role === "button";
 	// スライダーは、標準の部品の min、max、value が同じ情報を伝える。
 	const range = item.role === "slider" ? undefined : item.range;
 	const hasRange = item.role === "slider" || item.range !== undefined;
 
-	return {
-		"aria-pressed": isToggle ? item.checked : null,
-		"aria-checked": isToggle ? null : item.checked,
-		"aria-selected": isSelectable ? item.selected : null,
-		// aria-selected を使えない役割では、今の項目として伝える。
-		"aria-current": !isSelectable && item.selected ? true : null,
-		"aria-expanded": item.expanded,
-		"aria-level": item.level,
-		"aria-valuemin": range?.min,
-		"aria-valuemax": range?.max,
-		"aria-valuenow": range?.now,
-		"aria-valuetext": hasRange ? item.value : null,
-		"aria-description": item.description,
-		"aria-live": item.live,
-		"aria-busy": item.busy,
-		"data-testid": item.identifier,
-		lang: item.language,
-	};
-}
-
-/**
- * 状態の属性をそろえる。同じ値は書き直さず、読み上げの繰り返しを防ぐ。
- *
- * @param {HTMLElement} element 対象の要素
- * @param {Item} item 読み上げ要素
- */
-function updateStates(element, item) {
-	for (const [name, value] of Object.entries(describeStates(item))) {
-		if (value === null || value === undefined || value === "") {
-			element.removeAttribute(name);
-			continue;
-		}
-
-		if (element.getAttribute(name) !== String(value)) {
-			element.setAttribute(name, String(value));
-		}
-	}
+	apply("aria-pressed", isToggle ? item.checked : null);
+	apply("aria-checked", isToggle ? null : item.checked);
+	apply("aria-selected", isSelectable ? item.selected : null);
+	// aria-selected を使えない役割では、今の項目として伝える。
+	apply("aria-current", !isSelectable && item.selected ? true : null);
+	apply("aria-expanded", item.expanded);
+	apply("aria-level", item.level);
+	apply("aria-valuemin", range?.min);
+	apply("aria-valuemax", range?.max);
+	apply("aria-valuenow", range?.now);
+	apply("aria-valuetext", hasRange ? item.value : null);
+	apply("aria-description", item.description);
+	apply("aria-live", item.live);
+	apply("aria-busy", item.busy);
+	apply("data-testid", item.identifier);
+	apply("lang", item.language);
 }
 
 /**
@@ -136,9 +136,14 @@ export class Accessibility {
 		this.actions = actions;
 		/** @type {HTMLElement | null} Engine に合わせてフォーカスした要素。 */
 		this.focused = null;
+		this.viewport = document.createElement("div");
+		this.viewport.id = "ruvo-reading-viewport";
 		this.root = document.createElement("div");
 		this.root.id = "ruvo-accessibility";
-		document.body.append(this.root);
+		this.viewport.append(this.root);
+		document.body.append(this.viewport);
+		/** @type {HTMLElement[]} 一覧と一緒には動かさない見出しなど。 */
+		this.pinned = [];
 		/** @type {Map<string, HTMLElement>} */
 		this.elements = new Map();
 		/** @type {string | null} */
@@ -163,7 +168,45 @@ export class Accessibility {
 		this.pending = null;
 		this.focused = null;
 		this.elements.clear();
-		this.root.remove?.();
+		this.pinned = [];
+		this.viewport.remove?.();
+	}
+
+	/**
+	 * 行の DOM と読み上げ順を保って全体をずらし、少数の固定部分だけ逆向きに戻す。
+	 * @param {number} start 行の開始位置
+	 * @param {number} end 行の終了位置の次
+	 * @param {number} count Engine の読み上げ要素数
+	 * @param {number} offset 全件を渡した位置からの差
+	 */
+	shift(start, end, count, offset) {
+		const children = this.root.children;
+
+		// 表示名のない画像を省いた場合や、前の更新がまだ届いていない場合は全件を受け取る。
+		if (this.pending !== null || count !== this.elements.size || children.length !== count
+			|| start < 0 || end <= start || end > count || !Number.isFinite(offset)) {
+			return false;
+		}
+
+		if (!this.pinned.length) {
+			for (const [from, to] of [[0, start], [end, count]]) {
+				for (let index = from; index < to; index++) {
+					this.pinned.push(/** @type {HTMLElement} */ (children[index]));
+				}
+			}
+		}
+
+		this.root.style.transform = offset ? `translateY(${offset}px)` : "";
+
+		for (const item of this.pinned) {
+			item.style.transform = offset ? `translateY(${-offset}px)` : "";
+		}
+
+		if (!offset) {
+			this.pinned = [];
+		}
+
+		return true;
 	}
 
 	/** 通常は描画後に、入力を開始するときは Rust が借用を終えた直後に反映する。 */
@@ -186,7 +229,8 @@ export class Accessibility {
 	editor(low, high) {
 		this.flush();
 		const id = (BigInt(high >>> 0) << 32n) | BigInt(low >>> 0);
-		const element = /** @type {HTMLInputElement | undefined} */ (this.elements.get("textbox-" + id));
+		const field = this.elements.get("textbox-" + id) ?? this.elements.get("textbox+" + id);
+		const element = /** @type {HTMLInputElement | undefined} */ (field);
 
 		return element && !element.disabled ? element : null;
 	}
@@ -303,6 +347,13 @@ export class Accessibility {
 	 * @param {Item[]} items 表示順の要素
 	 */
 	render(items) {
+		this.root.style.transform = "";
+
+		for (const item of this.pinned) {
+			item.style.transform = "";
+		}
+
+		this.pinned = [];
 		const next = new Map();
 		/** @type {HTMLElement | null} */
 		let focused = null;
@@ -313,8 +364,12 @@ export class Accessibility {
 				continue;
 			}
 
-			const key = item.role + "-" + item.id;
-			const element = this.elements.get(key) ?? this.create(item);
+			// 同じ番号でも、入力欄の行数や文字の押下処理が変わればタグと通知先を替える。
+			const alternate = item.role === "textbox" ? item.multiline
+				: item.pressable && item.role !== "slider";
+			const key = item.role + (alternate ? "+" : "-") + item.id;
+			const previous = this.elements.get(key);
+			const element = previous ?? this.create(item);
 
 			next.set(key, element);
 			const [x, y, width, height] = item.bounds;
@@ -325,7 +380,7 @@ export class Accessibility {
 			element.style.height = Math.max(0, height) + "px";
 
 			// 変化を読み上げる指定は、文字を変える前に付ける。
-			updateStates(element, item);
+			updateStates(element, item, !previous);
 
 			if (item.role !== "slider"
 				&& (item.pressable || item.role === "text" || item.role === "heading" || item.role === "listitem")) {

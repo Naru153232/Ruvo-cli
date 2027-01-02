@@ -3,7 +3,7 @@
 use ruvo_platform::{Color, Size, Viewport};
 
 pub use super::length::Length;
-use super::token::Tok;
+use super::token::{Tok, Vars};
 use super::{color_mix, color_space};
 
 /// 単位をピクセルに直すのに必要な値。
@@ -256,6 +256,19 @@ pub fn time(token: &Tok) -> Option<f32> {
 		},
 		_ => None,
 	}
+}
+
+/// 独自プロパティに書いた時間をミリ秒で読む。指定がないか、読めないか、負の値なら `None`。
+///
+/// CSS のプロパティにない Engine の動きの速さを、アプリの CSS で変えるために使う。
+pub fn time_var(vars: &Vars, name: &str) -> Option<f32> {
+	let length = match vars.get(name)?.as_slice() {
+		[Tok::Number(value)] if *value == 0.0 => 0.0,
+		[token] => time(token)?,
+		_ => return None,
+	};
+
+	(length.is_finite() && length >= 0.0).then_some(length)
 }
 
 /// 色を読む。`current` は `currentColor` が指す色。

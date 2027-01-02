@@ -292,6 +292,9 @@ Unsupported condition	未対応の条件
 Replace it with a supported at-rule and condition.	対応している @ ルールと条件に置き換えてください。
 Check for missing parentheses, colons or semicolons.	括弧、コロン、セミコロンの抜けを確認してください。
 Warning {}:{} {} {}	警告 {}:{} {} {}
+{} is deprecated. Use {}.	{} は非推奨です。{} に移行してください。
+{} is unavailable on {}. Provide {}.	{} は {} で使えません。{} を指定してください。
+{} is not exported by ruvo. Try {}.	{} は ruvo から直接読み込めません。{} を試してください。
 \n  Did you mean this property: {}	\n  次のプロパティではありませんか: {candidate}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  解決方法: {}（docs/cli.md の「CSS の警告」）
 Type check failed. {}	型検査に失敗しました。{err:#}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	生成したプロジ
 Type check TypeScript including unused declarations and missing returns	未使用の宣言や戻り値の漏れも含めて TypeScript を検査する
 Show names and identifiers of available virtual devices	利用可能な仮想端末の名前と識別子を表示する
 Diagnose development tools and SDKs	開発ツールと SDK を診断する
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts を OS 別の設定に移行する
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts を OS 別の設定に移行しました
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo check --fix で ruvo.config.ts を OS 別の設定に移行できます
+ruvo.config.ts is read-only	ruvo.config.ts は読み取り専用です
+ruvo.config.ts changed while migrating. Try again	移行中に ruvo.config.ts が変更されました。もう一度実行してください
 Check TypeScript types, TSX and CSS, and dependencies	TypeScript の型、TSX と CSS、依存ファイルを検査する
 Build an app that does not connect to the development server	開発サーバーに接続しないアプリを作成する
 Output directory inside the project (default: dist/<platform>)	プロジェクト内の出力ディレクトリ（省略時は dist/<platform>）
@@ -589,7 +597,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicE
 publicEnv lists {} twice	publicEnv に {} が 2 回書かれています
 {} has no value. Set it in .env or the environment	{} の値がありません。.env か環境変数で指定してください
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} が ruvo.config.ts の publicEnv にも secretEnv にもありません
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	警告: 次の値はコードが import.meta.env で読むとアプリに埋め込まれ、アプリを持つ人なら読めます: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	警告: 次の値はコードが import.meta.env または ruvo/env で読むとアプリに埋め込まれ、アプリを持つ人なら読めます: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	secretEnv の名前は A〜Z で始め、A〜Z、0〜9、_ だけを使い、RUVO_ で始めないでください
 secretEnv lists {} twice	secretEnv に {} が 2 回書かれています
 Import names from ruvo/env with { }	ruvo/env の名前は { } を使って import してください
@@ -603,7 +611,7 @@ The value of {} must be one line of at most 8 KiB	{} の値は 8 KiB 以下の 1
 Restart ruvo dev to reload .env	.env を読み直すには ruvo dev を再起動してください
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	この CLI と組になる SDK の ruvo {} をインストールできません。通信を確認してもう一度試すか、npm install -g @ruvodev/cli@latest で公開済みの CLI を入れてください
 The SDK in the Ruvo source is not version {}	Ruvo のソースにある SDK の版が {} ではありません
-Updated ruvo to SDK {}	ruvo を SDK {} に更新しました
+No packages were updated	更新されたパッケージはありません
 {} is not valid JSON	{} が正しい JSON ではありません
 Could not update the lock file: {}	ロックファイルを更新できませんでした: {}
 Cannot read package.json	package.json を読めません
@@ -655,3 +663,20 @@ Cannot run java. Install a JDK	java を実行できません。JDK をインス�
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	送信に失敗しました。先に Play Console でアプリを作り、サービスアカウントにリリースの権限を付けてください
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity と signing.ios.provisioningProfile は両方指定するか、自動署名のために両方省いてください
 No answer was entered	何も入力されませんでした
+Checking packages	パッケージを確認しています
+ruvo {} is up to date	ruvo {} は最新です
+Using ruvo {}	ruvo {} を使用しています
+Install the build on a connected device and open it, without a development server	開発サーバーなしで、つないだ実機にビルドを入れて開く
+Device name or ID for --install (without a value: choose from a list)	--install で使う端末の名前か ID (値なし: 一覧から選ぶ)
+--install supports only ios and android	--install で使えるのは ios と android だけです
+"{wanted}" is not a connected device	「{wanted}」はつながっている端末にありません
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	端末がつながっていません。ケーブルでつないでロックを解除し、デベロッパモード (iOS) か USB デバッグ (Android) を有効にしてください
+Several devices are connected. Choose one with --device	端末が複数つながっています。--device で選んでください
+The device CPU {other} is not supported	端末の CPU {other} には対応していません
+Installing on {}	{} に入れています
+The app was installed but could not be opened. Open it on the device	アプリは入りましたが、開けませんでした。端末で開いてください
+--install requires an appId specific to the app	--install にはアプリ専用の appId が必要です
+Preparing development signing with Xcode	Xcode で開発用の署名を準備しています
+Xcode did not create a provisioning profile	Xcode がプロビジョニングプロファイルを作りませんでした
+Cannot read the code signature	コード署名を読めません
+Installed on the device	端末に入れました

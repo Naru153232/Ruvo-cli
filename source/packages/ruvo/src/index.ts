@@ -130,7 +130,7 @@ export type { GaugeProps } from "ruvo/gauge";
 export { Rating } from "ruvo/rating";
 export type { RatingProps } from "ruvo/rating";
 export { ComboBox } from "ruvo/combo-box";
-export type { ComboBoxProps } from "ruvo/combo-box";
+export type { ComboBoxOptionState, ComboBoxProps } from "ruvo/combo-box";
 export { SystemButton } from "ruvo/system-button";
 export type { SystemButtonProps } from "ruvo/system-button";
 export { PasteButton } from "ruvo/paste-button";
@@ -139,6 +139,10 @@ export { GlassPanel } from "ruvo/glass-panel";
 export type { GlassPanelProps } from "ruvo/glass-panel";
 export { BottomTab } from "ruvo/bottom-tab";
 export type { BottomTabViewOptions, BottomTabViewProps } from "ruvo/bottom-tab";
+export { BottomTabs } from "ruvo/bottom-tabs";
+export type {
+	BottomAccessoryState, BottomTabItem, BottomTabSearch, BottomTabState, BottomTabsProps,
+} from "ruvo/bottom-tabs";
 export { isSymbolAvailable, SymbolView } from "ruvo/symbol-view";
 export type { SymbolViewProps } from "ruvo/symbol-view";
 export { Tab } from "ruvo/tab";

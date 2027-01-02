@@ -292,6 +292,9 @@ Unsupported condition	Kondisi tidak didukung
 Replace it with a supported at-rule and condition.	Ganti dengan at-rule dan kondisi yang didukung.
 Check for missing parentheses, colons or semicolons.	Periksa tanda kurung, titik dua, atau titik koma yang hilang.
 Warning {}:{} {} {}	Peringatan {}:{} {} {}
+{} is deprecated. Use {}.	{} sudah usang. Gunakan {}.
+{} is unavailable on {}. Provide {}.	{} tidak tersedia di {}. Tentukan {}.
+{} is not exported by ruvo. Try {}.	ruvo tidak mengekspor {}. Coba {}.
 \n  Did you mean this property: {}	\n  Apakah maksud Anda properti ini: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cara memperbaiki: {} ("CSS warnings" di docs/cli.md)
 Type check failed. {}	Pemeriksaan tipe gagal. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Perbarui types/ruvo p
 Type check TypeScript including unused declarations and missing returns	Periksa tipe TypeScript termasuk deklarasi tak terpakai dan return yang hilang
 Show names and identifiers of available virtual devices	Tampilkan nama dan pengenal perangkat virtual yang tersedia
 Diagnose development tools and SDKs	Diagnosis alat pengembangan dan SDK
+Migrate ruvo.config.ts to platform sections	Pisahkan pengaturan ruvo.config.ts berdasarkan platform
+Updated ruvo.config.ts to use platform sections	Pengaturan ruvo.config.ts telah dipisahkan berdasarkan platform
+Run ruvo check --fix to migrate ruvo.config.ts	Jalankan ruvo check --fix untuk memigrasikan ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts hanya dapat dibaca
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts berubah selama migrasi. Coba lagi
 Check TypeScript types, TSX and CSS, and dependencies	Periksa tipe TypeScript, TSX, CSS, dan dependensi
 Build an app that does not connect to the development server	Bangun aplikasi yang tidak terhubung ke server pengembangan
 Output directory inside the project (default: dist/<platform>)	Direktori output di dalam proyek (default: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Nama di
 publicEnv lists {} twice	publicEnv mencantumkan {} dua kali
 {} has no value. Set it in .env or the environment	{} tidak punya nilai. Atur di .env atau di lingkungan
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} tidak tercantum di publicEnv atau secretEnv pada ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Peringatan: jika kode membaca ini dengan import.meta.env, siapa pun yang memiliki aplikasi dapat membaca nilainya: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	Peringatan: jika kode membaca ini dengan import.meta.env / ruvo/env, siapa pun yang memiliki aplikasi dapat membaca nilainya: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Nama secretEnv harus diawali A-Z, hanya memakai A-Z, 0-9, atau _, dan tidak diawali RUVO_
 secretEnv lists {} twice	secretEnv mencantumkan {} dua kali
 Import names from ruvo/env with { }	Impor nama dari ruvo/env dengan { }
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	Nilai {} harus satu baris maks
 Restart ruvo dev to reload .env	Jalankan ulang ruvo dev untuk membaca ulang .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Tidak dapat memasang ruvo {}, SDK yang cocok dengan CLI ini. Periksa jaringan lalu coba lagi, atau pasang CLI yang sudah terbit dengan npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	SDK di sumber Ruvo bukan versi {}
-Updated ruvo to SDK {}	ruvo diperbarui ke SDK {}
+No packages were updated	Tidak ada paket yang diperbarui
 {} is not valid JSON	{} bukan JSON yang valid
 Could not update the lock file: {}	Tidak dapat memperbarui berkas lock: {}
 Cannot read package.json	Tidak dapat membaca package.json
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	Tidak dapat menjalankan java. Pasang JDK
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	Unggahan gagal. Buat dulu aplikasinya di Play Console dan beri akun layanan izin rilis
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Atur signing.ios.identity dan signing.ios.provisioningProfile keduanya, atau kosongkan keduanya untuk tanda tangan otomatis
 No answer was entered	Tidak ada jawaban yang dimasukkan
+Checking packages	Memeriksa paket
+ruvo {} is up to date	ruvo {} sudah versi terbaru
+Using ruvo {}	Menggunakan ruvo {}
+Install the build on a connected device and open it, without a development server	Pasang build ke perangkat yang tersambung dan buka, tanpa server pengembangan
+Device name or ID for --install (without a value: choose from a list)	Nama atau ID perangkat untuk --install (tanpa nilai: pilih dari daftar)
+--install supports only ios and android	--install hanya mendukung ios dan android
+"{wanted}" is not a connected device	"{wanted}" bukan perangkat yang tersambung
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Tidak ada perangkat tersambung. Sambungkan dengan kabel, buka kunci, lalu aktifkan Mode Pengembang (iOS) atau debugging USB (Android)
+Several devices are connected. Choose one with --device	Ada beberapa perangkat tersambung. Pilih salah satu dengan --device
+The device CPU {other} is not supported	CPU perangkat {other} tidak didukung
+Installing on {}	Memasang ke {}
+The app was installed but could not be opened. Open it on the device	Aplikasi terpasang tetapi tidak dapat dibuka. Buka di perangkat
+--install requires an appId specific to the app	--install memerlukan appId khusus untuk aplikasi
+Preparing development signing with Xcode	Menyiapkan penandatanganan pengembangan dengan Xcode
+Xcode did not create a provisioning profile	Xcode tidak membuat profil provisioning
+Cannot read the code signature	Tidak dapat membaca tanda tangan kode
+Installed on the device	Terpasang di perangkat

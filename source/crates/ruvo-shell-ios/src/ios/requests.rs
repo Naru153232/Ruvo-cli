@@ -1,6 +1,7 @@
 //! Engine の処理が終わった後に、依頼を UIKit へ反映する。
 //!
 //! 主な機能
+//! - 届いた順の処理と、描いた画素の表示
 //! - 次の描画と、指定時刻の呼び出しの予約
 //! - キーボードの表示と、IME への変更の通知
 
@@ -11,39 +12,179 @@ use block2::RcBlock;
 use objc2::MainThreadOnly;
 use objc2::rc::Weak;
 use objc2::{DefinedClass, Message};
+use objc2_core_foundation::CFRetained;
+use objc2_core_graphics::CGImage;
 use objc2_foundation::NSTimer;
 #[cfg(feature = "haptics")]
 use objc2_ui_kit::{
 	UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UINotificationFeedbackGenerator,
 	UINotificationFeedbackType, UISelectionFeedbackGenerator,
 };
-use ruvo_platform::{Event, Lifecycle, Platform, Time};
+use ruvo_platform::{Event, Lifecycle, NodeId, Platform, SemanticsNode, Time};
 
 use super::controller::RootController;
-use super::host::Host;
+use super::host::{Frame, Host};
+use super::moving::Moving;
+use super::platform::Requests;
+use super::surface;
+
+/// Engine を借りている間に受け取った、UIKit に反映する値。
+struct Work {
+	requests: Requests,
+	/// 端からのスワイプで戻る先。
+	back: Option<NodeId>,
+}
+
+/// 重ねた部品の後に反映する、ガラスより手前の面と読み上げ情報。
+type After = (
+	Option<Option<CFRetained<CGImage>>>,
+	Option<Vec<SemanticsNode>>,
+);
 
 impl RootController {
-	/// Engine に処理をさせ、その間に出た依頼を反映する。Engine がなければ何もしない。
-	pub fn drive(&self, action: impl FnOnce(&mut Host)) {
-		let (requests, back) = {
-			let mut host = self.ivars().host.borrow_mut();
-			let Some(host) = host.as_mut() else {
-				return;
-			};
+	/// Engine に処理をさせ、その間に出た依頼を反映する。
+	///
+	/// ほかの処理の途中で呼ばれたら、終わった後に届いた順で行い、`None` を返す。Engine がない
+	/// ときも `None` になる。結果に応じた後処理は [`Self::in_order`] の中で行う。
+	pub fn drive<R>(&self, action: impl FnOnce(&mut Host) -> R + 'static) -> Option<R> {
+		self.in_order(move |screen| screen.drive_now(action))
+			.flatten()
+	}
 
-			action(host);
+	/// 後処理まで含めた一続きの処理を、届いた順に行う。中では [`Self::drive_now`] を使う。
+	pub(super) fn in_order<R>(&self, action: impl FnOnce(&Self) -> R + 'static) -> Option<R> {
+		self.ivars().events.dispatch(self, action)
+	}
+
+	/// 順番を取った処理の中で、Engine を動かして依頼を反映する。`in_order` の中だけで呼ぶ。
+	pub(super) fn drive_now<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
+		let (result, work) = self.collect(action)?;
+
+		self.apply(work);
+		Some(result)
+	}
+
+	/// Engine を借りて処理をさせ、反映する依頼を受け取る。戻るときには借用を終えている。
+	fn collect<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<(R, Work)> {
+		let active = self.ivars().lifecycle.get() == Lifecycle::Active;
+
+		self.ivars().events.with_host(self, |host| {
+			let result = action(host);
+
 			host.deliver_images();
-			let active = self.ivars().lifecycle.get() == Lifecycle::Active;
 			let back = if active {
 				host.engine.swipe_target()
 			} else {
 				None
 			};
+			let requests = host.take_requests(active);
 
-			(host.take_requests(active), back)
+			(result, Work { requests, back })
+		})
+	}
+
+	/// 1画面分を描いてレイヤーに渡す。入力の処理と重ならないよう `Events::draw` から呼ぶ。
+	///
+	/// 画素、重ねた部品、手前の面の順に、同じ画面の更新で差し替える。
+	pub(super) fn draw(&self) {
+		let state = self.ivars();
+
+		state.frame_requested.set(false);
+		// 描いた画素と重ねた OS の部品の位置を、同じ画面の更新で反映する。
+		let _together = surface::together();
+		let redraw = state.redraw.get();
+		let Some((frame, work)) = self.collect(|host| {
+			// 前の処理が途中で失敗していれば、残した画素を信用せずに描き直す。
+			if redraw {
+				host.forget_drawn();
+			}
+
+			host.draw()
+		}) else {
+			return self.pause_idle_clock();
 		};
+		let after = frame.map(|frame| self.present(frame));
 
-		// ここからは UIKit が Engine を読み返してもよい。
+		self.apply(work);
+
+		if let Some((top, nodes)) = after {
+			if let Some(top) = top {
+				self.show_glass_top(top);
+			}
+
+			self.start_transition();
+
+			// スクロール中は読み上げ情報を作り直さない。
+			if let Some(nodes) = nodes {
+				self.text_view().sync_accessibility(nodes);
+			}
+		}
+
+		state.redraw.set(false);
+		self.pause_idle_clock();
+	}
+
+	/// 描いた画素をレイヤーに渡す。重ねた部品の後に反映する値は、そのまま返す。
+	fn present(&self, frame: Frame) -> After {
+		// 新しい画素を出す前に、いま見えている画面の写しを取る。
+		if let Some(kind) = &frame.transition {
+			self.prepare_transition(kind);
+		}
+
+		let layer = self.text_view().layer();
+
+		{
+			// 下の面と手前のレイヤーは、同じ画面の更新で差し替える。
+			let _batch = surface::batch();
+
+			if let Some(image) = &frame.image {
+				surface::present(&layer, image);
+			}
+
+			if let Some(front) = &frame.moving {
+				self.ivars()
+					.moving
+					.borrow_mut()
+					.get_or_insert_with(|| Moving::new(&layer))
+					.show(front);
+			} else {
+				self.ivars().moving.take();
+			}
+		}
+
+		#[cfg(feature = "development")]
+		if let Some(link) = self.ivars().link.borrow().as_ref() {
+			link.presented();
+		}
+
+		(frame.top, frame.nodes)
+	}
+
+	/// 続きの描画の依頼がなければ、画面更新の時計を止める。
+	fn pause_idle_clock(&self) {
+		if !self.ivars().frame_requested.get()
+			&& let Some(link) = &*self.ivars().display_link.borrow()
+		{
+			link.setPaused(true);
+		}
+	}
+
+	/// 処理が途中で失敗した後、次の画面更新で全部の面を描き直す。
+	///
+	/// 描き直しも失敗したら時計を止め、次の入力が描画を求めるまで待つ。失敗する処理を
+	/// 画面の更新のたびに繰り返さないためである。
+	pub(super) fn recover(&self) {
+		if self.ivars().redraw.replace(true) && !self.ivars().frame_requested.get() {
+			self.pause_idle_clock();
+		} else {
+			self.request_frame();
+		}
+	}
+
+	/// 依頼を UIKit に反映する。ここからは UIKit が Engine を読み返してもよい。
+	fn apply(&self, work: Work) {
+		let Work { requests, back } = work;
+
 		self.sync_back(back);
 
 		let changed = requests.overlays.is_some();
@@ -102,8 +243,8 @@ impl RootController {
 			self.leave_overlays(leaving);
 		}
 
-		// OS の機能はその場で返答し、この関数を入れ子で呼ぶことがある。先に反映すると、
-		// 返答の後に出た新しい予約や入力先を、ここにある古い依頼で上書きしてしまう。
+		// OS の画面を開く処理は、UIKit が入力先や画面の大きさを変えるので、ほかの依頼の後に行う。
+		// 途中で届いた返答と入力は待ち行列に入り、ここにある依頼をすべて反映した後に続く。
 		#[cfg(feature = "notifications")]
 		if let Some(request) = requests.notification {
 			ruvo_notifications_apple::start(
@@ -120,15 +261,9 @@ impl RootController {
 		}
 
 		#[cfg(feature = "camera")]
-		{
-			if let Some(token) = requests.capture_cancelled {
-				self.cancel_camera(token);
-			}
-
-			if let Some(token) = requests.capture {
-				self.open_camera(token);
-			}
-		}
+		requests
+			.capture
+			.apply(|id| self.cancel_camera(id), |id| self.open_camera(id));
 
 		self.apply_screen();
 
@@ -141,14 +276,19 @@ impl RootController {
 		}
 
 		#[cfg(feature = "services")]
-		ruvo_services_apple::apply_services!(self, requests.services);
+		ruvo_services_apple::apply_services!(self, requests);
 	}
 
 	/// OS 固有の機能を Swift のライブラリに渡す。画面は弱参照で借り、閉じた画面を生かさない。
 	#[cfg(feature = "native")]
-	fn start_native(&self, token: u64, call: ruvo_platform::NativeCall) {
+	fn start_native(
+		&self,
+		native: std::rc::Rc<ruvo_native_apple::NativeCalls>,
+		token: u64,
+		call: ruvo_platform::NativeCall,
+	) {
 		let screen = Weak::from_retained(&self.retain());
-		let started = ruvo_native_apple::start(token, call, move |reply| {
+		let started = native.start(token, call, move |reply| {
 			if let Some(screen) = screen.load() {
 				screen.service_result(token, reply);
 			}
@@ -162,7 +302,7 @@ impl RootController {
 	/// 結果を独立した関数から渡し、drive の型を再帰的に展開しない。
 	#[cfg(feature = "services")]
 	pub(super) fn service_result(&self, token: u64, result: ruvo_services_apple::Reply) {
-		self.drive(|host| host.engine.complete_service(token, result));
+		self.drive(move |host| host.engine.complete_service(token, result));
 	}
 
 	/// 非同期の返答を独立した関数から渡し、drive の型を再帰的に展開しない。
@@ -172,7 +312,7 @@ impl RootController {
 		token: u64,
 		result: Result<ruvo_platform::NotificationOutcome, ruvo_platform::DeviceError>,
 	) {
-		self.drive(|host| host.engine.complete_notification(token, result));
+		self.drive(move |host| host.engine.complete_notification(token, result));
 	}
 
 	/// 位置を一度だけ求め、結果を Engine に返す。始められなければ、その理由を返す。
@@ -192,7 +332,7 @@ impl RootController {
 		token: u64,
 		result: Result<ruvo_platform::LocationFix, ruvo_platform::DeviceError>,
 	) {
-		self.drive(|host| host.engine.complete_location(token, result));
+		self.drive(move |host| host.engine.complete_location(token, result));
 	}
 
 	/// 現在のビューに結び付けた短いフィードバックを使い、OS の設定に従う。
@@ -232,7 +372,7 @@ impl RootController {
 
 	/// イベントを1つ Engine に渡す。
 	pub fn send(&self, event: Event) {
-		self.drive(|host| {
+		self.drive(move |host| {
 			host.engine.handle(event);
 		});
 	}
@@ -243,7 +383,11 @@ impl RootController {
 			return;
 		}
 
-		if let Some(link) = &*self.ivars().display_link.borrow() {
+		self.ivars().frame_requested.set(true);
+
+		if let Some(link) = &*self.ivars().display_link.borrow()
+			&& link.isPaused()
+		{
 			link.setPaused(false);
 		}
 	}
@@ -259,17 +403,18 @@ impl RootController {
 		let Some(time) = time else {
 			return;
 		};
-		let mut now = time;
-
-		if let Some(host) = self.ivars().host.borrow_mut().as_mut() {
-			now = host.engine.platform_mut().now();
-		}
-
+		let now = self
+			.ivars()
+			.events
+			.with_host(self, |host| host.engine.platform_mut().now())
+			.unwrap_or(time);
 		let controller = Weak::from_retained(&self.retain());
 		let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
-			if let Some(controller) = controller.load() {
-				controller.send(Event::Wake);
-			}
+			ruvo_host_apple::callback(|| {
+				if let Some(controller) = controller.load() {
+					controller.send(Event::Wake);
+				}
+			});
 		});
 		let delay = (time - now).max(0.0) / 1000.0;
 		// SAFETY: タイマーはメインスレッドの実行ループに登録され、block もそこだけで動く。

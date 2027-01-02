@@ -11,6 +11,8 @@
 #[cfg(target_vendor = "apple")]
 mod file;
 #[cfg(target_vendor = "apple")]
+mod platform;
+#[cfg(target_vendor = "apple")]
 mod players;
 
 #[cfg(target_vendor = "apple")]

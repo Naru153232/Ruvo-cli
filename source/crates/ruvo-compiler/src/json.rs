@@ -39,5 +39,6 @@ pub(crate) fn compile(id: &str, source: &str) -> Result<Script, Vec<Diagnostic>>
 		widgets: Vec::new(),
 		map: None,
 		imports: Vec::new(),
+		unsplit: Vec::new(),
 	})
 }

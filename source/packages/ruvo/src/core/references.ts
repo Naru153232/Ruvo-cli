@@ -2,7 +2,7 @@
 import type { ElementHandle, ElementRef } from "ruvo/jsx-runtime";
 import { command, runtime } from "ruvo/runtime";
 import type { Hooks, Instance, Pass } from "ruvo/runtime";
-import { useLayoutEffect, useMemo } from "ruvo/state";
+import { releaseEffect, useLayoutEffect, useMemo } from "ruvo/state";
 
 /** `measure` の答え。`pageX` と `pageY` は画面の左上からの位置。 */
 type MeasuredRect = {
@@ -188,8 +188,8 @@ export function releaseHooks(pass: Pass, old: Hooks, next?: Hooks, reloaded = fa
 	for (const [name, hook] of old) {
 		const removed = next?.get(name) !== hook;
 
-		if (hook.kind === "effect" && removed && hook.cleanup) {
-			pass[hook.layout ? "detach" : "cleanups"].push(hook.cleanup);
+		if (hook.kind === "effect" && removed) {
+			releaseEffect(pass, hook);
 		}
 
 		if (hook.kind === "state" && (removed || reloaded)) {

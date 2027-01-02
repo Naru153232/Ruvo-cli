@@ -27,13 +27,15 @@ pub(crate) struct Import {
 }
 
 pub(crate) struct Script {
-	pub ui: Option<crate::UiCounts>,
+	pub ui: Option<crate::ui::Analysis>,
 	/// `<WidgetElement>` の定義。
 	pub widgets: Vec<crate::WidgetDefinition>,
 	pub code: String,
 	pub map: Option<String>,
 	/// 静的な依存、遅延評価する依存の順。CSS も含む。
 	pub imports: Vec<Import>,
+	/// npm の名前付き import で分割しなかったもの。キャッシュからの復帰時に再判定する。
+	pub unsplit: Vec<barrel::Unsplit>,
 	/// 公開値を埋め込んだ。保存先に残さない。
 	pub uses_public_env: bool,
 }
@@ -121,7 +123,11 @@ pub(crate) fn compile_as(
 	}
 
 	let scoping = semantic.semantic.into_scoping();
-	let ui = is_jsx_file.then(|| crate::ui::count(&program, &scoping));
+	let ui = is_jsx_file.then(|| {
+		let app = !barrel::is_package(id) && !resolve::is_sdk(id) && !root.as_os_str().is_empty();
+
+		crate::ui::count(&program, &scoping, app.then_some((&marked, original)))
+	});
 	let widgets = crate::widgets::find(&program, &scoping);
 
 	if !widgets.errors.is_empty() {
@@ -150,7 +156,7 @@ pub(crate) fn compile_as(
 	}
 
 	crate::sdk::split_imports(&allocator, &mut program);
-	crate::barrel::split_imports(&allocator, sources, id, &mut program);
+	let unsplit = barrel::split_imports(&allocator, sources, id, &mut program);
 	// 公開値はアプリ自身のコードだけに入れる。SDK と依存パッケージには渡さない。
 	let env = (!barrel::is_package(id) && !root.as_os_str().is_empty()).then_some(env);
 	// 値の宣言は行を増やさず先頭に置き、ソースマップの行を保つ。
@@ -212,6 +218,7 @@ pub(crate) fn compile_as(
 		code: prelude + &code,
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,
+		unsplit,
 		uses_public_env: expressions.uses_public_env || uses_env_import,
 	})
 }

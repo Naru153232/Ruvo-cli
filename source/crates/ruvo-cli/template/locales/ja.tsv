@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	最初の画�
 On a short landscape screen, reduce the vertical sizes.	横向きの低い画面では、縦の大きさを詰める。
 On a short screen, make the mascot and the spacing smaller.	縦が短い画面では、マスコットと間隔を小さくする。
 App settings. Every item is optional.	アプリの設定。どの項目も省略できます。
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS、Android、Windows、macOS 共通のアプリ ID。公開する前に、自分のドメインを逆順にした形へ変えます。
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	配布用の署名。書かなければ、手元で試すビルドにだけ署名します。パスワードは環境変数で渡します。
+Values read from either list are bundled with the app. Never add secrets or tokens.	どちらの一覧でも、コードが参照した値は配布物に入ります。秘密情報やトークンは登録しないでください。
+List public names starting with RUVO_PUBLIC_.	公開してよい設定のうち、RUVO_PUBLIC_ で始まる名前を登録します。
+Only for existing public names without this prefix.	接頭辞のない既存の公開設定を使い続ける場合にだけ、その名前を登録します。
+Use your own reversed domain in each app ID before publishing.	公開前に、各アプリ ID の先頭を自分のドメインの逆順に変えます。
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	署名は OS ごとに設定します。パスワードはどちらの一覧にも登録せず、ビルド時の環境変数で渡します。
 The first file to run. It shows the screen written in App.tsx.	最初に実行するファイル。App.tsx に書いた画面を表示する。
 The first file to run. Without it, src/App.tsx is used.	最初に実行するファイル。省略すると src/App.tsx を使います。

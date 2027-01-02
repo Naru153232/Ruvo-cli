@@ -43,13 +43,14 @@ fn switch_in(view: &UIView) -> Option<Retained<UISwitch>> {
 	(view.subviews().iter()).find_map(|child| child.downcast_ref::<UISwitch>().map(Message::retain))
 }
 
-/// 触れたビューを含む、部品の切り抜きのビューを返す。
-fn guard_of(touch: &UITouch) -> Option<Retained<UIView>> {
+/// 背後の操作もあり得る部品の切り抜きを返す。暦をめくる指には親の認識器を付けず、
+/// 部品を外した後まで大きな暦のビューを保持しない。
+fn guard_of(touch: &UITouch, start_x: f32) -> Option<Retained<UIView>> {
 	let mut view = touch.view();
 
 	while let Some(current) = view {
-		if current.downcast_ref::<TouchGuard>().is_some() {
-			return Some(current);
+		if let Some(guard) = current.downcast_ref::<TouchGuard>() {
+			return ruvo_engine::watch_control_drag(*guard.ivars(), start_x).then_some(current);
 		}
 
 		view = current.superview();
@@ -126,10 +127,11 @@ impl RootController {
 		}
 
 		let drag = &self.ivars().control_drag;
-		let guard = guard_of(touch);
+		let start = touch.locationInView(Some(self.text_view()));
+		let guard = guard_of(touch, start.x as f32);
 		let found = guard.is_some();
 
-		drag.start.set(touch.locationInView(Some(self.text_view())));
+		drag.start.set(start);
 		drag.taken.set(false);
 		drag.held.replace(
 			(guard.as_deref())
@@ -149,12 +151,10 @@ impl RootController {
 		let start = point(self.ivars().control_drag.start.get());
 		let now = point(recognizer.locationInView(Some(self.text_view())));
 		// Engine の処理中に尋ねられたら、部品に任せる。
-		let Ok(host) = self.ivars().host.try_borrow() else {
-			return false;
-		};
-
-		host.as_ref()
-			.is_some_and(|host| host.engine.control_yields(start, now))
+		self.ivars()
+			.events
+			.with_host(self, |host| host.engine.control_yields(start, now))
+			.unwrap_or(false)
 	}
 
 	/// 二つの認識器が同時に働いてよいか。
@@ -258,7 +258,7 @@ impl RootController {
 		let Some(id) = id else {
 			return;
 		};
-		let event = |phase, at: Point| PointerEvent {
+		let event = move |phase, at: Point| PointerEvent {
 			id: id.into(),
 			kind: PointerKind::Touch,
 			phase,
@@ -271,19 +271,26 @@ impl RootController {
 		let now = point(pan.locationInView(Some(self.text_view())));
 		let start = point(drag.start.get());
 
-		self.drive(|host| {
-			if phase == PointerPhase::Down {
-				host.engine.take_control_press(event(phase, start));
-				host.engine
-					.handle(Event::Pointer(event(PointerPhase::Move, now)));
-			} else {
-				host.engine.handle(Event::Pointer(event(phase, now)));
+		let is_end = matches!(phase, PointerPhase::Up | PointerPhase::Cancel);
+
+		if is_end {
+			drag.guard.take();
+		}
+
+		self.in_order(move |screen| {
+			screen.drive_now(|host| {
+				if phase == PointerPhase::Down {
+					host.engine.take_control_press(event(phase, start));
+					host.engine
+						.handle(Event::Pointer(event(PointerPhase::Move, now)));
+				} else {
+					host.engine.handle(Event::Pointer(event(phase, now)));
+				}
+			});
+
+			if is_end {
+				screen.schedule_menu();
 			}
 		});
-
-		if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
-			drag.guard.take();
-			self.schedule_menu();
-		}
 	}
 }

@@ -12,6 +12,9 @@ use serde_json::{Map, Value};
 use crate::cache::Optimization;
 use crate::platform::{Platform, host_platform};
 
+mod migration;
+pub(crate) use migration::{migrate, migrate_at_start};
+
 #[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Config {
@@ -35,8 +38,8 @@ pub struct Config {
 	pub links: Vec<String>,
 	/// アプリに入れてよい公開設定の名前。値は `.env` と環境変数から読む。
 	pub public_env: Vec<String>,
-	/// 書くと、アプリが読める名前を publicEnv とここに書いたものに限る。省略時は限らない。
-	pub secret_env: Option<Vec<String>>,
+	/// 既存アプリ向けに、接頭辞のない名前を個別に許可する。省略時は空。
+	pub secret_env: Vec<String>,
 	/// 暗号化しない `http://` と `ws://` の通信を許す。
 	pub allow_http: bool,
 	/// 配布用の外部画像の取得・展開。省略時はコンパイラが画像の参照から判断する。
@@ -293,7 +296,7 @@ impl Default for Config {
 			signing: Signing::default(),
 			links: Vec::new(),
 			public_env: Vec::new(),
-			secret_env: None,
+			secret_env: Vec::new(),
 			allow_http: false,
 			remote_images: None,
 			widgets: Vec::new(),
@@ -312,9 +315,7 @@ impl Default for Config {
 impl Config {
 	/// publicEnv と secretEnv に登録した名前。
 	pub fn env_names(&self) -> Vec<String> {
-		let secret = self.secret_env.as_deref().unwrap_or_default();
-
-		[self.public_env.as_slice(), secret].concat()
+		[self.public_env.as_slice(), self.secret_env.as_slice()].concat()
 	}
 
 	/// 設定がなければ既定値を使う。読み込み失敗は明示し、外部のリンクをたどらない。
@@ -335,9 +336,18 @@ impl Config {
 
 	/// 対象の欄がある項目は、共通の値より優先する。
 	pub fn load_for(root: &Path, platform: Option<Platform>) -> Result<Self> {
+		let Some(source) = Self::read_source(root)? else {
+			return Ok(Self::default());
+		};
+		Self::parse_for(&source, platform)
+			.with_context(|| format!("Check the settings in {}", root.join(CONFIG_FILE).display()))
+	}
+
+	/// 検査と移行のどちらでもリンクをたどらず、読み込む長さを制限する。
+	fn read_source(root: &Path) -> Result<Option<String>> {
 		let path = root.join(CONFIG_FILE);
 		let metadata = match fs::symlink_metadata(&path) {
-			Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+			Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
 			other => other.with_context(|| format!("Cannot check {}", path.display()))?,
 		};
 
@@ -348,8 +358,7 @@ impl Config {
 			.take(MAX_CONFIG_BYTES as u64 + 1)
 			.read_to_string(&mut source)
 			.with_context(|| format!("Cannot read {} as UTF-8", path.display()))?;
-		Self::parse_for(&source, platform)
-			.with_context(|| format!("Check the settings in {}", path.display()))
+		Ok(Some(source))
 	}
 
 	/// 使わない対象の欄の誤りも見逃さないよう、すべて調べてから指定の対象を返す。
@@ -364,8 +373,14 @@ impl Config {
 		for (target, section) in SECTIONS {
 			let config = Self::merged(value.clone(), Some(target))?;
 
+			// リンクと位置情報の登録に ID が要るのは有効な Apple・Android の配布先。
+			let require_id = matches!(target, Platform::Ios | Platform::Macos | Platform::Android)
+				&& base
+					.platforms
+					.as_ref()
+					.is_none_or(|list| list.contains(&target));
 			config
-				.validate(true)
+				.validate(require_id)
 				.with_context(|| format!("Check the settings for {section}"))?;
 
 			if platform == Some(target) {
@@ -510,7 +525,7 @@ impl Config {
 							.bytes()
 							.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
 				}),
-			"alternateIcons takes up to 10 names of lowercase letters, digits or _"
+			"alternateIcons takes up to 10 names of 1-40 lowercase letters, digits or _, starting with a letter"
 		);
 		ensure!(
 			config.uses_permissions.iter().all(|name| {
@@ -592,7 +607,7 @@ impl Config {
 			);
 		}
 
-		let secret_env = config.secret_env.as_deref().unwrap_or_default();
+		let secret_env = &config.secret_env;
 
 		for (index, name) in secret_env.iter().enumerate() {
 			ruvo_compiler::check_secret_name(name).map_err(anyhow::Error::msg)?;
@@ -942,14 +957,14 @@ mod tests {
 		}
 	}
 
-	/// secretEnv は秘密の名前を受け付け、CLI が使う名前と重複は断る。
+	/// secretEnv には互換用の名前を指定できる。CLI が使う名前と重複は断る。
 	#[test]
 	fn secret_env_names() {
 		let parse = |names: &str| {
 			Config::parse_for(&format!("export default {{ secretEnv: {names} }}"), None)
 		};
 
-		assert!(parse("['OPENAI_API_KEY', 'STRIPE_SECRET_KEY']").is_ok());
+		assert!(parse("['LEGACY_URL', 'APP_LABEL']").is_ok());
 
 		for names in [
 			"['api_key']",
@@ -978,6 +993,28 @@ mod tests {
 				.unwrap()
 				.allow_http
 		);
+	}
+
+	/// 対象別のアイコンは一覧を置き換える。SDK と同じ規則で別名を検査する。
+	#[test]
+	fn alternate_icons_per_platform() {
+		let source = "export default {
+			icon: 'main.png', alternateIcons: { dark: 'dark.png' },
+			ios: { alternateIcons: { night_2: 'night.png' } },
+			android: { alternateIcons: {} }
+		}";
+		let icons = |os| Config::parse_for(source, os).unwrap().alternate_icons;
+
+		assert_eq!(icons(None)["dark"], "dark.png");
+		assert_eq!(icons(Some(Platform::Ios)).len(), 1);
+		assert_eq!(icons(Some(Platform::Ios))["night_2"], "night.png");
+		assert!(icons(Some(Platform::Android)).is_empty());
+
+		for name in ["1a", "_a", &"a".repeat(41)] {
+			let invalid = source.replace("night_2", &format!("'{name}'"));
+
+			assert!(Config::parse_for(&invalid, Some(Platform::Ios)).is_err());
+		}
 	}
 
 	/// 対象の欄は共通の値より優先し、ほかの対象には影響しない。

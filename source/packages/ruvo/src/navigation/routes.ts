@@ -5,6 +5,15 @@ import type { Child, Component, Style } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
 
 export type Path = `/${string}`;
+
+/** タブだけを使うアプリに Router やブラウザの履歴を読み込まずに済むよう、Router 側が登録する。 */
+export type TabRouter = {
+	readonly selected: string | undefined;
+	declare(paths: readonly string[]): () => void;
+	select(next: string): void;
+};
+export const tabRouters = new WeakMap<Component, TabRouter>();
+
 type Name<S extends string> = S extends `:${infer N}` ? N : never;
 type Names<P extends string> = P extends `${infer Part}/${infer Tail}`
 	? Name<Part> | Names<Tail> : Name<P>;

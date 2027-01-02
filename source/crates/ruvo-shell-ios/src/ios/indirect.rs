@@ -68,7 +68,7 @@ impl RootController {
 
 		pan.setTranslation_inView(CGPoint::ZERO, Some(view));
 
-		self.drive(|host| {
+		self.drive(move |host| {
 			let engine = &mut host.engine;
 
 			if state == State::Began {

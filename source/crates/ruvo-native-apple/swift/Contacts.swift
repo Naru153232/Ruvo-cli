@@ -64,9 +64,7 @@ private func describe(_ contact: CNContact) -> [String: Any] {
 	}
 
 	if has(CNContactBirthdayKey), let birthday = contact.birthday {
-		let year: Any = birthday.year == NSDateComponentUndefined ? NSNull() : birthday.year
-
-		result["birthday"] = ["year": year, "month": birthday.month, "day": birthday.day]
+		result["birthday"] = birthdayFields(birthday)
 	}
 
 	if has(CNContactThumbnailImageDataKey), let thumbnail = contact.thumbnailImageData {
@@ -74,6 +72,20 @@ private func describe(_ contact: CNContact) -> [String: Any] {
 	}
 
 	return result
+}
+
+/// SDK の誕生日では月と日は数値が必要で、年だけを省略できる。
+private func birthdayFields(_ birthday: DateComponents) -> [String: Any]? {
+	guard let month = birthday.month, let day = birthday.day,
+		month != NSDateComponentUndefined, day != NSDateComponentUndefined
+	else {
+		return nil
+	}
+
+	let year = birthday.year ?? NSDateComponentUndefined
+	let value: Any = year == NSDateComponentUndefined ? NSNull() : year
+
+	return ["year": value, "month": month, "day": day]
 }
 
 /// 引数の値を連絡先に書き込む。指定のない項目は変えない。
@@ -272,7 +284,11 @@ final class ContactsModule: NSObject, NativeModule, CNContactPickerDelegate {
 
 	/// OS の選択画面を開く。この画面は連絡先の許可がなくても使える。
 	private func pick(_ reply: Reply) {
-		DispatchQueue.main.async {
+		DispatchQueue.main.async { [self, reply] in
+			guard reply.isPending else {
+				return
+			}
+
 			guard self.picking == nil, let presenter = Bridge.presenter() else {
 				return reply.fail(.busy)
 			}
@@ -281,8 +297,13 @@ final class ContactsModule: NSObject, NativeModule, CNContactPickerDelegate {
 
 			picker.delegate = self
 			self.picking = reply
-			reply.onCancel = { [weak self, weak picker] in
+			reply.onCancel = { [weak self, weak picker, weak reply] in
 				DispatchQueue.main.async {
+					guard let reply = reply, self?.picking === reply else {
+						return
+					}
+
+					picker?.delegate = nil
 					picker?.dismiss(animated: true)
 					self?.picking = nil
 				}

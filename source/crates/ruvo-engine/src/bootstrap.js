@@ -374,10 +374,13 @@ function installRuvoRuntime(provideModules) {
 	global.setInterval ??= (callback, delay, ...values) => addTimer(callback, delay, true, values);
 	global.clearTimeout ??= remove;
 	global.clearInterval ??= remove;
-	global.requestAnimationFrame ??= (callback) => {
+	/** ホストが次の配置を始める直前に実行する。 */
+	function beforeLayout(callback) {
 		frameCallbacks.set(nextTimer, callback);
 		return nextTimer++;
-	};
+	}
+
+	global.requestAnimationFrame ??= beforeLayout;
 	global.cancelAnimationFrame ??= (id) => void frameCallbacks.delete(id);
 	global.queueMicrotask ??= (callback) => void Promise.resolve().then(() => guard(callback));
 	global.performance ??= { now: currentTime };
@@ -394,6 +397,22 @@ function installRuvoRuntime(provideModules) {
 		random,
 		/** 描画コールバックと時間の原点を合わせる。QuickJS 自身の時計とは起点が異なる。 */
 		frameTime: isBrowser ? () => global.performance.now() : currentTime,
+		/** Web でも指の通知と混ざらないよう、Engine が描くフレームの先頭で動かす。 */
+		beforeFrame(callback) {
+			// 同じフレームの先行処理からの取り消しも、キューを取り出した後まで受け付ける。
+			let active = true;
+			const id = beforeLayout((now) => {
+				if (active) {
+					callback(now);
+				}
+			});
+
+			notify();
+			return () => {
+				active = false;
+				frameCallbacks.delete(id);
+			};
+		},
 		/** 画面の変更を、書かれた順にためる。 */
 		commit(ops) {
 			for (const op of ops) {

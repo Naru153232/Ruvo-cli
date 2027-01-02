@@ -3,7 +3,7 @@
 //! 主な機能
 //! - Windows が読める形式の展開と、乗算済み RGBA8 への変換
 
-use ruvo_desktop::{Picture, fit};
+use ruvo_desktop::{MAX_SIDE, Picture, fit_within};
 use ruvo_platform::Size;
 use windows::Win32::Graphics::Imaging::{
 	CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPRGBA, IWICImagingFactory,
@@ -15,11 +15,16 @@ use windows::core::Result;
 
 /// ファイルの中身を展開する。読めない形式なら `None`。
 pub fn decode(data: &[u8]) -> Option<Picture> {
-	read(data).ok().flatten()
+	decode_within(data, MAX_SIDE)
 }
 
-/// WIC で展開する。大きすぎる画像は、展開しながら縮める。
-fn read(data: &[u8]) -> Result<Option<Picture>> {
+/// 長い辺が `max` 画素に収まるように展開する。読めない形式なら `None`。
+pub fn decode_within(data: &[u8], max: u16) -> Option<Picture> {
+	read(data, max).ok().flatten()
+}
+
+/// WIC で展開する。`max` より大きい画像は、展開しながら縮める。
+fn read(data: &[u8], max: u16) -> Result<Option<Picture>> {
 	// SAFETY: COM はメインスレッドで初期化済みである。data は、それを読む部品がすべて破棄される
 	// この関数の終わりまで有効で、画素の書き込み先の長さはスライスが伝える。
 	unsafe {
@@ -39,7 +44,7 @@ fn read(data: &[u8]) -> Result<Option<Picture>> {
 
 		frame.GetSize(&mut original_width, &mut original_height)?;
 
-		let Some((width, height)) = fit(original_width, original_height) else {
+		let Some((width, height)) = fit_within(original_width, original_height, max) else {
 			return Ok(None);
 		};
 		let converter = factory.CreateFormatConverter()?;

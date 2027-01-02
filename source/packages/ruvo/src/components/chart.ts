@@ -23,6 +23,8 @@ export type ChartProps = ElementProps["view"] & {
 	series: readonly ChartSeries[];
 	/** 描く部分の高さ(px)。省略すると 220。 */
 	height?: number;
+	/** 円グラフの色の境目の幅(px)。省略すると 2。0 で隙間をなくす。 */
+	separatorWidth?: number;
 	/** 凡例を出すか。省略すると、系列が 2 つ以上の場合と円グラフで出す。 */
 	legend?: boolean;
 	/** 軸、値の表示、読み上げに使う書き方。 */
@@ -74,8 +76,8 @@ function paint(name: string, index: number, color?: string) {
 /** グラフを描く。大きさは親の幅と `height` で決まる。 */
 export const Chart: Component<ChartProps> = (props) => {
 	const {
-		type, labels, series, height = 220, legend, formatValue = plain, onSelect, class: given,
-		className, "aria-label": title, onLayout, ...rest
+		type, labels, series, height = 220, separatorWidth, legend, formatValue = plain, onSelect,
+		class: given, className, "aria-label": title, onLayout, ...rest
 	} = props;
 	const [width, setWidth] = useState(0);
 	const [picked, setPicked] = useState<number | null>(null);
@@ -104,7 +106,7 @@ export const Chart: Component<ChartProps> = (props) => {
 	let hit: (x: number, y: number) => number | null = () => null;
 
 	if (width > 0 && !empty && pie) {
-		const parts = slices(width, height, trimmed[0]!.values);
+		const parts = slices(width, height, trimmed[0]!.values, separatorWidth);
 
 		for (const part of parts) {
 			const command = selected === null || selected === part.index

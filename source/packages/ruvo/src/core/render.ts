@@ -41,6 +41,7 @@ function commitTree(pass: Pass): void {
 
 	runtime.tree = tree;
 	runtime.wrapper = wrapper;
+	runtime.found = null;
 }
 
 /**
@@ -372,7 +373,7 @@ function applyParts(props: VNode["props"], parts: PartMap): void {
  * 同じ部品を入れ子にしたとき、外側の指定は内側に届かない。
  */
 function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode["props"] {
-	const { $$parts: table, $$native: native } = node.type as PartTable;
+	const { $$parts: table, $$native: native, $$keepNative: keep } = node.type as PartTable;
 
 	if (!table) {
 		return node.props;
@@ -388,7 +389,8 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 		}
 	}
 
-	const used = Object.keys(own).length > 0;
+	const names = Object.keys(own);
+	const used = names.length > 0;
 	const key = used ? JSON.stringify(own) : undefined;
 
 	pass.restyle ||= shown && key !== scope.partsKey;
@@ -421,7 +423,7 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 	delete props.ruvoInherit;
 
 	// OS の部品の中には指定が届かないので、Ruvo が描く。
-	if (native && used) {
+	if (native && used && !keep?.(node.props, names)) {
 		Object.defineProperty(props, "native", { value: false, enumerable: true });
 	}
 
@@ -708,6 +710,11 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 
 	if (parts) {
 		applyParts(props, parts);
+	}
+
+	// オブジェクトの中の getter を読んだ結果を保持する。前の幅などを読み直さない。
+	if (props.style !== null && typeof props.style === "object") {
+		props.style = styleText(props.style);
 	}
 
 	diffProps(pass, id, before?.props ?? {}, props);

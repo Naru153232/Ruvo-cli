@@ -55,21 +55,20 @@ function adapt(type: ClassType): (props: any) => Child {
 		const [holder] = hooks.useState(() => ({
 			instance: null as any,
 			isMounted: false,
-			previous: null as { props: any; state: any } | null,
 		}));
 		const isNew = holder.instance === null;
 
 		if (isNew) {
 			holder.instance = new type(props, context);
+			holder.instance.$$update = () => setVersion((version) => version + 1);
 		}
 
 		const instance = holder.instance;
-		const before = { props: instance.props, state: instance.state };
+		const before = { props: instance.props, state: instance.state, context: instance.context };
+		const pending: Component["$$queue"] = instance.$$queue.slice();
 		let state = instance.state;
 
-		instance.$$update = () => setVersion((version) => version + 1);
-
-		for (const [update] of instance.$$queue) {
+		for (const [update] of pending) {
 			const next = typeof update === "function" ? update(state, props) : update;
 
 			if (next !== null && next !== undefined) {
@@ -83,21 +82,22 @@ function adapt(type: ClassType): (props: any) => Child {
 			state = { ...state, ...derived };
 		}
 
-		const callbacks = instance.$$queue.splice(0).map((entry: unknown[]) => entry[1]).filter(Boolean);
+		const next = { props, state, context };
 
-		instance.props = props;
-		instance.context = context;
-		instance.state = state;
-		holder.previous = isNew ? null : before;
+		// 兄弟も含めて画面を確定できたときだけ、今回使った更新を取り除く。
+		hooks.publish(() => {
+			Object.assign(instance, next);
+			instance.$$queue.splice(0, pending.length);
+		});
 
 		// 描画のたびに実行するため、毎回違う値を依存にする。
 		hooks.useLayoutEffect(() => {
-			if (holder.isMounted && holder.previous) {
-				instance.componentDidUpdate?.(holder.previous.props, holder.previous.state);
+			if (holder.isMounted && !isNew) {
+				instance.componentDidUpdate?.(before.props, before.state);
 			}
 
-			for (const callback of callbacks) {
-				(callback as () => void).call(instance);
+			for (const [, callback] of pending) {
+				callback?.call(instance);
 			}
 		}, [{}]);
 
@@ -113,7 +113,13 @@ function adapt(type: ClassType): (props: any) => Child {
 
 		useImperativeHandle(ref, () => instance, [instance]);
 
-		return instance.render();
+		// render 中だけ次の値を見せる。描画失敗時は表示中のボタン等が以前の値を読む。
+		try {
+			Object.assign(instance, next);
+			return instance.render();
+		} finally {
+			Object.assign(instance, before);
+		}
 	};
 
 	adapted.set(type, render);

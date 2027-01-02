@@ -4,8 +4,16 @@
  * 中身は上下に余分を付けて Canvas に描かれ、ブラウザがその Canvas ごと動かす。
  */
 
-/** この差までは、ブラウザと Engine の位置が同じとみなす。 */
-const SAME = 0.5;
+/**
+ * 物理画素に丸めた位置が違うか。Wasm の f32 との往復だけで違いが出たときは動かさない。
+ * @param {number} first CSS ピクセルでの位置
+ * @param {number} second 比較する位置
+ * @param {number} scale 描画倍率
+ */
+function moved(first, second, scale) {
+	return Math.fround(first) !== Math.fround(second)
+		&& Math.round(first * scale) !== Math.round(second * scale);
+}
 
 /**
  * @typedef {object} Page 単位は CSS ピクセル
@@ -36,6 +44,9 @@ export class NativeScroll {
 		surface.after?.(this.root);
 		/** Engine が知っている位置。 */
 		this.top = 0;
+		/** ブラウザが実際に置いた位置。端数は倍率に応じて丸められることがある。 */
+		this.anchor = 0;
+		this.scale = 1;
 	}
 
 	/**
@@ -46,9 +57,15 @@ export class NativeScroll {
 	 */
 	watch(onScroll, signal) {
 		this.root.addEventListener("scroll", () => {
+			if (this.root.hidden) {
+				return;
+			}
+
 			const top = this.root.scrollTop;
 
-			if (!this.root.hidden && Math.abs(top - this.top) > SAME) {
+			this.anchor = top;
+
+			if (moved(top, this.top, this.scale)) {
 				this.top = top;
 				onScroll(top);
 			}
@@ -62,6 +79,7 @@ export class NativeScroll {
 	 */
 	layout({ x, y, width, view, height, top, margin }) {
 		const wasHidden = this.root.hidden;
+		const scale = globalThis.window?.devicePixelRatio || 1;
 		const { style } = this.root;
 
 		style.left = `${x}px`;
@@ -69,25 +87,33 @@ export class NativeScroll {
 		style.width = `${width}px`;
 		style.height = `${view}px`;
 		this.spacer.style.height = `${height}px`;
-		this.canvas.style.top = `${top - margin}px`;
 		this.canvas.style.width = `${width}px`;
 		this.canvas.style.height = `${view + margin * 2}px`;
 		this.root.hidden = false;
 
-		// 毎回書くと、指を離した後の慣性が止まる。Engine が位置を変えたときだけ書く。
-		if (wasHidden || Math.abs(top - this.top) > SAME) {
+		// 毎回書くと慣性が止まる。倍率が変わったときは、同じ位置でも丸め直す。
+		if (wasHidden || scale !== this.scale || moved(top, this.top, scale)) {
+			this.scale = scale;
 			this.top = top;
 			this.root.scrollTop = top;
+			this.anchor = this.root.scrollTop;
 		}
+
+		// 描いた余白を相殺する原点を、ブラウザが実際に置いた位置に合わせる。
+		this.canvas.style.top = `${this.anchor - margin}px`;
 	}
 
 	/** 画面全体の描画面に戻す。 */
 	hide() {
 		this.root.hidden = true;
+		// hidden だけでは描画面の画素を保持する。次の layout の直後に寸法を設定し直す。
+		this.canvas.width = 1;
+		this.canvas.height = 1;
 	}
 
 	/** 枠を外す。 */
 	dispose() {
+		this.hide();
 		this.root.remove?.();
 	}
 }

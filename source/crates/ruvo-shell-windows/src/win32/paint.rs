@@ -115,6 +115,11 @@ impl Window {
 		let pixels = self.pixels.borrow();
 		let is_ready =
 			!pixels.is_empty() && pixels.len() == usize::from(width) * usize::from(height) * 4;
+
+		if !is_ready {
+			self.missed.set(true);
+		}
+
 		let shown = if is_ready {
 			(width.into(), height.into())
 		} else {

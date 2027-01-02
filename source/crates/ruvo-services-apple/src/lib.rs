@@ -24,6 +24,7 @@ pub mod secrets;
 #[cfg(feature = "picker")]
 pub mod files;
 
+mod platform;
 mod queue;
 pub use queue::Queue;
 
@@ -33,6 +34,7 @@ use std::collections::BTreeMap;
 use dispatch2::DispatchQueue;
 use objc2::rc::Weak;
 use objc2::{MainThreadMarker, MainThreadOnly, Message};
+use ruvo_host_apple::callback;
 use ruvo_platform::{DeviceError, ServiceReply, ServiceRequest};
 
 /// OS のエラー文は渡さず、固定の種類だけを返す。
@@ -123,11 +125,13 @@ fn begin(id: u64, token: u64, request: ServiceRequest) -> Result<Option<Stop>, D
 /// 任意のスレッドから結果を渡す。Engine の処理中には届かない。
 fn post(id: u64, reply: Reply) {
 	DispatchQueue::main().exec_async(move || {
-		// 取り出してから呼び、呼び出し先が次の依頼を始められるようにする。
-		let item = WAITING.with_borrow_mut(|waiting| waiting.remove(&id));
+		callback(|| {
+			// 取り出してから呼び、呼び出し先が次の依頼を始められるようにする。
+			let item = WAITING.with_borrow_mut(|waiting| waiting.remove(&id));
 
-		if let Some(item) = item {
-			(item.send)(reply);
-		}
+			if let Some(item) = item {
+				(item.send)(reply);
+			}
+		});
 	});
 }

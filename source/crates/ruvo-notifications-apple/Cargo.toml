@@ -8,6 +8,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
+# OS から呼ばれる入口で panic を止める共通の境界を使う。
+ruvo-host-apple.workspace = true
 block2 = "0.6"
 dispatch2 = "0.3"
 objc2 = "0.6"

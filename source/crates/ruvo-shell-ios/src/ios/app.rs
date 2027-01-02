@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use objc2::rc::{Allocated, Retained};
 #[cfg(any(feature = "notifications", feature = "native"))]
 use objc2::runtime::AnyObject;
-use objc2::{ClassType, DefinedClass, MainThreadOnly, define_class, msg_send};
+use objc2::{ClassType, DefinedClass, MainThreadOnly, msg_send};
 #[cfg(feature = "native")]
 use objc2_foundation::{NSData, NSError};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSSet, NSString};
@@ -24,7 +24,7 @@ use ruvo_platform::Lifecycle;
 
 use super::controller::RootController;
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// アプリ全体の代理。画面ごとの処理は [`SceneDelegate`] に任せる。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -74,6 +74,8 @@ define_class!(
 			session: &UISceneSession,
 			_options: &UISceneConnectionOptions,
 		) -> Retained<UISceneConfiguration> {
+			// 構成がなければ画面を作れない。UIKit に無効な値を返さずに終える。
+			on_panic!(std::process::abort());
 			let configuration = UISceneConfiguration::configurationWithName_sessionRole(
 				Some(&NSString::from_str("Ruvo")),
 				&session.role(),
@@ -92,7 +94,7 @@ pub struct Screen {
 	controller: Retained<RootController>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 1つの画面の代理。ウィンドウを所有する。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -104,6 +106,8 @@ define_class!(
 		/// UIKit が画面を作るときに呼ぶ初期化。
 		#[unsafe(method_id(init))]
 		fn init(this: Allocated<Self>) -> Retained<Self> {
+			// 初期化に失敗したオブジェクトは返せない。
+			on_panic!(std::process::abort());
 			let this = this.set_ivars(RefCell::new(None));
 			// SAFETY: NSObject の init の形と一致する。
 			unsafe { msg_send![super(this), init] }
@@ -128,7 +132,8 @@ define_class!(
 			let controller = RootController::new(mtm);
 			let window = UIWindow::initWithWindowScene(UIWindow::alloc(mtm), scene);
 			window.setRootViewController(Some(&controller));
-			*self.ivars().borrow_mut() = Some(Screen { window: window.clone(), controller });
+			// 前の画面があれば、借用を終えてから手放す。
+			self.ivars().replace(Some(Screen { window: window.clone(), controller }));
 			// 停止中のアプリをリンクで開いたときは、ここにだけ届く。
 			if let Some(contexts) = url_contexts(options) {
 				self.open_links(&contexts);

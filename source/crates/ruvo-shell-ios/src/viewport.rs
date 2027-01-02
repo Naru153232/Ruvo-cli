@@ -17,6 +17,14 @@ pub struct Rect {
 /// 計算誤差とみなす差。
 const TOLERANCE: f64 = 1.0;
 
+/// 位置か寸法を UIKit へ設定し直す必要があるかを判定する。
+/// 3 倍画面では、同じ画素数の両端を f32 の pt で引くだけで微小な差が生じる。
+pub fn control_changed(before: (f64, f64), after: (f64, f64)) -> bool {
+	const EPSILON: f64 = 0.001;
+
+	(before.0 - after.0).abs() > EPSILON || (before.1 - after.1).abs() > EPSILON
+}
+
 /// キーボードがビューの下端から隠す高さを返す。
 ///
 /// iPad の浮いたキーボードや分割キーボードは画面端に付かず、内容をずらす必要がないため 0。
@@ -37,6 +45,23 @@ pub fn keyboard_height(view: Rect, keyboard: Rect) -> f64 {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// 3 倍画面で輪がスクロールしても、同じ 648 画素の高さを毎回設定し直さない。
+	#[test]
+	fn moving_picker_keeps_size_but_tracks_real_changes() {
+		let fixed = (400.0, 216.0);
+
+		for top in -648..1200 {
+			let top = top as f32;
+			let height = (top + 648.0) / 3.0 - top / 3.0;
+
+			assert!(!control_changed(fixed, (400.0, f64::from(height))));
+		}
+
+		assert!(control_changed(fixed, (400.0, 216.0 + 1.0 / 3.0)));
+		assert!(control_changed(fixed, (399.5, 216.0)));
+		assert!(control_changed((0.0, 0.0), (0.0, -1.0 / 3.0)));
+	}
 
 	const VIEW: Rect = Rect {
 		x: 0.0,

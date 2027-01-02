@@ -288,7 +288,7 @@ fn read_areas(rows: &[&Rc<str>]) -> Option<Areas> {
 	}
 
 	// 同じ指定を等しいと判定できるように、順番をそろえる。
-	named.sort();
+	crate::sort::by(&mut named, Ord::cmp);
 	Some(Areas {
 		named,
 		size: [width, rows.len()],

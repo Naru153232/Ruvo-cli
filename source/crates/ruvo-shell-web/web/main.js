@@ -8,7 +8,6 @@ import { openPath } from "./entry-path.js";
 import { createEvaluator } from "./evaluate.js";
 import { createMediaImports } from "./media.js";
 import { loadSettings } from "./settings.js";
-import { mount } from "./surface.js";
 
 /** この回数だけ続けてつながらなければ、開発者に知らせる。 */
 const FAILURES_BEFORE_NOTICE = 3;
@@ -22,6 +21,15 @@ async function start() {
 		return;
 	}
 
+	// 有効な開発セッションだけで、描画や入力の部品と Engine を同時に読み込む。
+	const loading = new AbortController();
+	const [module, { mount }] = await Promise.all([
+		import("./engine.js").then(({ compileEngine }) => compileEngine(loading.signal)),
+		import("./surface.js"),
+	]).catch((error) => {
+		loading.abort();
+		throw error;
+	});
 	const evaluate = createEvaluator();
 	/** @type {import("./wasm-host.js").WasmHost | null} */
 	let host = null;
@@ -80,6 +88,7 @@ async function start() {
 
 	openPath();
 	host = await mount("", {
+		module,
 		/** 開発用の wasm にだけ送信とモジュールの評価を提供する。 */
 		imports(engine) {
 			return {

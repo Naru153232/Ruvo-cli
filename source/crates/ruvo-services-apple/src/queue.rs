@@ -51,10 +51,10 @@ impl Queue {
 /// 画面を閉じる処理と開く処理は同期で呼ぶ。非同期の処理は画面を弱参照で借りる。
 #[macro_export]
 macro_rules! apply_services {
-	($view:expr, $queue:expr) => {{
+	($view:expr, $requests:ident) => {{
 		let view = $view;
 
-		$queue.apply(
+		$requests.services.apply(
 			|_token| {
 				#[cfg(feature = "share")]
 				view.cancel_share(_token);
@@ -82,7 +82,14 @@ macro_rules! apply_services {
 						super::clipboard::write_image(&data)
 					}
 					#[cfg(feature = "native")]
-					ruvo_platform::ServiceRequest::Native(call) => return view.start_native(token, call),
+					ruvo_platform::ServiceRequest::Native(call) => {
+						// 画面を開く途中で元のホストが破棄された場合は依頼ごと捨てる。
+						if let Some(native) = $requests.native.upgrade() {
+							view.start_native(native, token, call);
+						}
+
+						return;
+					}
 					other => match $crate::start(view, token, other, Self::service_result) {
 						Ok(()) => return,
 						Err(error) => Err(error),

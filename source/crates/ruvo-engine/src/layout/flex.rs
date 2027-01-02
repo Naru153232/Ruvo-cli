@@ -351,7 +351,7 @@ impl Layouter<'_> {
 
 		// ブロックには `order` が効かない。すでに順番通りなら安定ソートの作業領域も不要。
 		if !flow.block && !children.is_sorted_by_key(|child| child.style.layout.order) {
-			children.sort_by_key(|child| child.style.layout.order);
+			crate::sort::by_key(&mut children, |child| child.style.layout.order);
 		}
 
 		children
@@ -695,7 +695,7 @@ impl Layouter<'_> {
 			return false;
 		};
 
-		if let Some(known) = self.tree.nodes[&id].layout.cache.uses_height {
+		if let Some(known) = self.sizes(id).uses_height {
 			return known;
 		}
 
@@ -718,7 +718,7 @@ impl Layouter<'_> {
 				|| self.uses_height(*item)
 		});
 
-		self.node(id).layout.cache.uses_height = Some(found);
+		self.sizes(id).uses_height = Some(found);
 		found
 	}
 

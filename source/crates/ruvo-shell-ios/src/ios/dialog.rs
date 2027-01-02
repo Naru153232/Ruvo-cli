@@ -7,25 +7,25 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyClass, ProtocolObject};
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::runtime::AnyClass;
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSDate, NSObjectProtocol, NSString, NSTimeZone};
+use objc2_foundation::{NSArray, NSDate, NSString, NSTimeZone};
 use objc2_ui_kit::{
-	UIAction, UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle,
-	UIBarButtonItem, UIButton, UIColor, UIContextMenuConfiguration,
-	UIContextMenuConfigurationElementOrder, UIContextMenuInteraction,
-	UIContextMenuInteractionAnimating, UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UIMenu,
-	UIMenuElement, UIMenuElementAttributes, UIMenuElementState, UIModalPresentationStyle,
-	UINavigationController, UIPopoverArrowDirection, UISheetPresentationControllerDetent,
-	UITextField, UITraitEnvironment, UIUserInterfaceIdiom, UIViewAutoresizing, UIViewController,
+	UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIBarButtonItem,
+	UIColor, UIContextMenuConfigurationElementOrder, UIDatePicker, UIDatePickerMode,
+	UIDatePickerStyle, UIModalPresentationStyle, UINavigationController, UIPopoverArrowDirection,
+	UISheetPresentationControllerDetent, UITextField, UITraitEnvironment, UIUserInterfaceIdiom,
+	UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
 use super::color_dialog::ColorScreen;
 use super::controller::RootController;
+use super::menu::{self, MenuButton};
 
 /// 開いている表示。
+#[derive(Clone)]
 enum Shown {
 	Alert(Retained<UIAlertController>),
 	Picker(Retained<UINavigationController>),
@@ -38,58 +38,6 @@ pub struct Open {
 	id: u32,
 	shown: Shown,
 }
-
-/// メニューを閉じたときの届け先。
-pub struct Target {
-	controller: Weak<RootController>,
-	id: u32,
-}
-
-define_class!(
-	/// メニューを付けるための、見えないボタン。閉じたことを知らせる。
-	// SAFETY: 上書きするメソッドでは super を呼ぶ。Drop はない。
-	#[unsafe(super(UIButton))]
-	#[thread_kind = MainThreadOnly]
-	#[ivars = Target]
-	pub struct MenuButton;
-
-	// SAFETY: 継承した UIButton が各メソッドの条件を満たす。
-	unsafe impl NSObjectProtocol for MenuButton {}
-
-	impl MenuButton {
-		/// メニューが閉じ始めた。選んだ項目の処理が先に届くよう、閉じ終えてから伝える。
-		// SAFETY: 引数の型は UIControl の宣言に合わせた。呼び出しの間だけ借りる。
-		#[unsafe(method(contextMenuInteraction:willEndForConfiguration:animator:))]
-		fn will_end(
-			&self,
-			interaction: &UIContextMenuInteraction,
-			configuration: &UIContextMenuConfiguration,
-			animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
-		) {
-			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
-			let _: () = unsafe {
-				msg_send![
-					super(self),
-					contextMenuInteraction: interaction,
-					willEndForConfiguration: configuration,
-					animator: animator,
-				]
-			};
-			let target = self.ivars();
-			let (controller, id) = (target.controller.clone(), target.id);
-			let done = RcBlock::new(move || {
-				if let Some(controller) = controller.load() {
-					controller.finish_dialog(id, DialogAnswer::default());
-				}
-			});
-
-			match animator {
-				Some(animator) => animator.addCompletion(&done),
-				None => done.call(()),
-			}
-		}
-	}
-);
 
 /// 使える種類を返す。
 pub fn supported() -> DialogSupport {
@@ -148,13 +96,15 @@ impl RootController {
 			&& !is_sheet
 		{
 			let setup = RcBlock::new(move |field: NonNull<UITextField>| {
-				// SAFETY: UIKit は呼び出しの間だけ有効な入力欄を渡す。
-				let field = unsafe { field.as_ref() };
+				ruvo_host_apple::callback(|| {
+					// SAFETY: UIKit は呼び出しの間だけ有効な入力欄を渡す。
+					let field = unsafe { field.as_ref() };
 
-				field.setText(Some(&NSString::from_str(&input.value)));
-				field.setPlaceholder(Some(&NSString::from_str(&input.placeholder)));
-				// SAFETY: UITextInputTraits の公開されたプロパティで、真偽値だけを渡す。
-				let _: () = unsafe { msg_send![field, setSecureTextEntry: input.secure] };
+					field.setText(Some(&NSString::from_str(&input.value)));
+					field.setPlaceholder(Some(&NSString::from_str(&input.placeholder)));
+					// SAFETY: UITextInputTraits の公開されたプロパティで、真偽値だけを渡す。
+					let _: () = unsafe { msg_send![field, setSecureTextEntry: input.secure] };
+				});
 			});
 
 			alert.addTextFieldWithConfigurationHandler(Some(&setup));
@@ -164,21 +114,23 @@ impl RootController {
 			let controller = Weak::from_retained(&self.retain());
 			let shown = Weak::from_retained(&alert);
 			let chosen = RcBlock::new(move |_: NonNull<UIAlertAction>| {
-				let field = shown
-					.load()
-					.and_then(|alert| alert.textFields())
-					.and_then(|fields| fields.firstObject());
-				let text = field.and_then(|field| field.text());
+				ruvo_host_apple::callback(|| {
+					let field = shown
+						.load()
+						.and_then(|alert| alert.textFields())
+						.and_then(|fields| fields.firstObject());
+					let text = field.and_then(|field| field.text());
 
-				if let Some(controller) = controller.load() {
-					controller.finish_dialog(
-						id,
-						DialogAnswer {
-							button: Some(index),
-							text: text.map(|text| text.to_string()).unwrap_or_default(),
-						},
-					);
-				}
+					if let Some(controller) = controller.load() {
+						controller.finish_dialog(
+							id,
+							DialogAnswer {
+								button: Some(index),
+								text: text.map(|text| text.to_string()).unwrap_or_default(),
+							},
+						);
+					}
+				});
 			});
 			let action = UIAlertAction::actionWithTitle_style_handler(
 				Some(&NSString::from_str(&button.label)),
@@ -282,7 +234,7 @@ impl RootController {
 			let controller = Weak::from_retained(&self.retain());
 			let shown = Weak::from_retained(&screen);
 			let source = picker.clone();
-			let chosen = RcBlock::new(move |_: NonNull<UIAction>| {
+			let action = menu::action(mtm, &button.label, move || {
 				let seconds = source.date().timeIntervalSince1970() as i64;
 
 				if let Some(screen) = shown.load() {
@@ -299,16 +251,6 @@ impl RootController {
 					);
 				}
 			});
-			// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
-			let action = unsafe {
-				UIAction::actionWithTitle_image_identifier_handler(
-					&NSString::from_str(&button.label),
-					None,
-					None,
-					RcBlock::as_ptr(&chosen),
-					mtm,
-				)
-			};
 			let button_item =
 				UIBarButtonItem::initWithPrimaryAction(UIBarButtonItem::alloc(mtm), Some(&action));
 
@@ -366,69 +308,32 @@ impl RootController {
 
 	/// 指定した位置からメニューを開く。
 	fn open_menu(&self, request: &DialogRequest) {
-		let mtm = self.mtm();
 		let id = request.id;
 		let [x, y] = request.at.unwrap_or_default();
-		let mut items: Vec<Retained<UIMenuElement>> = Vec::new();
+		let menu = menu::build(
+			self,
+			&request.title,
+			&request.buttons,
+			move |controller, index| {
+				controller.finish_dialog(
+					id,
+					DialogAnswer {
+						button: Some(index),
+						text: String::new(),
+					},
+				);
+			},
+		);
 
-		for (index, button) in request.buttons.iter().enumerate() {
-			let controller = Weak::from_retained(&self.retain());
-			let chosen = RcBlock::new(move |_: NonNull<UIAction>| {
-				if let Some(controller) = controller.load() {
-					controller.finish_dialog(
-						id,
-						DialogAnswer {
-							button: Some(index),
-							text: String::new(),
-						},
-					);
-				}
-			});
-			// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
-			let action = unsafe {
-				UIAction::actionWithTitle_image_identifier_handler(
-					&NSString::from_str(&button.label),
-					None,
-					None,
-					RcBlock::as_ptr(&chosen),
-					mtm,
-				)
-			};
-			let mut attributes = UIMenuElementAttributes::empty();
-
-			attributes.set(UIMenuElementAttributes::Disabled, button.disabled);
-			attributes.set(
-				UIMenuElementAttributes::Destructive,
-				button.role == DialogRole::Destructive,
-			);
-			action.setAttributes(attributes);
-
-			if button.checked {
-				action.setState(UIMenuElementState::On);
-			}
-
-			items.push(action.into_super());
-		}
-
-		let button = MenuButton::alloc(mtm).set_ivars(Target {
-			controller: Weak::from_retained(&self.retain()),
-			id,
-		});
 		// 元の要素の枠があれば、ボタンを重ねて OS に位置を決めさせる。
 		let [left, top, width, height] = request.anchor.unwrap_or([x, y, 1.0, 1.0]);
 		let frame = CGRect::new(
 			CGPoint::new(f64::from(left), f64::from(top)),
 			CGSize::new(f64::from(width), f64::from(height)),
 		);
-		// SAFETY: UIButton の initWithFrame: の形と一致する。
-		let button: Retained<MenuButton> =
-			unsafe { msg_send![super(button), initWithFrame: frame] };
+		let button = MenuButton::new(self, frame, Some(id));
 
-		button.setMenu(Some(&UIMenu::menuWithTitle_children(
-			&NSString::from_str(&request.title),
-			&NSArray::from_retained_slice(&items),
-			mtm,
-		)));
+		button.setMenu(Some(&menu));
 		button.setShowsMenuAsPrimaryAction(true);
 		button.setPreferredMenuElementOrder(UIContextMenuConfigurationElementOrder::Fixed);
 		self.text_view().addSubview(&button);
@@ -441,32 +346,33 @@ impl RootController {
 
 	/// 開いた表示を、アプリに答えずに閉じる。
 	pub(super) fn close_dialog(&self, id: u32) {
-		let dialog = self.ivars().dialog.borrow();
+		// 閉じる途中で答えが届くことがあるので、借用を終えてから閉じる。
+		let shown = self
+			.ivars()
+			.dialog
+			.borrow()
+			.as_ref()
+			.filter(|open| open.id == id)
+			.map(|open| open.shown.clone());
 
-		match dialog.as_ref() {
-			Some(Open {
-				id: current,
-				shown: Shown::Alert(alert),
-			}) if *current == id => alert.dismissViewControllerAnimated_completion(true, None),
-			Some(Open {
-				id: current,
-				shown: Shown::Picker(screen),
-			}) if *current == id => screen.dismissViewControllerAnimated_completion(true, None),
-			Some(Open {
-				id: current,
-				shown: Shown::Color(color),
-			}) if *current == id => color
-				.screen
-				.dismissViewControllerAnimated_completion(true, None),
-			Some(Open {
-				id: current,
-				shown: Shown::Menu(button),
-			}) if *current == id => {
+		match shown {
+			Some(Shown::Alert(alert)) => {
+				alert.dismissViewControllerAnimated_completion(true, None);
+			}
+			Some(Shown::Picker(screen)) => {
+				screen.dismissViewControllerAnimated_completion(true, None);
+			}
+			Some(Shown::Color(color)) => {
+				color
+					.screen
+					.dismissViewControllerAnimated_completion(true, None);
+			}
+			Some(Shown::Menu(button)) => {
 				if let Some(interaction) = button.contextMenuInteraction() {
 					interaction.dismissMenu();
 				}
 			}
-			_ => {}
+			None => {}
 		}
 	}
 
@@ -485,6 +391,6 @@ impl RootController {
 			button.removeFromSuperview();
 		}
 
-		self.drive(|host| host.engine.answer_dialog(id, answer));
+		self.drive(move |host| host.engine.answer_dialog(id, answer));
 	}
 }

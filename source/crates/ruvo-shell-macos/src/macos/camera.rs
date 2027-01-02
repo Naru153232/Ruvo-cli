@@ -16,8 +16,7 @@ use dispatch2::{DispatchQueue, DispatchRetained, MainThreadBound};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{
-	AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class,
-	msg_send, sel,
+	AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send, sel,
 };
 use objc2_app_kit::{NSBackingStoreType, NSButton, NSView, NSWindow, NSWindowStyleMask};
 use objc2_av_foundation::{
@@ -26,6 +25,7 @@ use objc2_av_foundation::{
 	AVCaptureVideoPreviewLayer, AVLayerVideoGravityResizeAspect, AVMediaTypeVideo,
 };
 use objc2_foundation::{NSBundle, NSError, NSPoint, NSRect, NSSize, NSString};
+use ruvo_host_apple::{callback, callback_or};
 use ruvo_platform::{CameraFrame, DeviceError};
 
 use super::picture::decode_within;
@@ -96,7 +96,7 @@ impl Camera {
 	}
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 撮影画面のボタンを受け取る。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -140,7 +140,7 @@ struct Destination {
 	token: u64,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 撮影した写真を受け取る。AVFoundation が選んだスレッドで呼ばれる。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -160,12 +160,15 @@ define_class!(
 			photo: &AVCapturePhoto,
 			error: Option<&NSError>,
 		) {
-			let data = if error.is_none() {
+			// 複製に失敗しても、撮影の結果は必ず返す。
+			let data = callback(|| {
+				if error.is_some() {
+					return None;
+				}
+
 				// SAFETY: 呼び出しの間は有効な写真から、ファイルの形の複製を作るだけである。
 				unsafe { photo.fileDataRepresentation() }.map(|data| data.to_vec())
-			} else {
-				None
-			};
+			});
 			let Destination { owner, token } = self.ivars();
 			let token = *token;
 
@@ -189,13 +192,15 @@ fn on_main(owner: &Owner, action: impl FnOnce(&HostView) + Send + 'static) {
 	let owner = owner.clone();
 
 	DispatchQueue::main().exec_async(move || {
-		let Some(mtm) = MainThreadMarker::new() else {
-			return;
-		};
+		callback(move || {
+			let Some(mtm) = MainThreadMarker::new() else {
+				return;
+			};
 
-		if let Some(view) = owner.get(mtm).load() {
-			action(&view);
-		}
+			if let Some(view) = owner.get(mtm).load() {
+				action(&view);
+			}
+		});
 	});
 }
 
@@ -330,16 +335,18 @@ impl HostView {
 		let block = RcBlock::new(move |granted: Bool| {
 			let granted = granted.as_bool();
 
-			on_main(&owner, move |view| {
-				if !view.is_opening(token) {
-					return;
-				}
+			callback(|| {
+				on_main(&owner, move |view| {
+					if !view.is_opening(token) {
+						return;
+					}
 
-				if granted {
-					view.show_camera(token);
-				} else {
-					view.close_camera(Err(DeviceError::Denied));
-				}
+					if granted {
+						view.show_camera(token);
+					} else {
+						view.close_camera(Err(DeviceError::Denied));
+					}
+				});
 			});
 		});
 
@@ -378,7 +385,7 @@ impl HostView {
 		let starting = camera.clone();
 		let owner = self.owner();
 
-		*self.ivars().capture.borrow_mut() = Some(Capture {
+		self.ivars().capture.replace(Some(Capture {
 			token,
 			screen: Some(Screen {
 				sheet: sheet.clone(),
@@ -388,12 +395,13 @@ impl HostView {
 				camera,
 				queue: queue.clone(),
 			}),
-		});
+		}));
 		window.beginSheet_completionHandler(&sheet, None);
 		queue.exec_async(move || {
-			let is_running = starting.start();
+			// 開始の途中で失敗したら、動かなかったものとして画面を閉じる。
+			let is_running = callback(|| starting.start());
 
-			on_main(&owner, move |view| view.camera_started(token, is_running));
+			callback(|| on_main(&owner, move |view| view.camera_started(token, is_running)));
 		});
 	}
 
@@ -551,7 +559,10 @@ impl HostView {
 			return;
 		}
 
-		let result = data.ok_or(DeviceError::Io).and_then(|data| shrink(&data));
+		let result = callback_or(
+			|| data.ok_or(DeviceError::Io).and_then(|data| shrink(&data)),
+			|| Err(DeviceError::Corrupt),
+		);
 
 		self.close_camera(result);
 	}
@@ -583,7 +594,7 @@ impl HostView {
 		if let Some(screen) = screen {
 			let camera = screen.camera;
 
-			screen.queue.exec_async(move || camera.stop());
+			screen.queue.exec_async(move || callback(move || camera.stop()));
 
 			if let Some(window) = self.window() {
 				window.endSheet(&screen.sheet);
@@ -597,7 +608,7 @@ impl HostView {
 
 	/// 結果を Engine に返す。
 	fn reply_capture(&self, token: u64, result: Reply) {
-		self.drive(|host| host.engine.complete_capture(token, result));
+		self.drive(move |host| host.engine.complete_capture(token, result));
 	}
 
 	/// 別のスレッドへ渡せる、このビューへの弱い参照を作る。

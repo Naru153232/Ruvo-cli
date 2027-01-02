@@ -48,6 +48,34 @@ pub struct AppFeatures {
 	pub pdf: bool,
 }
 
+/// 共有の開発用ホストで使う機能。配布するアプリの構成はアプリごとに指定する。
+const DEVELOPMENT_FEATURES: AppFeatures = AppFeatures {
+	storage: true,
+	haptics: true,
+	notifications: true,
+	camera: true,
+	// 共用の開発用 APK なので、起動のたびに CLI が位置の許可を取り消す。
+	location: true,
+	// ウィジェットの種類はアプリごとのマニフェストで決まる。
+	widgets: false,
+	network: true,
+	secrets: true,
+	biometrics: true,
+	share: true,
+	picker: true,
+	clipboard: true,
+	audio: true,
+	video: true,
+	native: true,
+	photos: true,
+	device: true,
+	background: true,
+	contacts: true,
+	calendar: true,
+	web_view: true,
+	pdf: true,
+};
+
 /// 通信などの窓口を作る Java のメソッドを返し、選んだ実装だけを javac に渡す。
 fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<PathBuf>) -> String {
 	let services = sources.with_file_name("services");
@@ -55,6 +83,10 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 
 	if features.web_view || features.pdf {
 		files.push(pages.join("PageOverlays.java"));
+	}
+
+	if features.pdf {
+		files.push(pages.join("PdfJobs.java"));
 	}
 
 	if features.share || features.picker {
@@ -234,7 +266,7 @@ impl AndroidSdk {
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
 		self.compile_java(
 			&shell.join("java"),
-			&shell.join("packaged/AppSource.java"),
+			&shell.join("packaged"),
 			"--release",
 			features,
 			work.path(),
@@ -353,34 +385,9 @@ impl AndroidSdk {
 		} else {
 			self.compile_java(
 				&inputs.shell.join("java"),
-				&inputs.shell.join("development/AppSource.java"),
+				&inputs.shell.join("development"),
 				"--debug",
-				AppFeatures {
-					storage: true,
-					haptics: true,
-					notifications: true,
-					camera: true,
-					// 共用の開発用 APK なので、起動のたびに CLI が位置の許可を取り消す。
-					location: true,
-					// ウィジェットの種類はアプリごとのマニフェストで決まる。
-					widgets: false,
-					network: true,
-					secrets: true,
-					biometrics: true,
-					share: true,
-					picker: true,
-					clipboard: true,
-					audio: true,
-					video: true,
-					native: true,
-					photos: true,
-					device: true,
-					background: true,
-					contacts: true,
-					calendar: true,
-					web_view: true,
-					pdf: true,
-				},
+				DEVELOPMENT_FEATURES,
 				work,
 				&contents,
 			)?;
@@ -481,6 +488,9 @@ impl AndroidSdk {
 	) -> Result<(), PackageError> {
 		// 選択した機能だけが実装クラスを参照し、同じ条件で javac にソースを渡す。
 		let mut files = find_files(sources, "java")?;
+
+		// AppSource と、配布用にだけ必要なアイコンの復旧処理を選ぶ。
+		files.extend(find_files(entry, "java")?);
 		let notifications = if features.notifications {
 			files.extend(find_files(
 				&sources.with_file_name("notifications"),
@@ -564,7 +574,6 @@ impl AndroidSdk {
 				.arg(self.android_jar())
 				.arg("-d")
 				.arg(&folder)
-				.arg(entry)
 				.arg(&flags)
 				.args(files),
 		)?;
@@ -637,57 +646,4 @@ pub(crate) fn find_files(folder: &Path, extension: &str) -> Result<Vec<PathBuf>,
 }
 
 #[cfg(test)]
-mod service_tests {
-	use super::*;
-
-	/// 共有とファイル選択を同時に使っても、共通の Java ファイルは一つだけ渡す。
-	#[test]
-	fn includes_pending_activity_only_when_used() {
-		for (share, picker) in [(false, false), (true, false), (false, true), (true, true)] {
-			let features = AppFeatures {
-				share,
-				picker,
-				..AppFeatures::default()
-			};
-			let mut files = Vec::new();
-
-			service_factories(Path::new("shell/java"), features, &mut files);
-			let count = files
-				.iter()
-				.filter(|path| path.ends_with("PendingActivity.java"))
-				.count();
-
-			assert_eq!(count, usize::from(share || picker));
-		}
-	}
-
-	/// Java の実際の依存関係を、選択だけ・共有だけ・両方の配布構成で調べる。
-	#[test]
-	#[ignore = "Android SDK、NDK と JDK が必要"]
-	fn compiles_activity_services() {
-		let sdk = AndroidSdk::find().unwrap();
-		let shell = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvo-shell-android");
-
-		for (share, picker) in [(false, false), (true, false), (false, true), (true, true)] {
-			let work = tempfile::tempdir().unwrap();
-			let output = work.path().join("output");
-			let features = AppFeatures {
-				share,
-				picker,
-				..AppFeatures::default()
-			};
-
-			fs::create_dir(&output).unwrap();
-			sdk.compile_java(
-				&shell.join("java"),
-				&shell.join("packaged/AppSource.java"),
-				"--release",
-				features,
-				work.path(),
-				&output,
-			)
-			.unwrap();
-			assert!(output.join("classes.dex").is_file());
-		}
-	}
-}
+mod service_tests;

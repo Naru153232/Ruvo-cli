@@ -6,7 +6,13 @@
 //!
 //! AppKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
 
+// 起動するコードと保存先を、同じ版の組み合わせから選ぶ。
+#[cfg(feature = "development")]
+use ruvo_host_apple::development as build_mode;
+#[cfg(not(feature = "development"))]
+use ruvo_host_apple::packaged as build_mode;
 use ruvo_platform::msg;
+
 mod accessibility;
 mod app;
 #[cfg(feature = "camera")]
@@ -26,6 +32,7 @@ mod overlay;
 mod picker;
 mod picture;
 mod platform;
+mod pressure;
 mod requests;
 #[cfg(feature = "share")]
 mod share;
@@ -52,7 +59,6 @@ fn prefers_japanese() -> bool {
 
 /// AppKit のアプリを起動する。
 pub fn run() {
-	abort_on_panic();
 	ruvo_platform::message::set_language(if prefers_japanese() { "ja" } else { "en" });
 	let Some(mtm) = MainThreadMarker::new() else {
 		eprintln!("{}", msg!("thread.main_only"));
@@ -67,17 +73,4 @@ pub fn run() {
 
 	app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
 	app.run();
-}
-
-/// panic したら、内容を表示して終了させる。
-///
-/// AppKit から呼ばれる関数の外へ巻き戻しが伝わると動作が保証されないため、
-/// 巻き戻しが始まる前に止める。
-fn abort_on_panic() {
-	let report = std::panic::take_hook();
-
-	std::panic::set_hook(Box::new(move |info| {
-		report(info);
-		std::process::abort();
-	}));
 }

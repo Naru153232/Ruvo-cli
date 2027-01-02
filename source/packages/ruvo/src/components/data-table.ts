@@ -309,7 +309,8 @@ export function DataTable<T>(props: DataTableProps<T>): VNode {
 						? jsx(VirtualList<T>, {
 							ref: list,
 							data: rows,
-							height: height ?? 400,
+							// 省略時の高さは Engine の default.css にあり、アプリの CSS で変えられる。
+							height,
 							estimatedItemSize: 41,
 							keyExtractor,
 							renderItem: line,

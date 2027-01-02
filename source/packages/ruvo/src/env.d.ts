@@ -124,7 +124,7 @@ declare function queueMicrotask(callback: () => void): void;
 
 // アプリに埋め込む設定を読む `import.meta.env`。値がない名前は、コンパイラがエラーにする。
 interface ImportMetaEnv {
-	readonly [name: string]: string;
+	readonly [name: `RUVO_PUBLIC_${string}`]: string;
 }
 interface ImportMeta {
 	readonly env: ImportMetaEnv;

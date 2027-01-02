@@ -33,11 +33,18 @@ const MAX_PIXELS: usize = 50_000_000;
 /// 展開した画像の、長い辺の上限。これより大きい写真は縮めて展開し、1枚を約16MBまでに抑える。
 ///
 /// カメラの写真(約4000×3000)をそのまま展開すると1枚で約48MBになり、数枚でアプリが
-/// 終了させられる。画面の幅より十分に大きいので、画面いっぱいに見せても粗く見えにくい。
-const MAX_SIDE: f64 = 2048.0;
+/// 終了させられる。画面より大きく広げたときは、描画器が元のファイルから展開し直す。
+const MAX_SIDE: u16 = 2048;
 
-/// ファイルの中身を展開する。
-fn decode(data: &[u8]) -> Result<Picture, String> {
+/// 描画の途中で展開し直す。途中で作る大きなオブジェクトを、次の画像の前に解放する。
+///
+/// 拡大した写真は [`MAX_SIDE`] より大きく展開することもある。その分は、画面から外れれば手放せる。
+pub(super) fn decode_again(data: &[u8], max: u16) -> Option<Picture> {
+	autoreleasepool(|_| decode(data, max).ok())
+}
+
+/// ファイルの中身を、長い辺が `max` 画素に収まるように展開する。
+fn decode(data: &[u8], max: u16) -> Result<Picture, String> {
 	let image = UIImage::imageWithData(&NSData::with_bytes(data)).ok_or(msg!("image.format"))?;
 	// SAFETY: 引数のないプロパティを読むだけである。UIImage はどのスレッドからも読める。
 	let size = unsafe { image.size() };
@@ -60,7 +67,7 @@ fn decode(data: &[u8]) -> Result<Picture, String> {
 		height: height.into(),
 	};
 	// 縦横比を保って、上限に収まる大きさに縮める。
-	let ratio = (MAX_SIDE / f64::from(width.max(height))).min(1.0);
+	let ratio = (f64::from(max) / f64::from(width.max(height))).min(1.0);
 	let fit = |length: u16| (f64::from(length) * ratio).round().max(1.0) as u16;
 	let (width, height) = (fit(width), fit(height));
 	let mut pixels = vec![0; usize::from(width) * usize::from(height) * 4];
@@ -146,15 +153,23 @@ impl RootController {
 				};
 
 				// 途中で作られる大きなオブジェクトを、次の画像の前に解放する。
-				let result = autoreleasepool(|_| decode(&data));
+				// 失敗しても結果を必ず返し、画像を待つ要素を残さない。
+				let result = ruvo_host_apple::callback_or(
+					|| autoreleasepool(|_| decode(&data, MAX_SIDE)),
+					|| Err(msg!("image.decode").into()),
+				);
 				let controller = controller.clone();
 
 				DispatchQueue::main().exec_async(move || {
-					let mtm = MainThreadMarker::new().expect("メインキューの処理");
+					ruvo_host_apple::callback(move || {
+						let Some(mtm) = MainThreadMarker::new() else {
+							return;
+						};
 
-					if let Some(controller) = controller.get(mtm).load() {
-						controller.image_decoded(token, result);
-					}
+						if let Some(controller) = controller.get(mtm).load() {
+							controller.image_decoded(token, result);
+						}
+					});
 				});
 			}
 		});
@@ -162,6 +177,6 @@ impl RootController {
 
 	/// 非同期の結果を独立した関数から渡し、drive の型を再帰的に展開しない。
 	fn image_decoded(&self, id: ImageId, result: Result<Picture, String>) {
-		self.drive(|host| host.image_decoded(id, result));
+		self.drive(move |host| host.image_decoded(id, result));
 	}
 }

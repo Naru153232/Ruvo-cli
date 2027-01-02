@@ -4,11 +4,14 @@
 //! 子孫は、間にある普通の要素を飛び越えて、最も近い範囲の段になる。
 //! 描画と当たり判定は同じ順番を使う。
 
+use std::borrow::Cow;
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use ruvo_platform::NodeId;
 
 use super::depth::{is_plane, joins_space};
+use super::rows::Window;
 use crate::containing::ancestors;
 use crate::css::style::{Display, Position, Style};
 use crate::tree::{Node, Tree};
@@ -20,6 +23,46 @@ pub struct Layer {
 	pub z: i32,
 	/// 画面に固定するか。間の要素のスクロールと切り抜きは影響しない。
 	pub fixed: bool,
+}
+
+/// 画面全体と、主なスクロールの面だけ、前後の段を描く順を次の操作でも使う。
+/// 各要素の座標やスクロール量は保持せず、その都度現在の値で判定する。
+#[derive(Default)]
+pub(crate) struct LayerOrder {
+	root: OnceCell<(NodeId, Vec<Layer>)>,
+	page: OnceCell<(NodeId, Vec<Layer>)>,
+}
+
+impl LayerOrder {
+	/// 配置やスタイル、部品の種類が変わったら次の問い合わせで調べ直す。
+	pub(crate) fn clear(&mut self) {
+		self.root.take();
+		self.page.take();
+	}
+}
+
+/// スタイルの変化で、[`LayerOrder`] の段や並びが変わりうるかを返す。
+///
+/// 同じ範囲の中で値だけが進む動きでは変わらない。段の条件に使う値を増やすときは、ここにも足す。
+pub(crate) fn affects_order(old: &Style, new: &Style) -> bool {
+	let marks = |style: &Style| {
+		let paint = &style.paint;
+
+		(
+			paint.opacity < 1.0,
+			paint.has_transform(),
+			paint.perspective.is_some(),
+			paint.keeps_depth,
+			paint.hides_back,
+			paint.top_layer,
+			paint.z_index,
+			paint.clip_path.is_some(),
+			paint.mask.is_some(),
+			[paint.filter.is_empty(), paint.backdrop_filter.is_empty()],
+		)
+	};
+
+	marks(old) != marks(new) || old.layout != new.layout
 }
 
 /// 画面全体の重ね方。
@@ -62,7 +105,12 @@ fn keeps_children(node: &Node) -> bool {
 
 /// 効果のある `z-index` を返す。位置を指定した要素と、flex と grid の子にだけ効く。
 fn z_index(tree: &Tree, node: &Node) -> Option<i32> {
-	let positioned = node.style.layout.position != Position::Static;
+	let z = node.style.paint.z_index?;
+
+	if node.style.layout.position != Position::Static {
+		return Some(z);
+	}
+
 	let holder = node
 		.parent
 		.and_then(|parent| match tree.get(parent)?.style.layout.display {
@@ -73,7 +121,7 @@ fn z_index(tree: &Tree, node: &Node) -> Option<i32> {
 	let is_item = parent
 		.is_some_and(|parent| matches!(parent.style.layout.display, Display::Flex | Display::Grid));
 
-	node.style.paint.z_index.filter(|_| positioned || is_item)
+	is_item.then_some(z)
 }
 
 /// 文章の横に寄せた要素かを返す。後に続くブロックの背景に隠れないように、普通の並びより手前に描く。
@@ -108,22 +156,53 @@ pub fn is_fixed_to_screen(tree: &Tree, id: NodeId) -> bool {
 				.any(|id| tree.nodes[&id].style.paint.holds_fixed()))
 }
 
+/// 普通の並びとは別に描く要素かを返す。配置後に一覧を調べるときにも同じ条件を使う。
+pub(super) fn forms_layer(tree: &Tree, node: &Node) -> bool {
+	node.style.layout.position != Position::Static
+		|| is_context(tree, node)
+		|| is_floating(tree, node)
+}
+
 /// 表示する子の要素を、`order` を反映した順に返す。
-fn children(tree: &Tree, id: NodeId) -> Vec<NodeId> {
+fn children(tree: &Tree, id: NodeId, in_flow: bool) -> Cow<'_, [NodeId]> {
 	let node = &tree.nodes[&id];
-	let mut children: Vec<NodeId> = (node.children.iter().copied())
-		.filter(|child| {
-			let child = &tree.nodes[child];
+	let ids = &node.children;
+	let ordered = matches!(node.style.layout.display, Display::Flex | Display::Grid);
+	let mut last = i32::MIN;
+	let mut sorted = true;
+	let mut visible = None;
 
-			child.element().is_some() && child.style.layout.display != Display::None
-		})
-		.collect();
+	// 要素を除くか並べ替える必要が生じた時点でのみ、別の配列を作る。
+	for (at, &id) in ids.iter().enumerate() {
+		let child = &tree.nodes[&id];
 
-	if matches!(node.style.layout.display, Display::Flex | Display::Grid) {
-		children.sort_by_key(|child| order(&tree.nodes[child].style));
+		if child.element().is_none()
+			|| child.style.layout.display == Display::None
+			|| in_flow && forms_layer(tree, child)
+		{
+			visible.get_or_insert_with(|| ids[..at].to_vec());
+			continue;
+		}
+
+		if ordered && sorted {
+			let key = order(&child.style);
+
+			sorted = last <= key;
+			last = key;
+		}
+
+		if let Some(list) = &mut visible {
+			list.push(id);
+		}
 	}
 
-	children
+	let mut result = visible.map_or(Cow::Borrowed(ids.as_slice()), Cow::Owned);
+
+	if !sorted {
+		crate::sort::by_key(result.to_mut(), |child| order(&tree.nodes[child].style));
+	}
+
+	result
 }
 
 /// 並べ替えの順番を返す。並びから外れた要素は並べ替えない。
@@ -169,10 +248,10 @@ impl<'a> Stacking<'a> {
 		}
 
 		// `out_of_flow` は番号の順なので、同じ `z-index` の間では後に作った要素が手前になる。
-		stacking.top.sort_by_key(|layer| layer.z);
+		crate::sort::by_key(&mut stacking.top, |layer| layer.z);
 
 		for group in stacking.fixed.values_mut() {
-			group.sort_by_key(|id| tree.nodes[id].style.paint.z_index.unwrap_or(0));
+			crate::sort::by_key(group, |id| tree.nodes[id].style.paint.z_index.unwrap_or(0));
 		}
 
 		stacking
@@ -284,20 +363,19 @@ impl<'a> Stacking<'a> {
 	}
 
 	/// 範囲の中の普通の並びで描く子を返す。
-	pub fn in_flow(&self, id: NodeId) -> Vec<NodeId> {
-		let mut children = children(self.tree, id);
+	pub fn in_flow(&self, id: NodeId, window: Window) -> Cow<'a, [NodeId]> {
+		if let Some(rows) = self.tree.simple_rows(id) {
+			let children = &self.tree.nodes[&id].children;
 
-		children.retain(|child| !self.is_layer(*child));
-		children
+			return Cow::Borrowed(rows.candidates(self.tree, children, window));
+		}
+
+		children(self.tree, id, true)
 	}
 
 	/// 普通の並びとは別に描く要素かを返す。
 	pub fn is_layer(&self, id: NodeId) -> bool {
-		let node = &self.tree.nodes[&id];
-
-		node.style.layout.position != Position::Static
-			|| is_context(self.tree, node)
-			|| is_floating(self.tree, node)
+		forms_layer(self.tree, &self.tree.nodes[&id])
 	}
 
 	/// 重ね合わせの範囲を作る要素かを返す。
@@ -311,12 +389,34 @@ impl<'a> Stacking<'a> {
 	}
 
 	/// 範囲を作る要素 `id` の段を、奥から順に返す。`id` 自身の中身は、負の段と0以上の段の間に描く。
-	pub fn layers(&self, id: NodeId) -> Vec<Layer> {
+	pub fn layers(&self, id: NodeId) -> Cow<'a, [Layer]> {
+		let tree = self.tree;
+		let order = if tree.root == Some(id) {
+			Some(&tree.layer_order.root)
+		} else if self.forced == Some(id) {
+			Some(&tree.layer_order.page)
+		} else {
+			None
+		};
+
+		if let Some(order) = order.filter(|_| !tree.needs_layout) {
+			let (owner, layers) = order.get_or_init(|| (id, self.build_layers(id)));
+
+			if *owner == id {
+				return Cow::Borrowed(layers);
+			}
+		}
+
+		Cow::Owned(self.build_layers(id))
+	}
+
+	/// この重ね合わせの範囲に属する段を集める。
+	fn build_layers(&self, id: NodeId) -> Vec<Layer> {
 		let mut layers = Vec::new();
 
 		self.collect(id, &mut layers);
 		// 同じ `z-index` の間では、書かれた順を保つ。
-		layers.sort_by_key(|layer| layer.z);
+		crate::sort::by_key(&mut layers, |layer| layer.z);
 
 		if Some(id) == self.tree.root {
 			layers.extend(self.top.iter().cloned());
@@ -327,7 +427,11 @@ impl<'a> Stacking<'a> {
 
 	/// `id` の子孫から、段になる要素を集める。
 	fn collect(&self, id: NodeId, layers: &mut Vec<Layer>) {
-		for child in children(self.tree, id) {
+		if self.tree.simple_rows(id).is_some() {
+			return;
+		}
+
+		for &child in children(self.tree, id, false).iter() {
 			let node = &self.tree.nodes[&child];
 			let is_fixed = is_fixed_to_screen(self.tree, child);
 

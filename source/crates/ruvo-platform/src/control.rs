@@ -39,6 +39,7 @@ pub enum ControlKind {
 	/// 円で示す進行状況。値は 0 から 1 の割合。
 	Ring,
 	/// OS のボタン。`items` の先頭が文字で、押すと `Change(1)`。
+	/// `menu-…` の見せ方は `text` が長押しメニューと同じ JSON。開閉の通知も長押しと同じ。
 	Button,
 	/// 候補の付いた入力欄。文字の値と、`items` の候補。
 	Combo,

@@ -203,8 +203,11 @@ impl Build {
 			}
 		}
 
-		// パニックから復帰するホストはないので、後始末のためのコードを除く。
-		if !matches!(mode, Optimization::Debug) {
+		// UIKit と AppKit の入口では配布時も Rust の panic を捕捉して借用を解く。
+		if matches!(self.platform, "ios" | "macos") {
+			self.env
+				.push(("CARGO_PROFILE_RELEASE_PANIC".into(), "unwind".into()));
+		} else if !matches!(mode, Optimization::Debug) {
 			self.env
 				.push(("CARGO_PROFILE_RELEASE_PANIC".into(), "abort".into()));
 		}
@@ -213,6 +216,17 @@ impl Build {
 	/// 配布版はビルドした場所を残さない。debug は調べるために実際の場所を残す。
 	pub(super) fn remaps_paths(&self) -> bool {
 		!matches!(self.optimize, None | Some(Optimization::Debug))
+	}
+
+	/// 記号を除く Web 配布版だけ、リンク後にアドレス用の余分なバイトを詰める。
+	/// デバッグ情報はコードの位置に依存するので、調査用のビルドには適用しない。
+	pub(super) fn wasm_link_flag(&self) -> Option<&'static str> {
+		match (self.platform, self.optimize) {
+			("web", Some(Optimization::Balanced | Optimization::Size)) => {
+				Some("-Clink-arg=--compress-relocations")
+			}
+			_ => None,
+		}
 	}
 
 	/// Cargo とキャッシュの両方で同じ順序の機能名を使う。

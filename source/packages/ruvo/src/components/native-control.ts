@@ -49,10 +49,15 @@ export type ControlProps = {
 
 /** ホストが、この種類と指定に対応する部品を持つかを調べる。 */
 function support(kind: ControlKind, spec: ControlSpec): Support | undefined {
-	const key = spec.variant ? `${kind}:${spec.variant}` : kind;
+	const key = spec.variant && kind !== "sheet" ? `${kind}:${spec.variant}` : kind;
 	const found: Support | undefined = host()?.hostInfo?.controls?.[key];
 	const needs: string[] = (["tint", "track", "thumb"] as const)
 		.filter((name) => spec[name] !== undefined);
+
+	// 画面の種類は sheet のオプションで通知する。旧ホストには通常のシートだけを渡す。
+	if (kind === "sheet" && spec.variant) {
+		needs.push(spec.variant);
+	}
 
 	if ((kind === "progress" || kind === "ring") && spec.value === undefined) {
 		needs.push("indeterminate");

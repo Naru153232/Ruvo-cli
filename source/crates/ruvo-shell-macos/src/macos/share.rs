@@ -2,7 +2,7 @@
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{AllocAnyThread, DefinedClass, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::{AllocAnyThread, DefinedClass, MainThreadOnly, Message, msg_send, sel};
 use objc2_app_kit::{NSSharingService, NSSharingServicePicker, NSSharingServicePickerDelegate};
 use objc2_foundation::{
 	NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL,
@@ -24,7 +24,7 @@ struct Target {
 	title: String,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 共有先が選ばれたか、一覧が閉じたかを受け取る。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -81,16 +81,32 @@ impl HostView {
 		};
 
 		picker.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-		*self.ivars().share.borrow_mut() = Some(Sharing {
+		self.ivars().share.replace(Some(Sharing {
 			token,
-			picker: picker.clone(),
+			picker,
 			_delegate: delegate,
-		});
-		picker.showRelativeToRect_ofView_preferredEdge(
-			NSRect::new(self.share_point(), NSSize::new(1.0, 1.0)),
-			self,
-			NSRectEdge::MinY,
-		);
+		}));
+		// 一覧は閉じるまで戻らないことがあるので、依頼の反映が終わった次の番に開く。
+		self.timer(0.0, move |view| view.show_share(token));
+	}
+
+	/// 預かった一覧を開く。開く前に中止されていれば何もしない。
+	fn show_share(&self, token: u64) {
+		let picker = self
+			.ivars()
+			.share
+			.borrow()
+			.as_ref()
+			.filter(|item| item.token == token)
+			.map(|item| item.picker.clone());
+
+		if let Some(picker) = picker {
+			picker.showRelativeToRect_ofView_preferredEdge(
+				NSRect::new(self.share_point(), NSSize::new(1.0, 1.0)),
+				self,
+				NSRectEdge::MinY,
+			);
+		}
 	}
 
 	/// 一覧を出す位置。キーボードで押したときなど、マウスが外にあれば中央にする。

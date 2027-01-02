@@ -1,5 +1,7 @@
 //! 支援技術に見せる要素の一覧を作る。
 
+use std::borrow::Cow;
+
 use ruvo_platform::{
 	Event, JsEngine, KeyEvent, Live, NodeId, Platform, Rect, Role, SemanticsNode, SemanticsState,
 	TextSystem,
@@ -16,7 +18,7 @@ use crate::tree::{Content, ElementData, Tree};
 mod attributes;
 mod encode;
 
-pub(crate) use attributes::{has_role, is_operable, is_pressable, role_of};
+pub(crate) use attributes::{has_role, is_operable, is_pressable, role_of, shown_role};
 pub use encode::encode_semantics;
 
 /// 一覧を作るときに、外側の要素から引き継ぐもの。
@@ -42,34 +44,45 @@ fn own_name(element: &ElementData) -> Option<&str> {
 	element.text("aria-label").or_else(alternative)
 }
 
-/// 要素の中の、隠していない文字をつなげて返す。
+/// 要素の中の、隠していない文字を1つの文字列に集め、外側の空白だけを取り除く。
 fn text_of(tree: &Tree, id: NodeId) -> String {
+	let mut text = String::new();
+
+	append_text(tree, id, &mut text);
+	let trimmed = text.trim();
+
+	if trimmed.len() == text.len() {
+		text
+	} else {
+		trimmed.to_owned()
+	}
+}
+
+/// 入れ子ごとの複製を避け、文中の空白はそのまま残す。
+fn append_text(tree: &Tree, id: NodeId, text: &mut String) {
 	let node = &tree.nodes[&id];
 
 	match &node.content {
-		Content::Text(text) => {
+		Content::Text(part) => {
 			let parent = node.parent.and_then(|parent| tree.get(parent));
 
-			match parent.is_some_and(|parent| parent.style.text.hidden) {
-				true => String::new(),
-				false => text.clone(),
+			if !parent.is_some_and(|parent| parent.style.text.hidden) {
+				text.push_str(part);
 			}
 		}
 		Content::Element(element)
 			if element.flag("aria-hidden")
 				|| attributes::is_decorative(element)
-				|| node.style.layout.display == Display::None =>
-		{
-			String::new()
-		}
+				|| node.style.layout.display == Display::None => {}
 		Content::Element(element) => {
 			if let Some(name) = own_name(element).filter(|_| !node.style.text.hidden) {
-				return name.to_owned();
+				text.push_str(name);
+				return;
 			}
 
-			let parts = node.children.iter().map(|child| text_of(tree, *child));
-
-			parts.collect::<String>()
+			for &child in &node.children {
+				append_text(tree, child, text);
+			}
 		}
 	}
 }
@@ -82,7 +95,7 @@ fn phrases_of(tree: &Tree, id: NodeId) -> String {
 	});
 
 	if !is_box || node.style.layout.display == Display::None {
-		return text_of(tree, id).trim().to_owned();
+		return text_of(tree, id);
 	}
 
 	let parts = node.children.iter().map(|child| phrases_of(tree, *child));
@@ -305,7 +318,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				// 入れ物の名前は中の文字を含まないので、中の要素は引き続き読む。
 				if !attributes::is_container(role) {
-					if !attributes::may_contain_controls(role) {
+					// 明示した group 内の操作は別々に選べるようにする。
+					// accessible でひとまとめにした読み上げは従来どおり。
+					let fields = role == Role::Group && !element.flag("accessible");
+					if !fields && !attributes::may_contain_controls(role) {
 						continue;
 					}
 
@@ -315,15 +331,50 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			let children = self.reading_order(id);
 
-			stack.extend(children.into_iter().rev().map(|child| (child, inherited)));
+			stack.extend(children.iter().rev().map(|&child| (child, inherited)));
 		}
 
 		result
 	}
 
+	/// ホストに任せた一覧で、読み上げの順と同じ並びの範囲と、今の位置を返す。
+	/// 固定部分の多い画面、並べ替え、編集欄、親の枠で読み上げる文中の要素は通常の更新を使う。
+	pub fn native_text_rows(
+		&self,
+		nodes: &[SemanticsNode],
+	) -> Option<(std::ops::Range<usize>, f32)> {
+		let id = self.native?;
+		let top = self.native_text_position()?;
+		let children = &self.tree.nodes[&id].children;
+		let inside = |node: &SemanticsNode| self.tree.path(node.id).skip(1).any(|at| at == id);
+		let start = nodes.iter().take(33).position(inside)?;
+		let mut end = start;
+
+		for &child in children {
+			end = match_row(&self.tree, child, nodes, end)?;
+		}
+
+		if nodes.len() - (end - start) > 32
+			|| nodes[..start].iter().chain(&nodes[end..]).any(|node| {
+				node.role == Role::TextInput || self.tree.get(node.id).is_none() || inside(node)
+			}) {
+			return None;
+		}
+
+		Some((start..end, top))
+	}
+
+	/// 通知に応じた画面の変更がなく、同じ一覧の位置だけを反映できる場合に限り位置を返す。
+	pub fn native_text_position(&self) -> Option<f32> {
+		let id = self.native?;
+
+		self.tree.simple_rows(id)?;
+		(self.only_scrolled() && !self.needs_frame()).then(|| self.tree.nodes[&id].layout.scroll.y)
+	}
+
 	/// 要素の中を読む順を返す。`accessibilityOrder` があれば、そこに書いた要素だけを順に読む。
 	/// `aria-modal` の要素があれば、その兄弟は読まない。
-	fn reading_order(&self, id: NodeId) -> Vec<NodeId> {
+	fn reading_order(&self, id: NodeId) -> Cow<'_, [NodeId]> {
 		let node = &self.tree.nodes[&id];
 		let element = node.element();
 
@@ -331,7 +382,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let names: Vec<String> = serde_json::from_str(order).unwrap_or_default();
 			let found = names.iter().filter_map(|name| self.tree.find_id(name));
 
-			return found.filter(|found| self.is_readable(*found, id)).collect();
+			return Cow::Owned(found.filter(|found| self.is_readable(*found, id)).collect());
 		}
 
 		let is_modal = |child: &&NodeId| {
@@ -342,8 +393,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		match node.children.iter().rev().find(is_modal) {
-			Some(modal) => vec![*modal],
-			None => node.children.clone(),
+			Some(modal) => Cow::Borrowed(std::slice::from_ref(modal)),
+			None => Cow::Borrowed(&node.children),
 		}
 	}
 
@@ -366,11 +417,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// `aria-labelledby` が指す要素の文字を返す。空白で区切って複数を書ける。
 	fn label_by_id(&self, element: &ElementData) -> Option<String> {
 		let names = element.text("aria-labelledby")?.split_whitespace();
-		let labels = names.filter_map(|name| {
-			let label = text_of(&self.tree, self.tree.find_id(name)?);
-
-			Some(label.trim().to_owned())
-		});
+		let labels = names.filter_map(|name| Some(text_of(&self.tree, self.tree.find_id(name)?)));
 		let label = labels.collect::<Vec<_>>().join(" ");
 
 		(!label.is_empty()).then_some(label)
@@ -398,7 +445,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => match own_name(element) {
 				Some(label) => label.to_owned(),
 				None if role == Role::Group => phrases_of(&self.tree, id),
-				None => text_of(&self.tree, id).trim().to_owned(),
+				None => text_of(&self.tree, id),
 			},
 		};
 
@@ -437,4 +484,31 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			},
 		}
 	}
+}
+
+/// 索引のある浅い行だけをたどり、各行に1件以上の文字かボタンが順に並ぶことを確かめる。
+fn match_row(tree: &Tree, id: NodeId, nodes: &[SemanticsNode], start: usize) -> Option<usize> {
+	let node = &tree.nodes[&id];
+
+	if node.tag() == "view" {
+		let mut end = start;
+
+		for &child in &node.children {
+			if tree.nodes[&child].element().is_some() {
+				end = match_row(tree, child, nodes, end)?;
+			}
+		}
+
+		return (end > start).then_some(end);
+	}
+
+	let item = nodes.get(start)?;
+	let rect = node.layout.rect;
+	let matches = match node.tag() {
+		"text" => item.role == Role::Text && !item.pressable,
+		"button" => item.role == Role::Button && item.pressable,
+		_ => false,
+	};
+
+	(matches && item.id == id && (rect.width > 0.0 || rect.height > 0.0)).then_some(start + 1)
 }

@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	पहली 
 On a short landscape screen, reduce the vertical sizes.	कम ऊँचाई वाली लैंडस्केप स्क्रीन पर ऊर्ध्वाधर आकार छोटे करें।
 On a short screen, make the mascot and the spacing smaller.	कम ऊँचाई वाली स्क्रीन पर शुभंकर और अंतराल छोटे करें।
 App settings. Every item is optional.	ऐप की सेटिंग। हर आइटम वैकल्पिक है।
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS, Android, Windows और macOS के लिए ऐप ID। प्रकाशित करने से पहले इसे अपने डोमेन के अनुसार बदलें।
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	वितरण के लिए साइनिंग। इसके बिना सिर्फ़ लोकल टेस्ट बिल्ड साइन होते हैं। पासवर्ड एनवायरनमेंट वेरिएबल में दें।
+Values read from either list are bundled with the app. Never add secrets or tokens.	दोनों सूचियों से कोड जिन मानों को पढ़ता है, वे ऐप में शामिल होते हैं। गोपनीय जानकारी या टोकन न जोड़ें।
+List public names starting with RUVO_PUBLIC_.	RUVO_PUBLIC_ से शुरू होने वाले सार्वजनिक नाम लिखें।
+Only for existing public names without this prefix.	केवल उन मौजूदा सार्वजनिक नामों के लिए जिनमें यह उपसर्ग नहीं है।
+Use your own reversed domain in each app ID before publishing.	प्रकाशित करने से पहले हर ऐप आईडी की शुरुआत में अपना डोमेन उल्टे क्रम में लिखें।
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	हर प्लेटफ़ॉर्म के लिए हस्ताक्षर सेट करें। पासवर्ड बिल्ड के दौरान एनवायरनमेंट वैरिएबल से दें और दोनों सूचियों से बाहर रखें।
 The first file to run. It shows the screen written in App.tsx.	सबसे पहले चलने वाली फ़ाइल। यह App.tsx में लिखी स्क्रीन दिखाती है।
 The first file to run. Without it, src/App.tsx is used.	सबसे पहले चलने वाली फ़ाइल। न लिखने पर src/App.tsx का उपयोग होता है।

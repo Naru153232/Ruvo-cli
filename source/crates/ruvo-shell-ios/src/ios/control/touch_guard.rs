@@ -1,12 +1,13 @@
 //! 重ねた部品の入力を、下の描画面に渡さないビュー。
 
 use objc2::rc::Retained;
-use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSObjectProtocol, NSSet};
 use objc2_ui_kit::{UIEvent, UIPress, UIPressesEvent, UITouch, UIView};
+use ruvo_platform::ControlKind;
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 部品を切り抜くビュー。
 	///
 	/// UIControl でないビューは、使わなかったタッチを親へ渡す。親の描画面に届くと、部品の下にある
@@ -14,6 +15,7 @@ define_class!(
 	// SAFETY: 上書きするメソッドは UIResponder の約束を守る。Drop はない。
 	#[unsafe(super(UIView))]
 	#[thread_kind = MainThreadOnly]
+	#[ivars = ControlKind]
 	pub struct TouchGuard;
 
 	// SAFETY: 継承した UIView が各メソッドの条件を満たす。
@@ -52,9 +54,9 @@ define_class!(
 );
 
 impl TouchGuard {
-	/// 空のビューを作る。
-	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
-		let this = Self::alloc(mtm).set_ivars(());
+	/// 操作を受ける部品の種類を覚える。同じ切り抜きを使い続ける間は種類も変わらない。
+	pub fn new(mtm: MainThreadMarker, kind: ControlKind) -> Retained<Self> {
+		let this = Self::alloc(mtm).set_ivars(kind);
 
 		// SAFETY: UIView の initWithFrame: の形と一致する。
 		unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] }

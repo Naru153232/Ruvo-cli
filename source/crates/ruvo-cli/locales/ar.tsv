@@ -292,6 +292,9 @@ Unsupported condition	شرط غير مدعوم
 Replace it with a supported at-rule and condition.	استبدله بقاعدة at وشرط مدعومين.
 Check for missing parentheses, colons or semicolons.	تحقّق من الأقواس أو النقطتين أو الفواصل المنقوطة الناقصة.
 Warning {}:{} {} {}	تحذير {}:{} {} {}
+{} is deprecated. Use {}.	لم يعد استخدام {} موصى به. استخدم {}.
+{} is unavailable on {}. Provide {}.	{} غير متاح على {}. حدّد {}.
+{} is not exported by ruvo. Try {}.	لا يصدّر ruvo العنصر {}. جرّب {}.
 \n  Did you mean this property: {}	\n  هل كنت تقصد هذه الخاصية: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  طريقة الإصلاح: {} ("CSS warnings" في docs/cli.md)
 Type check failed. {}	فشل فحص الأنواع. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	يحدّث types/ruvo
 Type check TypeScript including unused declarations and missing returns	يفحص أنواع TypeScript بما فيها التصريحات غير المستخدمة وعبارات return الناقصة
 Show names and identifiers of available virtual devices	يعرض أسماء ومعرّفات الأجهزة الافتراضية المتاحة
 Diagnose development tools and SDKs	يشخّص أدوات التطوير وحزم SDK
+Migrate ruvo.config.ts to platform sections	نقل إعدادات ruvo.config.ts إلى أقسام خاصة بالمنصات
+Updated ruvo.config.ts to use platform sections	تم تحديث ruvo.config.ts لاستخدام أقسام خاصة بالمنصات
+Run ruvo check --fix to migrate ruvo.config.ts	شغّل ruvo check --fix لنقل إعدادات ruvo.config.ts
+ruvo.config.ts is read-only	ملف ruvo.config.ts للقراءة فقط
+ruvo.config.ts changed while migrating. Try again	تغيّر ruvo.config.ts أثناء النقل. أعد المحاولة
 Check TypeScript types, TSX and CSS, and dependencies	يفحص أنواع TypeScript وTSX وCSS والاعتماديات
 Build an app that does not connect to the development server	يبني تطبيقًا لا يتصل بخادم التطوير
 Output directory inside the project (default: dist/<platform>)	مجلد الناتج داخل المشروع (الافتراضي: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	يجب 
 publicEnv lists {} twice	يتكرر {} مرتين في publicEnv
 {} has no value. Set it in .env or the environment	لا توجد قيمة لـ {}. حدّدها في .env أو في متغيرات البيئة
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} غير مدرج في publicEnv أو secretEnv في ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	تحذير: إذا قرأت الشيفرة هذه القيم عبر import.meta.env فسيستطيع أي شخص لديه التطبيق قراءتها: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	تحذير: إذا قرأت الشيفرة هذه القيم عبر import.meta.env / ruvo/env فسيستطيع أي شخص لديه التطبيق قراءتها: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	يجب أن تبدأ أسماء secretEnv بحرف من A إلى Z وأن تستخدم A-Z أو 0-9 أو _ فقط، وألا تبدأ بـ RUVO_
 secretEnv lists {} twice	يذكر secretEnv الاسم {} مرتين
 Import names from ruvo/env with { }	استورد الأسماء من ruvo/env باستخدام { }
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	يجب أن تكون قيمة 
 Restart ruvo dev to reload .env	أعد تشغيل ruvo dev لإعادة قراءة .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	تعذر تثبيت ruvo {}، وهي حزمة SDK المطابقة لهذه الأداة. تحقق من الشبكة وحاول مجددًا، أو ثبّت إصدارًا منشورًا من CLI بالأمر npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	إصدار SDK في مصدر Ruvo ليس {}
-Updated ruvo to SDK {}	تم تحديث ruvo إلى SDK {}
+No packages were updated	لم يتم تحديث أي حزمة
 {} is not valid JSON	{} ليس ملف JSON صالحًا
 Could not update the lock file: {}	تعذر تحديث ملف القفل: {}
 Cannot read package.json	تعذرت قراءة package.json
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	تعذّر تشغيل java. ثبّت JDK
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	فشل الرفع. أنشئ التطبيق أولًا في Play Console وامنح حساب الخدمة إذن النشر
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	عيّن signing.ios.identity و signing.ios.provisioningProfile معًا، أو اتركهما للتوقيع التلقائي
 No answer was entered	لم يتم إدخال أي إجابة
+Checking packages	جارٍ التحقق من الحزم
+ruvo {} is up to date	إصدار ruvo {} محدّث بالفعل
+Using ruvo {}	يتم استخدام ruvo {}
+Install the build on a connected device and open it, without a development server	تثبيت البناء على جهاز متصل وفتحه دون خادم تطوير
+Device name or ID for --install (without a value: choose from a list)	اسم الجهاز أو معرّفه لـ --install (بلا قيمة: اختر من قائمة)
+--install supports only ios and android	يدعم --install نظامي ios و android فقط
+"{wanted}" is not a connected device	"{wanted}" ليس جهازًا متصلًا
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	لا يوجد جهاز متصل. صِله بكابل وافتح قفله وفعّل وضع المطوّر (iOS) أو تصحيح USB (Android)
+Several devices are connected. Choose one with --device	عدة أجهزة متصلة. اختر واحدًا باستخدام --device
+The device CPU {other} is not supported	معالج الجهاز {other} غير مدعوم
+Installing on {}	جارٍ التثبيت على {}
+The app was installed but could not be opened. Open it on the device	ثُبّت التطبيق لكن تعذّر فتحه. افتحه على الجهاز
+--install requires an appId specific to the app	يتطلب --install معرّف appId خاصًا بالتطبيق
+Preparing development signing with Xcode	جارٍ تجهيز توقيع التطوير عبر Xcode
+Xcode did not create a provisioning profile	لم ينشئ Xcode ملف تزويد
+Cannot read the code signature	تعذّرت قراءة توقيع الكود
+Installed on the device	ثُبّت على الجهاز

@@ -42,6 +42,7 @@ export type {
 	AccessibilityAction,
 	AccessibilityActionEvent,
 	AccessibilityRole,
+	AnimationEvent,
 	ElementHandle,
 	ElementRef,
 	EdgeInsets,
@@ -52,6 +53,7 @@ export type {
 	Key,
 	KeyEvent,
 	LayoutEvent,
+	MotionEndEvent,
 	NativePressEvent,
 	PointerEvent,
 	ResponderProps,
@@ -60,6 +62,7 @@ export type {
 	SelectionEvent,
 	Style,
 	SuspenseProps,
+	TransitionEvent,
 	VNode,
 } from "ruvo/jsx-runtime";
 export type { AppEvent, Fold, Insets, State, Viewport } from "ruvo/runtime";

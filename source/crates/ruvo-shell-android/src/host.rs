@@ -16,7 +16,7 @@ use std::sync::mpsc::{Receiver, channel};
 #[cfg(feature = "development")]
 use ruvo_dev_client::{DevLink, LinkEvent};
 use ruvo_engine::{EditCommand, Engine, SelectionEnd};
-use ruvo_js_quickjs::QuickJsEngine;
+use ruvo_js_quickjs::{Limits, QuickJsEngine};
 use ruvo_platform::{
 	Event, KeyEvent, Lifecycle, LogLevel, Platform, Point, PointerEvent, PointerKind, PointerPhase,
 	TextInput, TextSelection, Viewport, WheelEvent,
@@ -40,6 +40,34 @@ use crate::viewport::WindowMetrics;
 
 /// Android で動かす Engine。
 pub type AndroidEngine = Engine<AndroidPlatform, QuickJsEngine, ParleyText>;
+
+/// 開発版と配布版の既定値を、端末のヒープの目安に合わせる。
+pub(crate) fn js_limits(memory_class: i32) -> Limits {
+	let limits = if cfg!(feature = "development") {
+		Limits::development()
+	} else {
+		Limits::packaged()
+	};
+
+	limits.with_memory_class(memory_class)
+}
+
+/// APK に同梱したスクリプトを読み直す。
+#[cfg(not(feature = "development"))]
+fn read_script(services: &dyn Services) -> Result<String, ruvo_platform::ScriptError> {
+	let fail = |message: &str| ruvo_platform::ScriptError {
+		message: message.to_owned(),
+		..Default::default()
+	};
+	let bytes = services
+		.application_script()
+		.ok_or_else(|| fail(msg!("app.no_resources")))?;
+
+	String::from_utf8(bytes).map_err(|_| fail(msg!("app.bad_encoding")))
+}
+
+/// 展開した画像の画素の合計の上限。超えると、画面外の画像から手放す。
+const IMAGE_BYTES: usize = 96 * 1024 * 1024;
 
 /// 続けて描けなかったときに、描画面を作り直す回数の上限。
 const MAX_SURFACE_RETRIES: u32 = 3;
@@ -149,7 +177,7 @@ impl Host {
 		let mut text = ParleyText::new();
 
 		text.set_language(language);
-		let engine = QuickJsEngine::new()
+		let engine = QuickJsEngine::with_limits(js_limits(services.memory_class()))
 			.and_then(|js| Engine::new(platform, js, text, viewport))
 			.map_err(|error| msg!("engine.start", error.message))?;
 
@@ -175,8 +203,9 @@ impl Host {
 	) -> Result<Self, String> {
 		// 起動に失敗したときの文も、端末の言語で出す。
 		ruvo_platform::message::set_language(language);
-		let parts =
-			Parts::read(script, resources).map_err(|error| msg!("engine.start", error.message))?;
+		let limits = js_limits(services.memory_class());
+		let parts = Parts::read_with_limits(script, resources, limits)
+			.map_err(|error| msg!("engine.start", error.message))?;
 
 		Self::from_parts(services, metrics, language, parts)
 	}
@@ -197,8 +226,12 @@ impl Host {
 		let mut text = ParleyText::with_fonts(parts.fonts);
 
 		text.set_language(language);
-		let engine = Engine::from_package(platform, parts.js, text, viewport, parts.resources)
+		let mut engine = Engine::from_package(platform, parts.js, text, viewport, parts.resources)
 			.map_err(|error| msg!("engine.start", error.message))?;
+		let source = services.clone();
+
+		// JS が上限を超えて止まったら、Engine が APK のアプリを起動し直す。
+		engine.set_restart_source(move || read_script(source.as_ref()));
 
 		Ok(Self::assemble(engine, requests, services, viewport, None))
 	}
@@ -213,6 +246,14 @@ impl Host {
 		#[cfg(feature = "development")] inbox: Receiver<LinkEvent>,
 		status: Option<String>,
 	) -> Self {
+		let mut renderer = CpuRenderer::default();
+		let decoder = services.clone();
+
+		renderer.set_decoder(Rc::new(move |data, max| {
+			decoder.decode_image_within(data, max)
+		}));
+		renderer.set_image_limit(IMAGE_BYTES);
+
 		Self {
 			engine,
 			requests,
@@ -221,7 +262,7 @@ impl Host {
 			link,
 			#[cfg(feature = "development")]
 			inbox,
-			renderer: CpuRenderer::default(),
+			renderer,
 			surface: None,
 			surface_failures: 0,
 			recreate_surface: false,
@@ -334,31 +375,53 @@ impl Host {
 
 	/// 描画面を受け取る。`None` は、OS に返すことを表す。
 	pub fn set_surface(&mut self, surface: Option<Box<dyn Surface>>) {
-		self.dirty |= surface.is_some();
+		if surface.is_some() {
+			// 新しい描画面には、JS の時計だけが動いていても最初の絵が要る。
+			self.engine.invalidate();
+			self.dirty = true;
+		}
 		self.surface = surface;
 	}
 
-	/// 今の画面を描いて表示する。描画面がなければ、得られるまで待つ。
+	/// OS が求めた描き直しでは、回転の前後で大きさが同じでも画素を渡し直す。
 	pub fn draw(&mut self) {
+		self.engine.invalidate();
+		self.draw_frame();
+	}
+
+	/// 予約された画面を進め、部品と読み上げ情報も更新する必要があるかを返す。
+	pub(crate) fn draw_frame(&mut self) -> bool {
 		if !self.can_draw() {
-			return;
+			return false;
 		}
 
 		// 描いている間に出た次の描画の依頼を残せるよう、先に下ろす。
 		self.dirty = false;
-		let frame = self.renderer.draw(self.engine.frame());
+		self.engine.enable_scroll_layer();
+
+		if self.engine.frame_for_display().is_none() {
+			return false;
+		}
+
+		// 読み上げは Java 側で更新する。移動の記録を残すと、その後も毎回描き直す。
+		self.engine.take_scrolled();
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		// 画素が前と同じなら描画面はそのまま残し、部品と読み上げ情報だけを更新させる。
+		// 描画面の作り直しと OS の描き直しの依頼は、必ず変化として届く。
+		if !self.engine.take_repaint() {
+			self.presented();
+			return true;
+		}
+
+		let frame = self.renderer.draw(self.engine.last_frame());
 		let Some(surface) = &mut self.surface else {
-			return;
+			return false;
 		};
 		let Err(error) = surface.present(frame) else {
 			self.surface_failures = 0;
-
-			#[cfg(feature = "development")]
-			if let Some(link) = &self.link {
-				link.presented();
-			}
-
-			return;
+			self.presented();
+			return true;
 		};
 
 		self.surface = None;
@@ -368,6 +431,15 @@ impl Host {
 		let message = msg!("screen.show", error);
 
 		self.services.log(LogLevel::Error, &message);
+		false
+	}
+
+	/// 最新の画面が見えていることを、開発サーバーに知らせる。
+	fn presented(&self) {
+		#[cfg(feature = "development")]
+		if let Some(link) = &self.link {
+			link.presented();
+		}
 	}
 
 	/// 描画面があり、見えているかを返す。

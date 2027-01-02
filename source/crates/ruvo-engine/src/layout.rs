@@ -59,6 +59,13 @@ struct Output {
 pub struct LayoutCache {
 	/// 子を配置の単位に分けたもの。文字や子が変わるまで使える。
 	pub items: Option<Rc<[Item]>>,
+	/// 独自の箱を持たない文字列や、まだ配置していない要素には確保しない。
+	sizes: Option<Box<Sizes>>,
+}
+
+/// 要素の大きさを調べたときの結果。
+#[derive(Default)]
+struct Sizes {
 	min_width: Option<f32>,
 	max_width: Option<f32>,
 	/// 決まった高さから求めた、中身の幅。並びは種類、高さ、幅。
@@ -87,12 +94,19 @@ struct Layouter<'a> {
 }
 
 impl LayoutCache {
+	/// メモリ警告時も今の配置と子の並びを残し、ほかの条件で測った履歴だけを手放す。
+	pub fn release_spare_memory(&mut self) {
+		if let Some(sizes) = &mut self.sizes {
+			sizes.widths = Vec::new();
+			sizes.measured = Vec::new();
+		}
+	}
+
 	/// 大きさに関する結果を捨てる。
 	pub fn clear(&mut self) {
-		*self = Self {
-			items: self.items.take(),
-			..Self::default()
-		};
+		if let Some(sizes) = &mut self.sizes {
+			**sizes = Sizes::default();
+		}
 	}
 }
 
@@ -170,6 +184,8 @@ fn outer_size(
 
 /// 画面全体を配置する。
 pub fn layout(tree: &mut Tree, text: &mut dyn TextSystem, viewport: &Viewport) {
+	tree.rows.clear();
+	tree.layer_order.clear();
 	tree.needs_layout = false;
 	let Some(root) = tree.root else {
 		return;
@@ -200,6 +216,11 @@ impl Layouter<'_> {
 		self.tree.nodes.get_mut(&id).expect("配置中の要素は残る")
 	}
 
+	/// 大きさを調べる要素にだけ、計算結果の置き場を作る。
+	fn sizes(&mut self, id: NodeId) -> &mut Sizes {
+		self.node(id).layout.cache.sizes.get_or_insert_default()
+	}
+
 	/// いま見せるスタイルを返す。
 	fn style(&self, id: NodeId) -> Rc<Style> {
 		self.tree.nodes[&id].style.clone()
@@ -222,8 +243,8 @@ impl Layouter<'_> {
 
 	/// 高さだけを求める。
 	fn measure(&mut self, id: NodeId, constraint: Constraint) -> Output {
-		let cache = &self.tree.nodes[&id].layout.cache;
-		let known = cache.measured.iter().chain(&cache.current);
+		let sizes = self.sizes(id);
+		let known = sizes.current.iter().chain(&sizes.measured);
 
 		if let Some((_, output)) = known.into_iter().find(|(key, _)| *key == constraint) {
 			return *output;
@@ -234,10 +255,10 @@ impl Layouter<'_> {
 
 	/// 中身を配置する。最後に呼んだ条件の結果が画面に出る。
 	fn place(&mut self, id: NodeId, constraint: Constraint) -> Output {
-		if let Some((key, output)) = &self.tree.nodes[&id].layout.cache.current
-			&& *key == constraint
+		if let Some((key, output)) = self.sizes(id).current
+			&& key == constraint
 		{
-			return *output;
+			return output;
 		}
 
 		let style = self.style(id);
@@ -299,17 +320,23 @@ impl Layouter<'_> {
 			output
 		};
 
-		self.node(id).layout.cache.current = Some((constraint, output));
-		self.remember(id, constraint, output);
+		// 今の条件は current にあれば足りる。別の条件で置き直したときだけ履歴に移す。
+		if let Some((key, previous)) = self.sizes(id).current.replace((constraint, output)) {
+			self.remember(id, key, previous);
+		}
 		output
 	}
 
 	/// 計算の結果を、高さだけを知りたいときのために覚える。
 	fn remember(&mut self, id: NodeId, constraint: Constraint, output: Output) {
-		let cache = &mut self.node(id).layout.cache;
+		let cache = self.sizes(id);
 
 		if cache.measured.len() == 4 {
 			cache.measured.remove(0);
+		}
+
+		if cache.measured.is_empty() {
+			cache.measured.reserve_exact(1);
 		}
 
 		cache.measured.push((constraint, output));

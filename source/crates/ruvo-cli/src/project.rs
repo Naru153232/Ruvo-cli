@@ -10,12 +10,16 @@ use std::process::{Child, Command, Stdio};
 use anyhow::{Context, Result, bail, ensure};
 use ruvo_compiler::Compiler;
 
+mod components;
+
 /// 雛形の画面。文は英語で、表示言語に訳して置く。
 const APP: &str = include_str!("../template/App.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 /// 雛形の画面のスタイル。コメントは表示言語に訳して置く。
 const CSS: &str = include_str!("../template/App.module.css");
+/// 対象ごとのアプリ ID、配布用の署名、公開設定の例。
+const SETTINGS: &str = include_str!("../template/ruvo.config.ts");
 /// 最初に実行するファイル。`render` で画面を表示する。
 const INDEX: &str = include_str!("../template/index.ts");
 /// 雛形の画面に表示するロゴ。
@@ -42,45 +46,11 @@ fn app_config(name: &str) -> String {
 
 	// 表示名は 60 文字まで。name_of を通った名前は ASCII だけになる。
 	let title = &name[..name.len().min(60)];
-	let language = language::current();
-	let lines = [
-		"App settings. Every item is optional.",
-		"App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.",
-		"Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.",
-		"The first file to run. Without it, src/App.tsx is used.",
-	]
-	.map(|line| localized(language, line));
 
-	format!(
-		"// {}
-import {{ defineConfig }} from \"ruvo/config\";
-
-export default defineConfig({{
-	// {}
-	appId: \"com.ruvo.{id}\",
-	name: \"{title}\",
-	version: \"0.1.0\",
-	buildNumber: 1,
-	// icon: \"icon.png\",
-
-	// {}
-	entry: \"src/index.ts\",
-
-	// ios: {{ permissions: {{ camera: \"...\" }}, infoPlist: {{ NSMicrophoneUsageDescription: \"...\" }} }},
-	// android: {{ orientation: \"portrait\" }},
-	// web: {{ description: \"...\" }},
-
-	// {}
-	// signing: {{
-	// 	android: {{ keystore: \"upload.jks\", keyAlias: \"upload\" }},
-	// 	ios: {{ identity: \"Apple Distribution: ...\", provisioningProfile: \"app.mobileprovision\" }},
-	// 	macos: {{ identity: \"Developer ID Application: ...\" }},
-	// 	windows: {{ thumbprint: \"...\" }},
-	// }},
-}});
-",
-		lines[0], lines[1], lines[3], lines[2]
-	)
+	// フォルダ名は翻訳せず、名前に使えない記号を含む目印にだけ値を入れる。
+	localized(language::current(), SETTINGS)
+		.replace("$title", title)
+		.replace("$id", &id)
 }
 
 /// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。
@@ -278,13 +248,12 @@ pub fn has_typescript(root: &Path, source: &Path) -> bool {
 
 /// 依存解決と CSS を Rust で検査し、型検査ではユーザーのビルド成果物を生成しない。
 pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
-	crate::config::Config::load(root)?;
-	checked(root, source, entry).map(|_| ())
+	validate(root, source, entry, Check::Project).map(drop)
 }
 
 /// 配布処理でも、型検査した直後の変換結果をそのまま使う。
 pub fn checked(root: &Path, source: &Path, entry: &str) -> Result<ruvo_compiler::UpdateSet> {
-	Ok(inspected(root, source, entry)?.0)
+	Ok(validate(root, source, entry, Check::Build)?.0)
 }
 
 /// inspect はビルドと同じ変換から得た UI の集計を使う。
@@ -293,24 +262,20 @@ pub fn inspected(
 	source: &Path,
 	entry: &str,
 ) -> Result<(ruvo_compiler::UpdateSet, ruvo_compiler::UiReport)> {
-	validate(root, source, entry, &[])
+	let (files, compiler) = validate(root, source, entry, Check::Build)?;
+
+	Ok((files, compiler.ui_summary().cloned().unwrap_or_default()))
+}
+
+/// 測定中も型検査と同じ公開設定を使う。測定対象にディスクキャッシュの読み書きを含めない。
+pub fn benchmark_compiler(root: &Path, source: &Path, entry: &str) -> Result<Compiler> {
+	Ok(validate(root, source, entry, Check::Benchmark)?.1)
 }
 
 /// 通常の型検査に、保守性のための追加の診断を有効にする。
 pub fn lint(root: &Path, source: &Path, entry: &str) -> Result<()> {
 	crate::config::Config::load(root)?;
-	validate(
-		root,
-		source,
-		entry,
-		&[
-			"--noUnusedLocals",
-			"--noUnusedParameters",
-			"--noImplicitReturns",
-			"--noFallthroughCasesInSwitch",
-		],
-	)
-	.map(drop)
+	validate(root, source, entry, Check::Lint).map(drop)
 }
 
 /// 変換結果の保存先。消しても次の変換で作り直す。
@@ -343,13 +308,54 @@ fn type_errors(output: &str) -> String {
 	config.join("\n") + "\n"
 }
 
-/// CSS、依存グラフと TypeScript を検査し、変換済みモジュールを返す。
+/// 型検査に加える診断と、変換結果をディスクに保存するかを決める。
+enum Check {
+	Build,
+	Project,
+	Lint,
+	Benchmark,
+}
+
+/// CLI ごとの診断と記録先を選び、変換と並行して TypeScript の検査を始める。
+fn start_typecheck(
+	root: &Path,
+	source: &Path,
+	config: &Path,
+	check: &Check,
+) -> std::io::Result<Child> {
+	// 前回の型検査の記録を使い、変わったファイルとその影響先だけを調べ直す。
+	// 記録の照合は TypeScript が行う。指定の違う lint とは別のファイルにする。
+	let (record, flags): (&str, &[&str]) = match check {
+		Check::Build | Check::Project | Check::Benchmark => ("typecheck.tsbuildinfo", &[]),
+		Check::Lint => (
+			"lint.tsbuildinfo",
+			&[
+				"--noUnusedLocals",
+				"--noUnusedParameters",
+				"--noImplicitReturns",
+				"--noFallthroughCasesInSwitch",
+			],
+		),
+	};
+	let record = root.join(".ruvo/cache").join(record);
+
+	typescript(root, source)
+		.args(flags)
+		.args(["--noEmit", "--incremental", "--tsBuildInfoFile"])
+		.arg(record)
+		.args(["--pretty", "false", "-p"])
+		.arg(config)
+		.stdout(Stdio::piped())
+		.spawn()
+}
+
+/// CSS、依存グラフと TypeScript を検査し、変換結果と検査したコンパイラを返す。
 fn validate(
 	root: &Path,
 	source: &Path,
 	entry: &str,
-	flags: &[&str],
-) -> Result<(ruvo_compiler::UpdateSet, ruvo_compiler::UiReport)> {
+	check: Check,
+) -> Result<(ruvo_compiler::UpdateSet, Compiler)> {
 	let root = root.canonicalize().context("Specify the app directory")?;
 	let config = root.join("tsconfig.json");
 
@@ -366,26 +372,15 @@ fn validate(
 	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
 	ruvo_compiler::write_native_types(&root)?;
 
-	// 前回の型検査の記録を使い、変わったファイルとその影響先だけを調べ直す。
-	// 記録の照合は TypeScript が行う。指定の違う lint とは別のファイルにする。
-	let record = root.join(".ruvo/cache").join(if flags.is_empty() {
-		"typecheck.tsbuildinfo"
-	} else {
-		"lint.tsbuildinfo"
-	});
-	// 型検査は別プロセスで進むので、先に起動して変換と重ねる。
-	let checker = typescript(&root, source)
-		.args(flags)
-		.args(["--noEmit", "--incremental", "--tsBuildInfoFile"])
-		.arg(record)
-		.args(["--pretty", "false", "-p"])
-		.arg(config)
-		.stdout(Stdio::piped())
-		.spawn();
+	let checker = start_typecheck(&root, source, &config, &check);
 	let mut compiler = Compiler::new(&root, entry)
-		.with_cache(compiler_cache(&root))
 		.with_public_env(public_env)
 		.with_allow_http(settings.allow_http);
+
+	if !matches!(check, Check::Benchmark) {
+		compiler = compiler.with_cache(compiler_cache(&root));
+	}
+
 	let update = match compiler.build_all() {
 		Ok(update) => update,
 		Err(error) => {
@@ -409,19 +404,33 @@ fn validate(
 		return Err(ruvo_compiler::Diagnostics(vec![problem]).into());
 	}
 
-	let ui = compiler.ui_summary().cloned().unwrap_or_default();
 	let checked = checker
 		.and_then(Child::wait_with_output)
 		.context("Cannot start TypeScript. Check Node.js and npm install")?;
 
 	let output = type_errors(&String::from_utf8_lossy(&checked.stdout));
 
-	if !checked.status.success() {
-		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
-		return Err(crate::report::TypeErrors::parse(&root, output).into());
+	let errors = if checked.status.success() {
+		eprint!("{output}");
+		None
+	} else {
+		Some(crate::report::TypeErrors::parse(&root, output))
+	};
+
+	if matches!(check, Check::Project | Check::Lint) {
+		components::report(
+			&compiler,
+			settings.platforms.as_deref(),
+			errors
+				.as_ref()
+				.map_or(&[], |errors| errors.diagnostics.as_slice()),
+		);
 	}
 
-	eprint!("{output}");
+	if let Some(errors) = errors {
+		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
+		return Err(errors.into());
+	}
 
 	crate::styles::report(&root, &update.styles);
 	report_packages(&compiler);
@@ -430,7 +439,7 @@ fn validate(
 		update.modules.len(),
 		update.styles.len()
 	);
-	Ok((update, ui))
+	Ok((update, compiler))
 }
 
 /// 配布物と同じ一括置換を使い、型の一部だけが新しくなる状態を避ける。
@@ -470,15 +479,7 @@ fn write_sdk(root: &Path, relative: &str) -> Result<()> {
 	Ok(())
 }
 
-/// package.json が npm の `ruvo` に依存しているか調べる。
-fn depends_on_package(root: &Path) -> bool {
-	fs::read_to_string(root.join("package.json"))
-		.ok()
-		.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-		.is_some_and(|package| package["dependencies"]["ruvo"].is_string())
-}
-
-/// アプリの SDK を新しくする。アプリの実装には触れない。
+/// アプリの依存と SDK を新しくし、変わったものだけを表示する。アプリの実装には触れない。
 pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let root = root.canonicalize()?;
 
@@ -488,18 +489,60 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	);
 
 	// types/ruvo を持つ以前のプロジェクトは、同じ場所を更新する。
-	if root.join("types/.ruvo.ruvo-sha256").is_file() {
-		write_sdk(&root, LEGACY_DIR)?;
-		println!("Updated types/ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
-		return Ok(());
-	}
+	let marker = root.join("types/.ruvo.ruvo-sha256");
+	let legacy = marker.is_file();
 
 	ensure!(
-		depends_on_package(&root),
+		legacy || crate::deps::depends_on_package(&root),
 		"package.json does not depend on ruvo. Point to a project created with ruvo init"
 	);
-	crate::deps::upgrade_sdk(&root, source)?;
-	println!("Updated ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
+
+	// パッケージ管理の道具の表示は、失敗したときだけ出す。
+	crate::package_manager::silence();
+
+	let _ = crate::pnp::link(&root);
+	let before = crate::updates::installed(&root);
+	let types_before = fs::read(&marker).ok();
+
+	if legacy {
+		crate::updates::update_all(&root, false)?;
+		write_sdk(&root, LEGACY_DIR)?;
+		crate::pnp::link(&root)?;
+	} else {
+		crate::deps::update_packages(&root, source)?;
+	}
+
+	crate::config::migrate(&root, true, false)?;
+	let changed = crate::updates::changes(&before, &crate::updates::installed(&root));
+	let types_changed = legacy && fs::read(&marker).ok() != types_before;
+
+	// 手元の SDK を置いたときは、`ruvo` の行に開発版の番号を付ける。
+	let development = if crate::deps::is_clone(source) {
+		env!("RUVO_VERSION_TEXT")
+			.strip_prefix(env!("CARGO_PKG_VERSION"))
+			.unwrap_or_default()
+	} else {
+		""
+	};
+
+	for line in &changed {
+		if (line.starts_with("ruvo ") || line.starts_with("@ruvodev/core "))
+			&& line.ends_with(env!("CARGO_PKG_VERSION"))
+		{
+			println!("{line}{development}");
+		} else {
+			println!("{line}");
+		}
+	}
+
+	if types_changed {
+		println!("Updated types/ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
+	}
+
+	if changed.is_empty() && !types_changed {
+		println!("No packages were updated");
+	}
+
 	Ok(())
 }
 

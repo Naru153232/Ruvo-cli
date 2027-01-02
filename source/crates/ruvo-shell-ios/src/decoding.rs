@@ -63,6 +63,11 @@ impl Decoding {
 		}
 	}
 
+	/// 展開しているファイルを返す。終えた後も、見せる大きさに合わせて展開し直すために使う。
+	pub fn file(&self, token: ImageId) -> Option<AssetBytes> {
+		self.jobs.get(&token).map(|(file, _)| (**file).clone())
+	}
+
 	/// 残っている受取人の番号を依頼順に返す。取り消し後の遅い結果には渡し先がない。
 	pub fn finish(&mut self, token: ImageId) -> BTreeSet<ImageId> {
 		let Some((file, users)) = self.jobs.remove(&token) else {
@@ -95,7 +100,9 @@ mod tests {
 
 		decoding.cancel(1);
 		assert_eq!(&**task.bytes.upgrade().unwrap(), b"photo");
+		assert_eq!(&*decoding.file(task.token).unwrap(), b"photo");
 		assert_eq!(decoding.finish(task.token), (2..=100).collect());
+		assert!(decoding.file(task.token).is_none());
 		assert!(task.bytes.upgrade().is_none());
 		assert!(decoding.owners.is_empty());
 		assert!(decoding.files.is_empty());

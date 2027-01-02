@@ -10,6 +10,15 @@ use crate::branding::{Branding, Splash};
 /// 起動画面を指定したときに使うテーマの親。マニフェストの標準の指定と同じ。
 const PARENT: &str = "@android:style/Theme.Material.Light.NoActionBar";
 
+/// 切り替えに使った別名が更新でなくなったときに、既定の入口を復旧する。
+const ICON_RECEIVER: &str = r#"<receiver
+			android:name="dev.ruvo.shell.IconReceiver"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+			</intent-filter>
+		</receiver>"#;
+
 /// 指定があるものだけをリソースにして、マニフェストから参照させる。
 pub(super) fn apply(branding: &Branding, res: &Path, manifest: &mut String) -> Result<()> {
 	if let Some(icon) = &branding.icon {
@@ -74,6 +83,7 @@ fn add_aliases(
 		aliases.push_str(&alias(&format!("IconAlias_{name}"), &icon, false));
 	}
 
+	aliases.push_str(ICON_RECEIVER);
 	let after = start
 		+ manifest[start..]
 			.find("</activity>")
@@ -162,6 +172,12 @@ mod tests {
 			include_str!("../../../../ruvo-shell-android/packaged/AndroidManifest.xml").to_owned();
 
 		add_aliases(&[("dark".to_owned(), icon)], dir.path(), &mut manifest).unwrap();
+		let default = manifest
+			.split('>')
+			.find(|tag| tag.contains("dev.ruvo.shell.IconDefault"))
+			.unwrap();
+
+		assert!(default.contains(r#"android:enabled="true""#));
 		assert_eq!(
 			manifest.matches("android.intent.category.LAUNCHER").count(),
 			2
@@ -172,5 +188,37 @@ mod tests {
 				.join("drawable-nodpi/ruvo_icon_dark.png")
 				.is_file()
 		);
+	}
+
+	/// 別名のある配布版に限り、通知の有無とは独立して更新を受け取る。
+	#[test]
+	fn restores_icons_independently_of_notifications() {
+		let dir = tempfile::tempdir().unwrap();
+		let icon = dir.path().join("icon.png");
+		let xml = include_str!("../../../../ruvo-shell-android/packaged/AndroidManifest.xml");
+
+		fs::write(&icon, b"png").unwrap();
+		for receiver in ["", super::super::NOTIFICATION_RECEIVER] {
+			for aliases in [false, true] {
+				let mut manifest = xml.replace("<!-- RUVO_NOTIFICATION_RECEIVER -->", receiver);
+				let mut branding = Branding {
+					icon: Some(icon.clone()),
+					..Default::default()
+				};
+
+				if aliases {
+					branding.alternates.push(("dark".to_owned(), icon.clone()));
+				}
+
+				apply(&branding, dir.path(), &mut manifest).unwrap();
+				assert_eq!(manifest.contains("dev.ruvo.shell.IconReceiver"), aliases);
+				assert_eq!(
+					manifest
+						.matches("android.intent.action.MY_PACKAGE_REPLACED")
+						.count(),
+					usize::from(aliases) + usize::from(!receiver.is_empty())
+				);
+			}
+		}
 	}
 }

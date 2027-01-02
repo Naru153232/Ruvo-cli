@@ -17,20 +17,20 @@ use crate::tree::{Content, Node, NodeLayout, Tree};
 /// 1つの段落。
 pub struct Run {
 	/// 元の要素と、その文字が段落の中で終わる位置。
-	pub sources: Vec<(NodeId, usize)>,
-	/// 選択の色が同じ部分の終わる位置と、その色。`None` は標準の色。
-	pub selection_colors: Vec<(usize, Option<Color>)>,
+	pub sources: Box<[(NodeId, usize)]>,
+	/// 選択の色が同じ部分の終わる位置と、その色。すべて標準の色なら空にする。
+	pub selection_colors: Box<[(usize, Option<Color>)]>,
 	pub paragraph: Paragraph,
 	/// 文中の要素。`paragraph.boxes` と同じ順に並べる。
-	pub boxes: Vec<Enclosing>,
+	pub boxes: Box<[Enclosing]>,
 	/// `text-transform` で変えた部分の、元の文字。前から順に並べる。
-	originals: Vec<Original>,
+	originals: Box<[Original]>,
 	/// 右から左へ書く段落か。
 	pub rtl: bool,
 	/// 使った幅ごとの配置の結果。
 	layouts: Vec<(Option<u32>, Rc<dyn TextLayout>)>,
 	/// 文章の途中にある浮動要素と、その前にある文字の終わりの位置。
-	pub floats: Vec<(NodeId, usize)>,
+	pub floats: Box<[(NodeId, usize)]>,
 	/// いま見せている配置。
 	pub shown: Option<Rc<dyn TextLayout>>,
 	/// 親の枠の左上を原点とする位置。
@@ -76,18 +76,18 @@ impl Enclosing {
 }
 
 /// 段落になる前の、書式ごとの文字列。
-struct Segment {
+struct Segment<'a> {
 	id: NodeId,
-	text: String,
-	style: Rc<Style>,
+	text: &'a str,
+	style: &'a Style,
 	/// 直接囲む文中の要素の番号。
 	owner: Option<usize>,
 }
 
 /// 段落になる前の、文字列と文中の要素。
 #[derive(Default)]
-struct Pieces {
-	segments: Vec<Segment>,
+struct Pieces<'a> {
+	segments: Vec<Segment<'a>>,
 	/// 要素と、外側の要素の番号。外側を先に並べる。
 	nested: Vec<(NodeId, Option<usize>)>,
 	/// 浮動要素と、その前にある `segments` の数。
@@ -98,6 +98,16 @@ struct Pieces {
 const KEPT_LAYOUTS: usize = 4;
 
 impl Run {
+	/// メモリ警告時に、表示中の段落を残して別の幅で配置した結果を手放す。
+	pub fn release_spare_memory(&mut self) {
+		self.layouts.retain(|(_, layout)| {
+			self.shown
+				.as_ref()
+				.is_some_and(|shown| Rc::ptr_eq(shown, layout))
+		});
+		self.layouts.shrink_to_fit();
+	}
+
 	/// 段落を `max_width` で配置する。同じ幅の結果は使い回す。
 	pub fn layout(
 		&mut self,
@@ -120,6 +130,11 @@ impl Run {
 
 		if self.layouts.len() == KEPT_LAYOUTS {
 			self.layouts.remove(0);
+		}
+
+		// 幅が変わらない行が多いので、初めは1つ分だけ確保する。
+		if self.layouts.is_empty() {
+			self.layouts.reserve_exact(1);
 		}
 
 		self.layouts.push((key, layout.clone()));
@@ -270,23 +285,30 @@ fn forget_layout(tree: &mut Tree, id: NodeId) {
 }
 
 /// 子を、書いた親と合わせて順に返す。`display: contents` の要素は、自分に続けて中の子も返す。
-fn flat_children(tree: &Tree, id: NodeId) -> Vec<(NodeId, NodeId)> {
-	let mut children = Vec::new();
-	let mut stack = vec![(id, id)];
+fn flat_children(tree: &Tree, id: NodeId) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
+	// 通常は子の配列をそのまま読む。箱のない要素に入るときだけ、戻る先を覚える。
+	let mut stack = Vec::new();
+	let mut parent = id;
+	let mut children = tree.nodes[&id].children.iter();
 
-	while let Some((holder, child)) = stack.pop() {
-		let node = &tree.nodes[&child];
+	std::iter::from_fn(move || {
+		loop {
+			if let Some(&child) = children.next() {
+				let pair = (parent, child);
+				let node = &tree.nodes[&child];
 
-		if child != id {
-			children.push((holder, child));
+				if node.style.layout.display == Display::Contents {
+					stack.push((parent, children.clone()));
+					parent = child;
+					children = node.children.iter();
+				}
+
+				return Some(pair);
+			}
+
+			(parent, children) = stack.pop()?;
 		}
-
-		if child == id || node.style.layout.display == Display::Contents {
-			stack.extend(node.children.iter().rev().map(|inner| (child, *inner)));
-		}
-	}
-
-	children
+	})
 }
 
 /// 子を分けた結果と、段落に入れた要素と、箱のない要素を返す。
@@ -387,21 +409,21 @@ fn is_inline(tree: &Tree, parent: &Node, node: &Node) -> bool {
 }
 
 /// 文字列を、書かれた順に集める。
-fn collect(
-	tree: &Tree,
+fn collect<'a>(
+	tree: &'a Tree,
 	id: NodeId,
-	style: &Rc<Style>,
+	style: &'a Style,
 	source: NodeId,
 	owner: Option<usize>,
-	pieces: &mut Pieces,
+	pieces: &mut Pieces<'a>,
 ) {
 	let node = &tree.nodes[&id];
 
 	match &node.content {
 		Content::Text(text) => pieces.segments.push(Segment {
 			id: source,
-			text: text.clone(),
-			style: style.clone(),
+			text,
+			style,
 			owner,
 		}),
 		Content::Element(_) if node.style.layout.display == Display::None => {}
@@ -476,10 +498,14 @@ fn enclosing(
 }
 
 /// 空白をまとめて段落を作る。見える文字がなければ `None`。
-fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
+fn build_run(tree: &Tree, container: &Style, pieces: Pieces<'_>) -> Option<Run> {
 	let mut spans: Vec<Span> = Vec::with_capacity(pieces.segments.len());
 	let mut sources = Vec::with_capacity(pieces.segments.len());
 	let mut selection_colors: Vec<(usize, Option<Color>)> = Vec::new();
+	let has_colors = pieces
+		.segments
+		.iter()
+		.any(|part| part.style.text.selection_color.is_some());
 	let mut originals = Vec::new();
 	let mut end = 0;
 	// 文中の要素ごとの、囲む範囲の始まりと終わり。文字がなければ、始まりが終わりより後になる。
@@ -494,7 +520,7 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		owner,
 	} in pieces.segments
 	{
-		let mut text = collapse(&text, style.text.white_space, &mut after_space);
+		let mut text = collapse(text, style.text.white_space, &mut after_space);
 		let transform = style.text.transform;
 		// 単語は、要素の境目でも続く。
 		let in_word = transform.case != Case::Keep
@@ -521,9 +547,11 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		end += text.len();
 		sources.push((id, end));
 
-		match selection_colors.last_mut() {
-			Some(last) if last.1 == style.text.selection_color => last.0 = end,
-			_ => selection_colors.push((end, style.text.selection_color)),
+		if has_colors {
+			match selection_colors.last_mut() {
+				Some(last) if last.1 == style.text.selection_color => last.0 = end,
+				_ => selection_colors.push((end, style.text.selection_color)),
+			}
 		}
 
 		let mut font = style.text.scaled_font();
@@ -551,15 +579,16 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		}
 	}
 
-	let last = spans.iter_mut().rev().find(|span| !span.text.is_empty())?;
+	let last = spans.iter().rposition(|span| !span.text.is_empty())?;
+	let tail = &mut spans[last].text;
 
 	// 段落を閉じる改行は、次の行を作らない。
-	if last.text.ends_with('\n') {
-		last.text.pop();
+	if tail.ends_with('\n') {
+		tail.pop();
 		end -= 1;
 
-		if last.text.ends_with('\r') {
-			last.text.pop();
+		if tail.ends_with('\r') {
+			tail.pop();
 			end -= 1;
 		}
 
@@ -569,12 +598,11 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 	}
 
 	// 改行だけの段落も、1行の高さを持つ。
-	let last = last.clone();
-
-	spans.retain(|span| !span.text.is_empty());
-
-	if spans.is_empty() {
-		spans.push(last);
+	if end == 0 {
+		spans.swap(0, last);
+		spans.truncate(1);
+	} else {
+		spans.retain(|span| !span.text.is_empty());
 	}
 
 	let wrap = !matches!(
@@ -582,7 +610,7 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 		WhiteSpace::NoWrap | WhiteSpace::Pre
 	);
 
-	let (boxes, inner) = (pieces.nested.into_iter().zip(ranges))
+	let (boxes, inner): (Vec<_>, Vec<_>) = (pieces.nested.into_iter().zip(ranges))
 		.map(|(nested, (start, last))| {
 			let range = match start < end {
 				true => start..last.min(end),
@@ -604,9 +632,9 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 
 	Some(Run {
 		floats,
-		sources,
-		selection_colors,
-		originals,
+		sources: sources.into_boxed_slice(),
+		selection_colors: selection_colors.into_boxed_slice(),
+		originals: originals.into_boxed_slice(),
 		paragraph: Paragraph {
 			spans,
 			align: container.text.align,
@@ -620,7 +648,7 @@ fn build_run(tree: &Tree, container: &Style, pieces: Pieces) -> Option<Run> {
 			tabs: container.text.tabs(),
 			boxes: inner,
 		},
-		boxes,
+		boxes: boxes.into_boxed_slice(),
 		rtl: container.text.rtl,
 		layouts: Vec::new(),
 		shown: None,

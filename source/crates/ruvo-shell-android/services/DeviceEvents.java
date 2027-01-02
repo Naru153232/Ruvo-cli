@@ -440,7 +440,13 @@ final class DeviceEvents implements RuvoView.Service {
 	}
 
 	/** 先に新しい入口を有効にして、起動できない間を作らない。 */
-	private void setAppIcon(String name) throws Unavailable {
+	private void setAppIcon(Object value) throws Unavailable {
+		// opt は省略なら Java の null、明示した null なら JSONObject.NULL を返す。
+		if (value != JSONObject.NULL && !(value instanceof String)) {
+			throw new Unavailable(RuvoView.Service.INVALID);
+		}
+
+		String name = value == JSONObject.NULL ? null : (String) value;
 		List<String> names = icons();
 
 		if (names.isEmpty()) {
@@ -448,7 +454,7 @@ final class DeviceEvents implements RuvoView.Service {
 		}
 
 		if (name != null && !names.contains(name)) {
-			throw new Unavailable(RuvoView.Service.IO);
+			throw new Unavailable(RuvoView.Service.INVALID);
 		}
 
 		String chosen = name == null ? DEFAULT_ICON : ICON_PREFIX + name;
@@ -476,7 +482,7 @@ final class DeviceEvents implements RuvoView.Service {
 			case "appIcon":
 				return appIcon();
 			case "setAppIcon":
-				setAppIcon(args.isNull("name") ? null : args.getString("name"));
+				setAppIcon(args.opt("name"));
 				return null;
 			case "battery":
 				return battery(activity.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));

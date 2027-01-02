@@ -15,6 +15,9 @@ import {
 import { Projector, flattened, projected } from "./projector.js";
 
 const MAX_CACHED_COLORS = 1024;
+/** 再利用用に残す中間面は 2 枚、RGBA8 換算で合計 16 MiB まで。描画中の面は含めない。 */
+const MAX_CACHED_LAYERS = 2;
+const MAX_CACHED_PIXELS = 4 * 1024 * 1024;
 /** @type {CanvasLineCap[]} 線の端の形。番号は src/wasm/renderer.rs と一致させること。 */
 const CAPS = ["butt", "round", "square"];
 /** @type {CanvasLineJoin[]} 線の角の形。番号は src/wasm/renderer.rs と一致させること。 */
@@ -81,13 +84,19 @@ export class CanvasRenderer {
 		if (this.canvas.width !== width || this.canvas.height !== height) {
 			this.canvas.width = width;
 			this.canvas.height = height;
-			this.layers = [];
+			this.trim();
 		}
 	}
 
 	/** 作り直せるキャッシュを捨てる。 */
 	trim() {
+		for (const { canvas } of this.layers) {
+			canvas.width = 1;
+			canvas.height = 1;
+		}
+
 		this.layers = [];
+		this.projector = null;
 		this.colors.clear();
 	}
 
@@ -99,10 +108,10 @@ export class CanvasRenderer {
 	 */
 	begin(scale, background) {
 		this.context = this.parents[0] ?? this.context;
-		this.parents = [];
-		this.clips = [];
-		this.filters = [];
-		this.projections = [];
+		this.parents.length = 0;
+		this.clips.length = 0;
+		this.filters.length = 0;
+		this.projections.length = 0;
 		const { context, canvas } = this;
 
 		// reset() は古い Safari にないため、大きさの代入で状態のスタックごと初期化する。
@@ -112,8 +121,12 @@ export class CanvasRenderer {
 			canvas.width = canvas.width;
 		}
 
-		context.fillStyle = "#fff";
-		context.fillRect(0, 0, canvas.width, canvas.height);
+		// 0xRRGGBBAA の背景が全面を覆い隠すときは、白の下塗りを省ける。
+		if ((background & 0xff) !== 0xff) {
+			context.fillStyle = "#fff";
+			context.fillRect(0, 0, canvas.width, canvas.height);
+		}
+
 		context.fillStyle = this.color(background);
 		context.fillRect(0, 0, canvas.width, canvas.height);
 		context.setTransform(scale, 0, 0, scale, 0, 0);
@@ -146,14 +159,29 @@ export class CanvasRenderer {
 	 * @param {Float32Array} shape x、y、幅、高さ、左上から時計回りの角ごとの横と縦の半径
 	 */
 	addShape(shape) {
-		const [x, y, width, height, ...radii] = shape;
+		const x = shape[0];
+		const y = shape[1];
+		const width = shape[2];
+		const height = shape[3];
+		const radius = shape[4];
 
-		if (radii.every((radius) => radius === 0)) {
+		// 縦横や角ごとに半径が違うときだけ、左上から時計回りに 4 点を作る。
+		for (let index = 5; index < shape.length; index++) {
+			if (shape[index] !== radius) {
+				this.context.roundRect(x, y, width, height, [
+					{ x: radius, y: shape[5] },
+					{ x: shape[6], y: shape[7] },
+					{ x: shape[8], y: shape[9] },
+					{ x: shape[10], y: shape[11] },
+				]);
+				return;
+			}
+		}
+
+		if (radius === 0) {
 			this.context.rect(x, y, width, height);
 		} else {
-			const corners = [0, 2, 4, 6].map((at) => ({ x: radii[at], y: radii[at + 1] }));
-
-			this.context.roundRect(x, y, width, height, corners);
+			this.context.roundRect(x, y, width, height, radius);
 		}
 	}
 
@@ -654,8 +682,15 @@ export class CanvasRenderer {
 		parent.restore();
 		layer.restore();
 
-		if (this.isScreenSize(layer.canvas.width, layer.canvas.height)) {
+		const { width, height } = layer.canvas;
+		const count = this.layers.length + 1;
+
+		if (this.isScreenSize(width, height) && count <= MAX_CACHED_LAYERS &&
+			count * width * height <= MAX_CACHED_PIXELS) {
 			this.layers.push(layer);
+		} else {
+			layer.canvas.width = 1;
+			layer.canvas.height = 1;
 		}
 
 		this.clips.pop();

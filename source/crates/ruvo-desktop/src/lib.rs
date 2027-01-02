@@ -42,14 +42,15 @@ pub use background::Conditions;
 pub use bundle::Bundle;
 #[cfg(feature = "development")]
 pub use connection::Connection;
-pub use host::{DesktopEngine, Host};
+pub use host::{DesktopEngine, Drawn, Host};
 #[cfg(feature = "media")]
 pub use media::Players;
 #[cfg(feature = "video")]
 pub use media::fit_video;
 #[cfg(feature = "native")]
 pub use native::{ViewHandle, set_wake};
-pub use picture::{MAX_SIDE, Picture, fit};
+pub use picture::{MAX_SIDE, Picture, fit, fit_within};
 pub use platform::{DesktopPlatform, DialogOp, Os, Requests};
 #[cfg(feature = "development")]
 pub use ruvo_dev_client::LinkEvent;
+pub use ruvo_render_cpu::Decoder;

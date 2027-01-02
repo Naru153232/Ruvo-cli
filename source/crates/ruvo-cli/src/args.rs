@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// コマンドライン全体。
 #[derive(Parser)]
-#[command(name = "ruvo", version, about = "Ruvo development tools")]
+#[command(name = "ruvo", version = env!("RUVO_VERSION_TEXT"), about = "Ruvo development tools")]
 pub struct Cli {
 	#[command(subcommand)]
 	pub command: Command,
@@ -102,6 +102,9 @@ pub enum Command {
 	},
 	/// Check TypeScript types, TSX and CSS, and dependencies
 	Check {
+		/// Migrate ruvo.config.ts to platform sections
+		#[arg(long)]
+		fix: bool,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		#[arg(long)]
@@ -134,6 +137,18 @@ pub enum Command {
 		/// Upload the release build to App Store Connect or Google Play
 		#[arg(long, requires = "release")]
 		submit: bool,
+		/// Install the build on a connected device and open it, without a development server
+		#[arg(long, conflicts_with = "release")]
+		install: bool,
+		/// Device name or ID for --install (without a value: choose from a list)
+		#[arg(
+			long,
+			short = 'd',
+			requires = "install",
+			num_args = 0..=1,
+			default_missing_value = ""
+		)]
+		device: Option<String>,
 		/// Google Play track to upload to
 		#[arg(long, default_value = "internal", requires = "submit")]
 		track: String,
@@ -175,7 +190,10 @@ impl Command {
 	/// 始める前に、表示言語を尋ねてよいかを返す。出力を機械が読む場合は尋ねない。
 	pub fn asks_language(&self) -> bool {
 		match self {
-			Command::Language { .. } | Command::Version | Command::Consolidate => false,
+			Command::Language { .. }
+			| Command::Version
+			| Command::Upgrade
+			| Command::Consolidate => false,
 			Command::Inspect { json, .. }
 			| Command::Benchmark { json, .. }
 			| Command::Lint { json, .. }
@@ -207,12 +225,26 @@ impl Command {
 	pub fn consolidates(&self) -> bool {
 		match self {
 			Command::Dev { frozen, .. } => !frozen,
-			Command::Setup { .. } => true,
+			Command::Setup { .. } | Command::Update { .. } => true,
 			Command::Test(test) => !test.json,
 			Command::Build { json, .. }
 			| Command::Check { json, .. }
 			| Command::Lint { json, .. }
 			| Command::Doctor { json, .. } => !json,
+			_ => false,
+		}
+	}
+
+	/// アプリを起動・コンパイル・チェックするコマンドで、開発版の表示を足してよいか。
+	pub fn announces_version(&self) -> bool {
+		match self {
+			Command::Dev { .. } | Command::Setup { .. } => true,
+			Command::Inspect { json, .. }
+			| Command::Benchmark { json, .. }
+			| Command::Lint { json, .. }
+			| Command::Check { json, .. }
+			| Command::Build { json, .. } => !json,
+			Command::Test(test) => !test.json,
 			_ => false,
 		}
 	}

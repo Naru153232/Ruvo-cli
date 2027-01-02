@@ -14,12 +14,9 @@ use std::sync::Arc;
 
 #[cfg(feature = "development")]
 use dispatch2::{DispatchQueue, MainThreadBound};
-#[cfg(any(feature = "development", feature = "media"))]
-use objc2::Message;
-#[cfg(any(feature = "development", feature = "media"))]
 use objc2::rc::Weak;
 use objc2::runtime::NSObjectProtocol;
-use objc2::{DefinedClass, sel};
+use objc2::{DefinedClass, Message, sel};
 #[cfg(feature = "development")]
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification};
@@ -34,11 +31,19 @@ use super::view::HostView;
 impl HostView {
 	/// Engine を作り、開発時だけサーバーにつなぐ。ウィンドウに入れてから一度だけ呼ぶ。
 	pub fn start(&self) {
+		self.in_order(Self::start_now);
+	}
+
+	/// 起動中に AppKit から届いた入力は待ち行列に残り、Engine ができた後に順番に渡る。
+	fn start_now(&self) {
 		let Some(viewport) = self.read_viewport() else {
 			eprintln!("[error] {}", msg!("window.size"));
 			return;
 		};
 
+		// 起動中に大きさが変わったら、その値を後から送れるように、先に控える。
+		self.ivars().viewport.set(Some(viewport));
+		self.watch_failures();
 		self.observe_settings();
 		self.start_display_link();
 		#[cfg(feature = "development")]
@@ -61,18 +66,16 @@ impl HostView {
 			Ok(host) => {
 				let ivars = self.ivars();
 
-				*ivars.host.borrow_mut() = Some(host);
+				ivars.events.install(host);
 				#[cfg(feature = "development")]
-				{
-					*ivars.link.borrow_mut() = link;
-				}
-				ivars.viewport.set(Some(viewport));
+				ivars.link.replace(link);
+				ivars.pressure.replace(Some(super::pressure::watch(self)));
 				#[cfg(feature = "native")]
 				self.watch_native();
 				let state = ivars.lifecycle.get();
 				let focused = self.window().is_some_and(|window| window.isKeyWindow());
 
-				self.drive(|host| {
+				self.drive_now(|host| {
 					host.engine.handle(Event::Lifecycle(state));
 					host.engine.handle(Event::WindowFocus(focused));
 				});
@@ -89,6 +92,17 @@ impl HostView {
 				self.show_status(Some(&message));
 			}
 		}
+	}
+
+	/// AppKit の呼び出しの中で処理が失敗したら、画面を描き直して整合を取り戻す。
+	fn watch_failures(&self) {
+		let view = Weak::from_retained(&self.retain());
+
+		ruvo_host_apple::on_callback_failure(move || {
+			if let Some(view) = view.load() {
+				view.recover();
+			}
+		});
 	}
 
 	/// 「視差効果を減らす」の設定の変化を受け取る。
@@ -119,7 +133,7 @@ impl HostView {
 		link.setPaused(true);
 		// SAFETY: メインスレッドの実行ループに登録する。定数の参照は変更されない。
 		unsafe { link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
-		*self.ivars().display_link.borrow_mut() = Some(link);
+		self.ivars().display_link.replace(Some(link));
 	}
 
 	/// 再生の変化を Engine に届ける部品を作る。
@@ -129,7 +143,7 @@ impl HostView {
 
 		ruvo_media_apple::Players::new(Box::new(move |id, event| {
 			if let Some(view) = view.load() {
-				view.drive(|host| host.engine.media_event(id, event));
+				view.drive(move |host| host.engine.media_event(id, event));
 			}
 		}))
 	}
@@ -148,11 +162,15 @@ impl HostView {
 			let view = view.clone();
 
 			DispatchQueue::main().exec_async(move || {
-				let mtm = MainThreadMarker::new().expect("メインキューの処理");
+				ruvo_host_apple::callback(move || {
+					let Some(mtm) = MainThreadMarker::new() else {
+						return;
+					};
 
-				if let Some(view) = view.get(mtm).load() {
-					view.link_event(event);
-				}
+					if let Some(view) = view.get(mtm).load() {
+						view.link_event(event);
+					}
+				});
 			});
 		})
 		.map_err(|e| msg!("net.start_ios", e))
@@ -164,7 +182,7 @@ impl HostView {
 		match event {
 			LinkEvent::Connected => self.show_status(Some(msg!("dev.waiting"))),
 			LinkEvent::Message(json) => {
-				self.drive(|host| host.receive(&json));
+				self.drive(move |host| host.receive(&json));
 
 				// 背面のウィンドウでも支援技術が編集直後の内容を読めるようにする。
 				if self.ivars().lifecycle.get() != ruvo_platform::Lifecycle::Active {
@@ -181,8 +199,14 @@ impl HostView {
 
 	/// 通信、タイマー、描画を止め、Engine を破棄する。
 	///
-	/// CADisplayLink はこのビューを保持するので、止めないと解放されない。
+	/// CADisplayLink はこのビューを保持するので、止めないと解放されない。ほかの処理の途中なら、
+	/// 先に届いた分を終えてから止める。
 	pub fn shut_down(&self) {
+		self.in_order(Self::stop);
+	}
+
+	/// 順番を取ってから止める。この後に残っている入力は、Engine がないので捨てられる。
+	fn stop(&self) {
 		let ivars = self.ivars();
 
 		#[cfg(feature = "camera")]
@@ -199,10 +223,11 @@ impl HostView {
 			timer.invalidate();
 		}
 
+		ivars.pressure.take();
 		#[cfg(feature = "development")]
 		ivars.link.take();
 		#[cfg(feature = "mac")]
 		self.close_features();
-		ivars.host.take();
+		ivars.events.close();
 	}
 }

@@ -79,6 +79,16 @@ impl Android {
 		})
 	}
 
+	/// つないだ実機の CPU に合わせて APK を作る。仮想端末は使わない。
+	pub fn for_device(abi: Abi) -> Result<Self> {
+		Ok(Self {
+			sdk: AndroidSdk::find()?,
+			device: None,
+			abi,
+			release: None,
+		})
+	}
+
 	/// SDK を先に検査してから、dev のときだけ指定された仮想端末を起動する。
 	pub fn new(options: Option<&LaunchOptions>) -> Result<Self> {
 		let sdk = AndroidSdk::find()?;

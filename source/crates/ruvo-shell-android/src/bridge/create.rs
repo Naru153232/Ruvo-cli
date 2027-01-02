@@ -94,6 +94,7 @@ pub extern "system" fn prepare_app<'a>(
 	_class: JClass<'a>,
 	script: JByteArray<'a>,
 	resources: JByteArray<'a>,
+	memory_class: jni::sys::jint,
 ) {
 	env.with_env(|env| -> Result<()> {
 		install_panic_hook();
@@ -101,7 +102,7 @@ pub extern "system" fn prepare_app<'a>(
 		let resources = env.convert_byte_array(resources)?;
 
 		if let Ok(script) = String::from_utf8(script) {
-			startup::begin(script, &resources);
+			startup::begin_with_limits(script, &resources, crate::host::js_limits(memory_class));
 		}
 
 		Ok(())

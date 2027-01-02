@@ -33,8 +33,22 @@ struct Search<'a> {
 	extents: Vec<(NodeId, Bounds)>,
 }
 
+/// 再配置を伴わなくても、範囲の起点、変形、子の投影や固定の基準が変わりうるかを返す。
+pub fn changes(old: &Style, new: &Style) -> bool {
+	let (before, after) = (&old.paint, &new.paint);
+
+	old.text.rtl != new.text.rtl
+		|| before.has_transform()
+		|| after.has_transform()
+		|| before.perspective != after.perspective
+		|| before.perspective_origin != after.perspective_origin
+		|| before.top_layer != after.top_layer
+		|| before.holds_fixed() != after.holds_fixed()
+}
+
 /// スクロールする要素の `extent` を求め直す。1つでも変わったら `true`。
 pub fn update(tree: &mut Tree) -> bool {
+	tree.needs_overflow = false;
 	let Some(root) = tree.root else {
 		return false;
 	};
@@ -54,6 +68,7 @@ pub fn update(tree: &mut Tree) -> bool {
 
 		changed |= layout.extent != extent;
 		layout.extent = extent;
+		tree.index_rows(id);
 	}
 
 	changed
@@ -155,6 +170,13 @@ impl Search<'_> {
 		let node = &tree.nodes[&id];
 		let (style, layout) = (&node.style, &node.layout);
 		let frame = Rect::new(0.0, 0.0, layout.rect.width, layout.rect.height);
+
+		// 他の要素が動いても、配置済みの単純な行には変形も枠を抜ける子孫もない。
+		// 中の extent は前回のまま、両軸を切り抜く枠そのものの変形だけを親へ返す。
+		if style.layout.scrolls() && tree.simple_rows(id).is_some() {
+			return self.transformed(id, Bounds::new(frame));
+		}
+
 		let padding_box = Bounds::new(frame.inset(style.layout.border_insets()));
 		let first = self.escaped.len();
 		let scrolls = style.layout.scrolls() || Some(id) == tree.root;
@@ -239,7 +261,12 @@ impl Search<'_> {
 		let shown = content.and_then(|all| all.clip(padding_box, style.layout.clip_axes()));
 		let whole = shown.map_or(Bounds::new(frame), |shown| shown.union(Bounds::new(frame)));
 
-		match style.paint.has_transform() {
+		self.transformed(id, whole)
+	}
+
+	/// 要素の変形で、外側に届く範囲を求める。
+	fn transformed(&self, id: NodeId, whole: Bounds) -> Bounds {
+		match self.tree.nodes[&id].style.paint.has_transform() {
 			true => whole.transform(&projection(self.tree, id)),
 			false => whole,
 		}

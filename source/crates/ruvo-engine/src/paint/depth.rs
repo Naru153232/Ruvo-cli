@@ -221,7 +221,7 @@ fn sorted(tree: &Tree, planes: Vec<Plane>) -> Vec<Plane> {
 		.collect();
 
 	if faces.len() > MAX_PAIRS {
-		faces.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+		crate::sort::by(&mut faces, |a, b| a.depth.total_cmp(&b.depth));
 		return faces.into_iter().map(|face| face.plane).collect();
 	}
 

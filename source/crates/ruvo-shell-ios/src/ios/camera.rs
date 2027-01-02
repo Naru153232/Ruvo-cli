@@ -13,7 +13,7 @@ use block2::RcBlock;
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool, ProtocolObject};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send};
 use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeVideo};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSBundle, NSDictionary, NSObject, NSObjectProtocol, NSString};
@@ -46,7 +46,7 @@ struct Screen {
 	_delegate: Retained<PickerDelegate>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 撮影画面の返答を、画面を閉じる処理へ渡す。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -208,13 +208,15 @@ impl RootController {
 			let controller = controller.clone();
 
 			DispatchQueue::main().exec_async(move || {
-				let Some(mtm) = MainThreadMarker::new() else {
-					return;
-				};
+				ruvo_host_apple::callback(|| {
+					let Some(mtm) = MainThreadMarker::new() else {
+						return;
+					};
 
-				if let Some(controller) = controller.get(mtm).load() {
-					controller.camera_answered(token, granted.as_bool());
-				}
+					if let Some(controller) = controller.get(mtm).load() {
+						controller.camera_answered(token, granted.as_bool());
+					}
+				});
 			});
 		});
 
@@ -301,9 +303,11 @@ impl RootController {
 			// 吹き出しでは下の画面が消えず、viewDidAppear が届かないため、ここで入力先を返す。
 			let controller = Weak::from_retained(&self.retain());
 			let restore = RcBlock::new(move || {
-				if let Some(controller) = controller.load() {
-					controller.restore_input();
-				}
+				ruvo_host_apple::callback(|| {
+					if let Some(controller) = controller.load() {
+						controller.restore_input();
+					}
+				});
 			});
 
 			screen
@@ -340,6 +344,6 @@ impl RootController {
 
 	/// 結果を Engine に渡す。
 	fn reply_capture(&self, token: u64, result: Reply) {
-		self.drive(|host| host.engine.complete_capture(token, result));
+		self.drive(move |host| host.engine.complete_capture(token, result));
 	}
 }

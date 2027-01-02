@@ -10,11 +10,16 @@ use std::io::Cursor;
 use image::error::{LimitError, LimitErrorKind};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageDecoder, ImageError, ImageReader, ImageResult};
-use ruvo_desktop::{Picture, fit};
+use ruvo_desktop::{MAX_SIDE, Picture, fit, fit_within};
 use ruvo_platform::Size;
 
 /// 画像を展開する。読めない形式なら `None`。
 pub fn decode(data: &[u8]) -> Option<Picture> {
+	decode_within(data, MAX_SIDE)
+}
+
+/// 長い辺が `max` 画素に収まるように展開する。読めない形式なら `None`。
+pub fn decode_within(data: &[u8], max: u16) -> Option<Picture> {
 	let image = match read(data) {
 		Ok(image) => image,
 		Err(error) => {
@@ -26,7 +31,7 @@ pub fn decode(data: &[u8]) -> Option<Picture> {
 		width: image.width() as f32,
 		height: image.height() as f32,
 	};
-	let (width, height) = fit(image.width(), image.height())?;
+	let (width, height) = fit_within(image.width(), image.height(), max)?;
 	let image = if (u32::from(width), u32::from(height)) == (image.width(), image.height()) {
 		image
 	} else {

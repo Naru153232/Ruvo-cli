@@ -5,7 +5,7 @@
 //! - カーソル、入力欄、診断の表示への反映
 //! - Engine と通信の終了
 
-use ruvo_desktop::{Host, Requests};
+use ruvo_desktop::{Drawn, Host, Requests};
 use ruvo_platform::{Event, Lifecycle, Platform, Time};
 use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
@@ -117,19 +117,32 @@ impl Window {
 
 		// 描いている間に WM_PAINT が届いてもよいように、画素を取り出しておく。
 		let mut pixels = self.pixels.take();
-		let size = self.drive(|host| host.draw(&mut pixels)).flatten();
+		let keeps = self.painted.get() != (0, 0);
+		let drawn = self.drive(|host| host.draw(&mut pixels, keeps));
 
 		self.pixels.replace(pixels);
-		self.painted.set(size.unwrap_or_default());
 
-		if size.is_none() {
+		match drawn {
+			Some(Drawn::Painted(width, height)) => self.painted.set((width, height)),
+			Some(Drawn::Kept) => {}
+			Some(Drawn::Failed) | None => self.painted.set((0, 0)),
+		}
+
+		// スクロール中は読み上げ情報を作り直さない。
+		// 依頼が反映されるように、`drive` の中で呼ぶ。
+		let defer = self.drive(|host| host.engine.defer_semantics()) == Some(true);
+
+		if self.painted.get() == (0, 0) {
 			return;
 		}
 
-		// SAFETY: 自分のウィンドウ全体を描き直すよう頼み、その場で WM_PAINT を処理させる。
-		unsafe {
-			let _ = InvalidateRect(Some(self.handle.get()), None, false);
-			let _ = UpdateWindow(self.handle.get());
+		// 画素が同じなら出し直さない。OS が求める描き直しは、WM_PAINT が前の画素で答える。
+		if self.missed.replace(false) || drawn != Some(Drawn::Kept) {
+			// SAFETY: 自分のウィンドウ全体を描き直すよう頼み、その場で WM_PAINT を処理させる。
+			unsafe {
+				let _ = InvalidateRect(Some(self.handle.get()), None, false);
+				let _ = UpdateWindow(self.handle.get());
+			}
 		}
 
 		self.refresh_controls();
@@ -139,7 +152,9 @@ impl Window {
 			connection.presented();
 		}
 
-		self.sync_accessibility();
+		if !defer {
+			self.sync_accessibility();
+		}
 	}
 
 	/// 指定した時刻に Engine を起こす。前の予約は取り消す。
@@ -180,6 +195,7 @@ impl Window {
 	/// 描画と通信を止め、Engine を破棄する。
 	pub fn shut_down(&self) {
 		self.frame.set(false);
+		self.pressure.take();
 
 		#[cfg(feature = "development")]
 		self.connection.take();

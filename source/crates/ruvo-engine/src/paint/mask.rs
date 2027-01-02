@@ -1,6 +1,6 @@
 //! `mask` の画像を、中身に掛ける命令の並びにする。
 
-use std::sync::Arc;
+use std::rc::Rc;
 
 use ruvo_platform::{Brush, Color, Command, Filter, Rect};
 
@@ -33,7 +33,7 @@ impl Painter<'_> {
 
 		let mask = self.mask_commands(node, style, rect);
 
-		self.commands.push(Command::PushMask(Arc::new(mask)));
+		self.commands.push(Command::PushMask(Rc::new(mask)));
 		true
 	}
 
@@ -66,7 +66,7 @@ impl Painter<'_> {
 			let own = std::mem::take(&mut self.commands);
 
 			if item.intersects && index > 0 {
-				result.insert(0, Command::PushMask(Arc::new(own)));
+				result.insert(0, Command::PushMask(Rc::new(own)));
 				result.push(Command::PopMask);
 			} else {
 				result.extend(own);

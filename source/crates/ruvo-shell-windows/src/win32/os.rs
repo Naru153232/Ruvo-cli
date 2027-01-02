@@ -8,6 +8,7 @@ use ruvo_platform::{ControlSupport, DeviceError, DialogSupport};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
 use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
 
 use super::{clipboard, picture};
@@ -27,6 +28,19 @@ impl Os for Windows {
 	/// `ruvo dev windows` の名前を返す。
 	fn name(&self) -> &'static str {
 		"windows"
+	}
+
+	/// Windows が使用できる物理メモリの総量をバイトで返す。
+	fn physical_memory_bytes(&self) -> Option<u64> {
+		let mut status = MEMORYSTATUSEX {
+			dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+			..Default::default()
+		};
+
+		// SAFETY: OS の照会に必要な書き込み先を呼び出し元が所有し、構造体の実寸を渡す。
+		// どのスレッドからも同期的に呼び出せ、関数から戻った後はポインターを使わない。
+		unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
+		Some(status.ullTotalPhys)
 	}
 
 	/// Windows だけの機能を使えることを知らせる。
@@ -108,5 +122,12 @@ impl Os for Windows {
 	/// 画像を展開する。
 	fn decode(&mut self, data: &[u8]) -> Option<Picture> {
 		picture::decode(data)
+	}
+
+	/// 描画もウィンドウのスレッドで行うので、COM を初期化し直さずに同じ方法で展開できる。
+	fn decoder(&self) -> Option<ruvo_desktop::Decoder> {
+		Some(std::rc::Rc::new(|data, max| {
+			picture::decode_within(data, max).map(Into::into)
+		}))
 	}
 }

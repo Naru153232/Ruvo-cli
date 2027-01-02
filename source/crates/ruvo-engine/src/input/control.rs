@@ -15,6 +15,26 @@ use ruvo_platform::{
 /// SDK の Router が、戻る操作を始められる端からの幅。router の EDGE と合わせる。
 const BACK_EDGE: f32 = 24.0;
 
+/// どの向きでも、部品の中で回すか、めくる操作になる種類か。
+fn keeps_every_drag(kind: ControlKind) -> bool {
+	matches!(
+		kind,
+		ControlKind::Wheel
+			| ControlKind::Date
+			| ControlKind::Time
+			| ControlKind::DateTime
+			| ControlKind::Days
+	)
+}
+
+/// ホストが背後の操作のために、この部品の上で始まる指を監視する必要があるか。
+///
+/// 暦や輪は最初から OS に任せる。戻る操作を始められる左端だけは、指が動いてから
+/// [`Engine::control_yields`] で決める。座標は画面の左端からの論理ピクセル。
+pub fn watch_control_drag(kind: ControlKind, start_x: f32) -> bool {
+	start_x <= BACK_EDGE || !keeps_every_drag(kind)
+}
+
 /// 部品が自分の操作に使う向きかを返す。`horizontal` は、指が主に横へ動いたか。
 fn keeps_drag(control: &Control, horizontal: bool) -> bool {
 	match control.kind {
@@ -29,13 +49,7 @@ fn keeps_drag(control: &Control, horizontal: bool) -> bool {
 		| ControlKind::Rating
 		| ControlKind::Combo
 		| ControlKind::Search => horizontal,
-		// 自分の中で回すか、めくる。
-		ControlKind::Wheel
-		| ControlKind::Date
-		| ControlKind::Time
-		| ControlKind::DateTime
-		| ControlKind::Days => true,
-		_ => false,
+		_ => keeps_every_drag(control.kind),
 	}
 }
 
@@ -90,7 +104,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					"onMoveShouldSetResponderCapture",
 				]
 				.iter()
-				.any(|name| element.props.contains_key(*name))
+				.any(|name| element.props.contains_key(name))
 			})
 		};
 

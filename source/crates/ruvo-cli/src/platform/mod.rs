@@ -9,16 +9,19 @@ mod apple;
 mod apple_assets;
 mod apple_native;
 mod apple_widgets;
+pub mod deploy;
 mod desktop;
 mod desktop_icon;
 mod desktop_sign;
 mod http;
 mod ios;
+mod ios_provision;
 mod ios_release;
 mod permissions;
 mod web;
 
 pub(crate) use desktop_sign::sign_desktop;
+pub(crate) use ios_provision::Development;
 pub(crate) use permissions::overrides as permission_overrides;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
@@ -182,6 +185,12 @@ impl Platform {
 			Platform::Android => Ok(Box::new(android::Android::new(options)?)),
 			Platform::Ios => Ok(Box::new(ios::Ios { release: None })),
 		}
+	}
+
+	/// 実機に入れる APK 向けのドライバー。仮想端末は起動しない。
+	pub fn device_driver(self, abi: ruvo_android_package::Abi) -> Result<Box<dyn Driver>> {
+		self.check_host()?;
+		Ok(Box::new(android::Android::for_device(abi)?))
 	}
 
 	/// ストア向けのドライバー。端末の起動はしない。

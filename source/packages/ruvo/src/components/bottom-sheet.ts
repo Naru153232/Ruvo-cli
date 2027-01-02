@@ -4,6 +4,7 @@ import { withParts } from "ruvo/jsx-runtime";
 import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
+import { withoutTabScroll } from "ruvo/layout";
 import { nativeControl } from "ruvo/native-control";
 import type { ControlEvent, NativeChoice } from "ruvo/native-control";
 import { jsx } from "ruvo/jsx-runtime";
@@ -14,7 +15,7 @@ import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderGestureState } from "ruvo/pan-responder";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { useLingering } from "ruvo/timer";
+import { EXIT_LIMIT, SYSTEM_CLOSING, useExit, useExitContent } from "ruvo/timer";
 
 /** 止まる高さ。`auto` は中身の高さ、1 以下の数は画面の高さに対する割合、大きい数は px。 */
 export type SheetDetent = "auto" | "half" | "full" | number;
@@ -43,8 +44,6 @@ export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick">
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-bottom-sheet` と合わせる。 */
 const CLOSING = 200;
-/** OS のシートが閉じ終えるまで、中身を残す時間(ミリ秒)。 */
-const SYSTEM_CLOSING = 500;
 /** 離したときの速さで、この時間(ミリ秒)だけ先の位置を目標にする。 */
 const FLING = 180;
 /** この距離(px)を超えるまでは押す操作とみなす。Engine がスクロールを始める距離と合わせる。 */
@@ -88,13 +87,16 @@ export function settle(
 export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	const {
 		visible, onClose, detents = ["auto"], initialDetent = 0, onDetentChange, handle = true,
-		dismissible = true, backdrop = true, native, onShow, onDismiss, class: given, className, style, children, ...rest
+		dismissible = true, backdrop = true, native, onShow, onDismiss, class: given, className, style, children: body, ...rest
 	} = props;
 	const viewport = useViewport();
 	// 後ろを操作できる面は、OS のシートにしない。
 	const isSystem = backdrop
 		&& nativeControl(native, "sheet", {}) !== undefined;
-	const shown = useLingering(visible, isSystem ? SYSTEM_CLOSING : CLOSING);
+	const [shown, exit] = useExit(
+		visible, isSystem ? SYSTEM_CLOSING : CLOSING, isSystem ? 0 : EXIT_LIMIT,
+	);
+	const children = useExitContent(visible, shown, body);
 	const events = useRef({ onShow, onDismiss });
 
 	events.current = { onShow, onDismiss };
@@ -203,9 +205,14 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	}
 
 	const closing = !visible;
+	const sheetContent = withoutTabScroll(children);
 
 	if (isSystem) {
 		const onControl = (event: ControlEvent): void => {
+			if (closing) {
+				return;
+			}
+
 			if (event.value === 1) {
 				setRound((count) => count + 1);
 				onClose?.();
@@ -259,7 +266,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 						children: jsx("view", {
 							class: "ruvo-bottom-sheet-content",
 							onLayout: (event: LayoutEvent) => setContent(event.height),
-							children,
+							children: sheetContent,
 						}),
 					}),
 				],
@@ -313,7 +320,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 				children: jsx("view", {
 					class: "ruvo-bottom-sheet-content",
 					onLayout: (event: LayoutEvent) => setContent(event.height),
-					children,
+					children: sheetContent,
 				}),
 			}),
 		],
@@ -326,8 +333,9 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 	if (!backdrop) {
 		return jsx("view", {
-			class: "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-clear",
+			class: "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-clear" + (closing ? " ruvo-leaving" : ""),
 			pointerEvents: "box-none",
+			...exit,
 			children: panel,
 		});
 	}
@@ -337,6 +345,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 			? "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-leaving"
 			: "ruvo-overlay ruvo-bottom-sheet-overlay",
 		...modalEvents(closing, close),
+		...exit,
 		children: panel,
 	});
 };

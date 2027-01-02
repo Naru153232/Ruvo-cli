@@ -12,6 +12,7 @@ mod press;
 mod release;
 
 pub use context_menu::ContextMenu;
+pub use control::watch_control_drag;
 
 use crate::css::style::Display;
 use crate::engine::Engine;
@@ -111,6 +112,15 @@ struct AutoScroll {
 }
 
 impl Input {
+	/// 要素を指す状態をすべて忘れる。ホストに伝えてあるカーソルと選択範囲、マウスの位置は残す。
+	pub(crate) fn reset(&mut self) {
+		let old = std::mem::take(self);
+
+		self.mouse = old.mouse;
+		self.cursor = old.cursor;
+		self.reported_selection = old.reported_selection;
+	}
+
 	/// 次に処理が必要な時刻を返す。
 	pub fn next_wake(&self) -> Option<Time> {
 		let presses = self.presses.values().filter_map(|press| press.long_press);
@@ -124,6 +134,11 @@ impl Input {
 	/// 触れている指か、押しているボタンがあるかを返す。
 	pub fn is_pressed(&self) -> bool {
 		!self.presses.is_empty()
+	}
+
+	/// 一覧そのものを動かす指と、部品が操作を引き受けた指を区別する。
+	pub(crate) fn holds_pointer(&self) -> bool {
+		self.presses.values().any(|press| press.held)
 	}
 
 	/// キャレットを見せるかを返す。

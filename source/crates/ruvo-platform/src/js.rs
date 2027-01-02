@@ -15,11 +15,17 @@ pub trait JsEngine {
 	fn eval(&mut self, name: &str, source: &str) -> Result<(), ScriptError>;
 
 	/// `globalThis.__ruvoHost[function](argument)` を呼び、返された文字列を受け取る。
+	/// `this` は `__ruvoHost` とし、文字列以外の戻り値は空文字列にする。例外はエラーを返す。
 	///
 	/// Promiseの処理を同期で進められるエンジンは、戻る前にすべて進める。
 	/// 進められないブラウザは、`globalThis.__ruvoWake` に関数を入れておく。Engineの外で
 	/// JSが画面を変えるとそれが呼ばれるので、[`Event::Wake`](crate::Event::Wake) を送る。
 	fn call(&mut self, function: &str, argument: &str) -> Result<String, ScriptError>;
+
+	/// 中断で環境を破棄したか。次の評価は空の環境で始まるので、共通の土台から読み直す。
+	fn needs_restart(&self) -> bool {
+		false
+	}
 
 	/// 使われていないメモリを集める。
 	fn collect_garbage(&mut self) {}

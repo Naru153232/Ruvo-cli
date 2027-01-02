@@ -77,7 +77,7 @@ impl RootController {
 	pub fn hold_handle(&self, end: SelectionEnd) {
 		self.ivars().selection.held.set(true);
 		self.hide_menu();
-		self.drive(|host| host.engine.hold_selection(end));
+		self.drive(move |host| host.engine.hold_selection(end));
 	}
 
 	/// つまみを動かした。
@@ -87,7 +87,7 @@ impl RootController {
 			y: point.y as f32,
 		};
 
-		self.drive(|host| host.engine.extend_selection(point));
+		self.drive(move |host| host.engine.extend_selection(point));
 	}
 
 	/// つまみを離した。
@@ -98,7 +98,7 @@ impl RootController {
 
 	/// 表示中の文字に編集の命令を行う。
 	pub fn edit_selection(&self, command: EditCommand) {
-		self.drive(|host| {
+		self.drive(move |host| {
 			host.engine.edit(command);
 		});
 	}

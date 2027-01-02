@@ -1,9 +1,11 @@
 //! 配布する JSX 呼び出しから、ホストで取得する画像だけを選ぶ。
 
 use oxc::ast::AstKind;
-use oxc::ast::ast::{CallExpression, Expression, ObjectProperty, ObjectPropertyKind, Program};
+use oxc::ast::ast::{CallExpression, Expression, ObjectPropertyKind, Program};
 use oxc::ast_visit::{Visit, walk};
 use oxc::semantic::{Semantic, SemanticBuilder};
+
+mod tabs;
 
 /// SDK 自身が持つ汎用の image 実装は呼び出し元で除く。定数の別名は束縛をたどる。
 pub(crate) fn remote(program: &Program<'_>, allow_http: bool) -> bool {
@@ -169,10 +171,12 @@ impl<'a> Images<'a> {
 
 		match expr {
 			Expression::StaticMemberExpression(member) => {
-				matches!(member.property.name.as_str(), "Image" | "ImageBackground")
-					&& self
-						.imported(&member.object)
-						.is_some_and(crate::resolve::is_sdk)
+				matches!(
+					member.property.name.as_str(),
+					"Image" | "ImageBackground" | "Avatar"
+				) && self
+					.imported(&member.object)
+					.is_some_and(crate::resolve::is_sdk)
 			}
 			_ => self
 				.initializer(expr)
@@ -204,16 +208,16 @@ impl<'a> Images<'a> {
 		let intrinsic =
 			jsx && matches!(tag, Some(Expression::StringLiteral(tag)) if tag.value == "image");
 
-		if !intrinsic && !tag.is_some_and(|tag| self.component(tag, 32)) {
-			return false;
-		}
-
 		let Some(props) = args.next().flatten() else {
 			return false;
 		};
 
 		if matches!(props, Expression::NullLiteral(_)) {
 			return false;
+		}
+
+		if !intrinsic && !tag.is_some_and(|tag| self.component(tag, 32)) {
+			return tag.is_some_and(|tag| self.tab_icons(tag, props, 32));
 		}
 
 		let fallback = !intrinsic
@@ -239,25 +243,6 @@ impl<'a> Visit<'a> for Images<'a> {
 			if !self.found {
 				walk::walk_call_expression(self, call);
 			}
-		}
-	}
-
-	/// タブの `icon` と `selectedIcon` に直接書いた URL も、外部の画像として数える。
-	fn visit_object_property(&mut self, property: &ObjectProperty<'a>) {
-		let icon = property
-			.key
-			.static_name()
-			.is_some_and(|name| name == "icon" || name == "selectedIcon");
-
-		if icon
-			&& let Expression::StringLiteral(value) = property.value.get_inner_expression()
-			&& value.value.as_str().is_some_and(|text| self.url(text))
-		{
-			self.found = true;
-		}
-
-		if !self.found {
-			walk::walk_object_property(self, property);
 		}
 	}
 }

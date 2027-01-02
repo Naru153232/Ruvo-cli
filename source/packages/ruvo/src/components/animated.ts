@@ -4,7 +4,7 @@ import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
-import { useDismiss, useLingering } from "ruvo/timer";
+import { useDismiss, useExit, useExitContent } from "ruvo/timer";
 
 /** 出る動きと消える動き。名前は現れる向きで、消えるときは同じ側へ戻る。 */
 export type AnimationName =
@@ -44,7 +44,7 @@ export type AnimatedProps = ElementProps["view"] & {
 	onDismiss?: () => void;
 };
 
-/** 消える動きの長さ(ミリ秒)。default.css の `ruvo-exit` と合わせる。 */
+/** 消える動きの長さ(ミリ秒)。default.css の `ruvo-exit` と合わせる。終了を通知できないホストで使う。 */
 const CLOSING = 200;
 
 /** `<Animated visible={open} animation="fade_from_bottom">` のように使う。 */
@@ -66,7 +66,11 @@ export const Animated: Component<AnimatedProps> = (props) => {
 
 	// Engine が動きを省く場合は、退場の終了も待たない。
 	const { reducedMotion } = useViewport();
-	const shown = useLingering(visible, reducedMotion || exit === "none" ? 0 : duration ?? CLOSING);
+	const [shown, leaving] = useExit(
+		visible, reducedMotion || exit === "none" ? 0 : duration ?? CLOSING,
+	);
+
+	const children = useExitContent(visible, shown, props.children);
 
 	useDismiss(shown, onDismiss);
 
@@ -92,6 +96,8 @@ export const Animated: Component<AnimatedProps> = (props) => {
 
 	return jsx("view", {
 		...rest,
+		...leaving,
+		children,
 		class: [className ?? given, motion].filter(Boolean).join(" "),
 		style: timing ? [styleText(style), timing].filter(Boolean).join("; ") : style,
 		// 消える間は、操作も読み上げも受けない。

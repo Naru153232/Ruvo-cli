@@ -2,7 +2,10 @@
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { jsx, withParts } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, Parts, VNode } from "ruvo/jsx-runtime";
-import { badgeText, collectTabs, iconView, useTabPanes, useTabSelection } from "ruvo/tab-items";
+import { tabRouters } from "ruvo/routes";
+import {
+	badgeText, collectTabs, iconView, useRouterTabs, useTabPanes, useTabSelection,
+} from "ruvo/tab-items";
 import type { TabAnimationProps, TabEntry, TabItemProps, TabSelectionProps } from "ruvo/tab-items";
 
 export type TabViewOptions = {
@@ -56,6 +59,24 @@ function heading(entry: TabEntry, selected: boolean, press: () => void, options:
 	}, entry.name);
 }
 
+/** 項目と並べた Router を探す。子の画面の中にある Router は対象にしない。 */
+function directRouter(children: Child[]) {
+	for (const child of children) {
+		if (!child || typeof child !== "object" || Array.isArray(child) || typeof child.type !== "function") {
+			continue;
+		}
+
+		const target = tabRouters.get(child.type);
+
+		if (target) {
+			return target;
+		}
+	}
+
+	return undefined;
+}
+
+/** 見出しと、選択中の内容または Router を並べる。 */
 const View: Component<TabViewProps> = (props) => {
 	const {
 		options, position, appearance, scrollable, tint, value, defaultValue, onChange,
@@ -65,8 +86,32 @@ const View: Component<TabViewProps> = (props) => {
 		position, appearance, scrollable, tint, animation, animationDuration, ...options,
 	};
 	const { entries, rest: others } = collectTabs(children, Item);
-	const { selected, select } = useTabSelection(entries, { value, defaultValue, onChange });
-	const panes = useTabPanes(entries, selected, settings);
+	// 開始パスだけを並べて Router を直下に置く場合は、空の内容を作らず画面を切り替える。
+	const outlet = entries.length > 0
+		&& entries.every((entry) => !entry.component && entry.content === undefined
+			&& entry.name.startsWith("/"))
+		? directRouter(others) : undefined;
+	const routed = value === undefined ? outlet : undefined;
+
+	useRouterTabs(routed, routed ? entries.map((entry) => entry.name) : []);
+	const local = useTabSelection(entries, { value, defaultValue, onChange });
+	const selected = routed?.selected ?? local.selected;
+	const panes = useTabPanes(outlet ? [] : entries, outlet ? "" : local.selected, settings);
+
+	/** 選んでいる見出しを押したときは、履歴だけを戻して変更を通知しない。 */
+	const select = (next: string): void => {
+		if (!routed) {
+			local.select(next);
+			return;
+		}
+
+		routed.select(next);
+
+		if (next !== selected) {
+			onChange?.(next);
+		}
+	};
+
 	const bar = jsx("view", {
 		class: settings.scrollable ? "ruvo-top-bar ruvo-top-scrollable" : "ruvo-top-bar",
 		role: "tablist",

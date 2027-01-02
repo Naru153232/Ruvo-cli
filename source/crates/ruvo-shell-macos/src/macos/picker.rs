@@ -62,15 +62,17 @@ impl HostView {
 
 		let view = Weak::from_retained(&self.retain());
 		let done = RcBlock::new(move |response: NSModalResponse| {
-			if let Some(view) = view.load() {
-				view.close_picker(token, response == NSModalResponseOK, data.as_deref());
-			}
+			ruvo_host_apple::callback(|| {
+				if let Some(view) = view.load() {
+					view.close_picker(token, response == NSModalResponseOK, data.as_deref());
+				}
+			});
 		});
 
-		*self.ivars().picker.borrow_mut() = Some(Picking {
+		self.ivars().picker.replace(Some(Picking {
 			token,
 			panel: panel.clone(),
-		});
+		}));
 		panel.beginSheetModalForWindow_completionHandler(&window, &done);
 	}
 

@@ -2,7 +2,7 @@
  * 開発サーバーから届く変更だけを評価する。配布用のアプリには含めない。
  */
 function developmentModules(modules, load, guard, addLog) {
-	const makeRecord = moduleScopes(guard);
+	const { makeRecord, evaluate } = moduleScopes(guard);
 
 	if (addLog) {
 		forwardConsole(addLog);
@@ -31,6 +31,16 @@ function developmentModules(modules, load, guard, addLog) {
 		}
 
 		return stale;
+	}
+
+	/** 変更のなかった遅延モジュールも、今回初めて実行したものは未評価の状態へ戻す。 */
+	function restore(before, started) {
+		modules.clear();
+
+		for (const [id, record] of before) {
+			// 公開値や例外、依存のほか、予約の所有者も新しくする。
+			modules.set(id, started.has(record) ? makeRecord(record.factory) : record);
+		}
 	}
 
 	/**
@@ -80,26 +90,18 @@ function developmentModules(modules, load, guard, addLog) {
 			}
 		}
 
-		const done = guard(() => void load(entry));
+		const failed = evaluate(() => void load(entry));
 
-		retryReset = !done && restart;
+		retryReset = failed !== null && restart;
 
-		if (!done) {
+		if (failed) {
 			// 描画に失敗した更新では、以前の画面とその値を使い続ける。
 			if (previous && previous.tree === runtime.tree) {
 				runtime.states = previous.states;
 				runtime.rootKey = previous.key;
 			}
 
-			for (const id of stale) {
-				modules.get(id)?.dispose();
-			}
-
-			modules.clear();
-
-			for (const [id, record] of before) {
-				modules.set(id, record);
-			}
+			restore(before, failed);
 
 			return false;
 		}

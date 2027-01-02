@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	首个界面�
 On a short landscape screen, reduce the vertical sizes.	在高度较小的横屏上，缩小纵向尺寸。
 On a short screen, make the mascot and the spacing smaller.	在高度较小的屏幕上，缩小吉祥物和间距。
 App settings. Every item is optional.	应用设置。所有项目均可省略。
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS、Android、Windows 和 macOS 通用的应用 ID。发布前请改为基于您自己域名的 ID。
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	发布用签名。不设置时，仅对本地测试构建进行签名。密码通过环境变量传递。
+Values read from either list are bundled with the app. Never add secrets or tokens.	代码从这两个列表中读取的值都会打包到应用中。请勿添加机密信息或令牌。
+List public names starting with RUVO_PUBLIC_.	列出以 RUVO_PUBLIC_ 开头的公开配置名称。
+Only for existing public names without this prefix.	仅用于兼容不带此前缀的已有公开配置名称。
+Use your own reversed domain in each app ID before publishing.	发布前，请将各个应用 ID 的前缀改为自己域名的倒序形式。
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	按平台配置签名。密码通过构建时的环境变量传递，请勿加入这两个列表。
 The first file to run. It shows the screen written in App.tsx.	首先运行的文件。显示 App.tsx 中编写的界面。
 The first file to run. Without it, src/App.tsx is used.	首先运行的文件。省略时使用 src/App.tsx。

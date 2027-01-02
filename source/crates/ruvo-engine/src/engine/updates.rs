@@ -1,7 +1,9 @@
 //! 開発中の全件・差分の適用と、配布版でも使うスタイルの入れ替え。
 
+use std::collections::HashSet;
+
 use ruvo_platform::{JsEngine, LogLevel, Platform, TextSystem};
-use ruvo_protocol::{EngineMessage, Style, Update};
+use ruvo_protocol::{Asset, EngineMessage, Style, Update};
 
 use super::{Engine, StyleSet};
 use crate::restyle::mark_matching;
@@ -39,6 +41,52 @@ impl PendingStyles {
 	}
 }
 
+/// 評価が成功するまで、素材の内容を複製せず、最後に届いた版だけを持つ。
+#[derive(Default)]
+pub(super) struct PendingAssets {
+	assets: Vec<Asset>,
+	removed: Vec<String>,
+	full: bool,
+}
+
+impl PendingAssets {
+	/// 再接続の全件はそれまでの変更を置き換える。以後の差分も登録順を保って重ねる。
+	fn stage(&mut self, assets: Vec<Asset>, removed: &[String], full: bool) {
+		if full {
+			self.assets = assets;
+			self.removed.clear();
+			self.full = true;
+			return;
+		}
+
+		if assets.is_empty() && removed.is_empty() {
+			return;
+		}
+
+		if !self.assets.is_empty() || !self.removed.is_empty() {
+			let changed: HashSet<_> = assets
+				.iter()
+				.map(|asset| &asset.id)
+				.chain(removed)
+				.collect();
+
+			self.assets.retain(|asset| !changed.contains(&asset.id));
+			self.removed.retain(|id| !changed.contains(id));
+		}
+
+		// 全件から外したものは、確定時に表示中の一覧と照合して削除する。
+		if !self.full {
+			self.removed.extend_from_slice(removed);
+		}
+
+		if self.assets.is_empty() {
+			self.assets = assets;
+		} else {
+			self.assets.extend(assets);
+		}
+	}
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 開発サーバーから届いた変更を反映し、結果をサーバーに返す。失敗しても前の画面を保つ。
 	pub fn apply_update(&mut self, update: Update) {
@@ -46,23 +94,26 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let full = update.is_snapshot();
 
 		self.set_allow_http(update.allow_http);
-		self.apply_assets(update.assets, &update.removed, update.full_assets);
+		self.pending_assets
+			.stage(update.assets, &update.removed, update.full_assets);
 		self.pending_styles
 			.stage(&self.styles, update.styles, &update.removed, full);
-		let entry = &update.entry;
-		let result = self.scripts.apply(
-			&mut self.js,
-			entry,
-			update.modules,
-			update.removed,
-			update.reset_state,
-			full,
-		);
+		let restart = self.js.needs_restart();
 
-		// 新しい要素を処理する前に CSS を確定する。失敗時は旧画面の CSS に触れない。
+		self.scripts
+			.stage(update.modules, update.removed, full, restart);
+		let result = self.resume_script().and_then(|()| {
+			self.scripts
+				.apply(&mut self.js, &update.entry, update.reset_state)
+		});
+
+		// 新しい要素を処理する前に素材と CSS を確定する。失敗時は旧画面を残す。
 		if matches!(result, Ok(true)) {
+			self.replace_stopped_tree();
+			let assets = std::mem::take(&mut self.pending_assets);
 			let styles = std::mem::take(&mut self.pending_styles);
 
+			self.apply_assets(assets.assets, &assets.removed, assets.full);
 			self.apply_styles(styles.replace, &styles.removed);
 		}
 

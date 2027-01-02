@@ -88,38 +88,40 @@ impl Gesture {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 指が2本になったら、拡大と回転を始めるかをアプリに尋ねる。
 	pub(super) fn start_touch_gesture(&mut self) {
-		let mut touches: Vec<_> = self
-			.input
-			.presses
-			.iter()
-			.filter(|(_, press)| press.last.kind == PointerKind::Touch)
-			.map(|(id, press)| (*id, press.target, position(&press.last)))
-			.collect();
-
-		touches.sort_unstable_by_key(|(id, ..)| *id);
-
-		let [(first, a, start), (second, b, end)] = touches[..] else {
-			return;
-		};
-		let selects = (self.input.presses.values()).any(|press| press.selecting.is_some());
-		let path: Vec<NodeId> = self.tree.path(b).collect();
-		let common = self.tree.path(a).find(|id| path.contains(id));
-
-		if self.input.gesture.is_some() || selects {
+		if self.input.gesture.is_some() || self.input.presses.len() < 2 {
 			return;
 		}
 
+		let mut touches =
+			(self.input.presses.iter()).filter(|(_, press)| press.last.kind == PointerKind::Touch);
+		let (Some(one), Some(two), None) = (touches.next(), touches.next(), touches.next()) else {
+			return;
+		};
+		let selects = (self.input.presses.values()).any(|press| press.selecting.is_some());
+
+		if selects {
+			return;
+		}
+
+		// 2本を番号順にする。回転角の基準と取り消しの通知順は指を置いた順に左右されない。
+		let [(&first, a), (&second, b)] = if one.0 < two.0 {
+			[one, two]
+		} else {
+			[two, one]
+		};
+		let path: Vec<NodeId> = self.tree.path(b.target).collect();
+		let common = self.tree.path(a.target).find(|id| path.contains(id));
 		let Some(target) = common else {
 			return;
 		};
 		let fingers = [
 			Finger {
 				id: first,
-				at: start,
+				at: position(&a.last),
 			},
 			Finger {
 				id: second,
-				at: end,
+				at: position(&b.last),
 			},
 		];
 		let (distance, _, center) = measure(&fingers);

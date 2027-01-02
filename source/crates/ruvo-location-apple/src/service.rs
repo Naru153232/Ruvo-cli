@@ -5,12 +5,13 @@ use std::cell::{Cell, OnceCell, RefCell};
 use dispatch2::DispatchQueue;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{MainThreadMarker, MainThreadOnly, Message, msg_send};
 use objc2_core_location::{
 	CLAuthorizationStatus, CLError, CLLocation, CLLocationManager, CLLocationManagerDelegate,
 	kCLLocationAccuracyReduced,
 };
 use objc2_foundation::{NSArray, NSBundle, NSError, NSObject, NSObjectProtocol, NSString};
+use ruvo_host_apple::{callback, callback_or, guarded_class};
 use ruvo_platform::{DeviceError, LocationFix, LocationPermission};
 
 use crate::flow::{Flow, Step};
@@ -28,7 +29,7 @@ const PURPOSE: &str = if cfg!(target_os = "macos") {
 	"NSLocationWhenInUseUsageDescription"
 };
 
-define_class!(
+guarded_class!(
 	/// 測位と許可の変化を受け取る。
 	// SAFETY: NSObject の初期化と解放をそのまま使い、状態を持たない。CLLocationManager は
 	// 作成したスレッドの実行ループで代理を呼ぶので、メインスレッド以外では動かない。
@@ -45,10 +46,12 @@ define_class!(
 		/// 許可の回答か、設定での変更を受け取る。準備ができたときにも一度呼ばれる。
 		#[unsafe(method(locationManagerDidChangeAuthorization:))]
 		fn permission_changed(&self, manager: &CLLocationManager) {
-			let permission = status(manager);
-			let step = FLOW.with_borrow_mut(|flow| flow.permission_changed(permission));
+			answering(|| {
+				let permission = status(manager);
+				let step = FLOW.with_borrow_mut(|flow| flow.permission_changed(permission));
 
-			run(manager, step);
+				run(manager, step);
+			});
 		}
 
 		/// 測位の結果を受け取る。複数あれば最後が最も新しい。
@@ -122,15 +125,17 @@ pub fn start<T: MainThreadOnly + Message + 'static>(
 
 	// 呼び出し元の処理を抜けてから始め、Engine の処理中に応答しないようにする。
 	DispatchQueue::main().exec_async(move || {
-		let Some(mtm) = MainThreadMarker::new() else {
-			return;
-		};
+		answering(|| {
+			let Some(mtm) = MainThreadMarker::new() else {
+				return;
+			};
 
-		let manager = manager(mtm);
-		let permission = status(&manager);
-		let step = FLOW.with_borrow_mut(|flow| flow.begin(token, permission));
+			let manager = manager(mtm);
+			let permission = status(&manager);
+			let step = FLOW.with_borrow_mut(|flow| flow.begin(token, permission));
 
-		run(&manager, step);
+			run(&manager, step);
+		});
 	});
 	Ok(())
 }
@@ -148,6 +153,18 @@ pub fn cancel(token: u64) {
 			unsafe { service.manager.stopUpdatingLocation() };
 		}
 	});
+}
+
+/// OS から呼ばれる処理を行う。途中で panic したら、待っている依頼に失敗を返して次を受け付ける。
+fn answering(action: impl FnOnce()) {
+	let completed = callback(|| {
+		action();
+		true
+	});
+
+	if !completed && FLOW.with_borrow_mut(Flow::abandon) {
+		callback(|| reply(Err(DeviceError::Io)));
+	}
 }
 
 /// 使える状態なら、メインスレッドにいる証拠を返す。
@@ -203,7 +220,8 @@ fn run(manager: &CLLocationManager, step: Step) {
 /// 測位中の依頼だけに答える。中止した後の応答からは、座標も読まない。
 fn finish(result: impl FnOnce() -> Reply) {
 	if FLOW.with_borrow_mut(Flow::finish) {
-		reply(result());
+		// 依頼は終わっているので、読み取りに失敗しても必ず応答する。
+		reply(callback_or(result, || Err(DeviceError::Io)));
 	}
 }
 

@@ -157,6 +157,10 @@ pub fn dispatch(
 	kind: &str,
 	payload: &Value,
 ) -> Result<Response, ScriptError> {
+	if js.needs_restart() {
+		return Ok(Response::Ignored);
+	}
+
 	let event = json!({ "now": now, "id": id, "type": kind, "payload": payload });
 
 	Ok(match call(js, "event", &event)?.as_str() {
@@ -172,18 +176,25 @@ pub fn advance(js: &mut impl JsEngine, function: &str, now: Time) -> Result<(), 
 }
 
 impl Scripts {
-	/// モジュールを反映する。すべて評価できたら `true` を返す。失敗したものは次の更新まで残す。
-	pub fn apply(
+	/// 次に評価するモジュールを集める。土台の再起動中に失敗しても今回の差分を残す。
+	pub fn stage(
 		&mut self,
-		js: &mut impl JsEngine,
-		entry: &str,
 		modules: Vec<Module>,
 		removed: Vec<String>,
-		reset_state: bool,
 		full: bool,
-	) -> Result<bool, ScriptError> {
+		restart: bool,
+	) {
 		let mut removed: HashSet<String> = removed.into_iter().collect();
 		let mut waiting = std::mem::take(&mut self.failed);
+
+		if restart {
+			// 破棄した環境には未変更の定義も残っていない。評価待ちの新しい版を優先する。
+			for module in &waiting {
+				self.current.remove(&module.id);
+			}
+
+			waiting.extend(std::mem::take(&mut self.current).into_values());
+		}
 
 		if full {
 			// 切断中の削除は差分の一覧に載らない。現行のモジュールを基準に再計算する。
@@ -205,10 +216,23 @@ impl Scripts {
 		}
 
 		waiting.extend(modules);
+		self.failed = waiting;
+		self.deferred_removals = removed;
+	}
+
+	/// モジュールを反映する。すべて評価できたら `true` を返す。失敗したものは次の更新まで残す。
+	pub fn apply(
+		&mut self,
+		js: &mut impl JsEngine,
+		entry: &str,
+		reset_state: bool,
+	) -> Result<bool, ScriptError> {
+		let removed = std::mem::take(&mut self.deferred_removals);
+		let mut waiting = std::mem::take(&mut self.failed).into_iter();
 		let mut first_error = None;
 		let mut changed = false;
 
-		for module in waiting {
+		while let Some(module) = waiting.next() {
 			// 同じコードなら評価し直さない。再接続で全件が届いても状態が残る。
 			if self
 				.current
@@ -240,8 +264,16 @@ impl Scripts {
 						(error.line, error.column) = (Some(place.0), place.1);
 					}
 
-					first_error.get_or_insert(error);
 					self.failed.push(module);
+
+					if js.needs_restart() {
+						// 次の eval は空の環境を作る。土台を入れ直すまで後続の評価も保留する。
+						self.failed.extend(waiting);
+						self.deferred_removals = removed;
+						return Err(error);
+					}
+
+					first_error.get_or_insert(error);
 				}
 			}
 		}

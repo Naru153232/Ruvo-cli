@@ -42,6 +42,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => return self.configure_host(kind, args.first()),
 		};
 
+		self.recovery.note_request(kind, target);
+
 		if let Err(error) = result {
 			self.report(&error, None);
 		}
@@ -70,6 +72,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => return false,
 		}
 
+		self.recovery.note_setting(kind);
 		true
 	}
 
@@ -112,11 +115,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if let Some(id) = id {
 			let Some(value) = value.filter(|value| !value.is_null()) else {
+				self.recovery.close_dialog(id);
 				self.platform.close_dialog(id);
 				return Ok(());
 			};
 
 			if let Some(request) = crate::dialog::parse(id, value) {
+				self.recovery.open_dialog(id);
 				self.platform.open_dialog(request);
 				return Ok(());
 			}

@@ -16,6 +16,7 @@ use objc2_core_graphics::CGImage;
 use objc2_ui_kit::{UITextField, UIView};
 use ruvo_platform::{Color, ControlEvent, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_render_apple as surface;
+use ruvo_shell_ios::overlay::{clip_shadow, under_content};
 
 use super::control::{SystemControl, TouchGuard};
 use super::controller::RootController;
@@ -47,6 +48,8 @@ enum Content {
 struct Shown {
 	clip: Retained<UIView>,
 	content: Content,
+	/// ガラスと同じ下の段に置いているか。
+	under: bool,
 }
 
 /// 一覧から外したが、入力中なのでまだ画面に残している表示。
@@ -63,16 +66,17 @@ pub struct OverlayViews {
 }
 
 impl OverlayViews {
-	/// 画面の一番下に並ぶ、ガラスの面の数。
+	/// 画面の一番下に並ぶ、ガラスの面と、手前の面より下に置くタブバーの数。
 	fn glass_layers(&self) -> usize {
 		let alone = |shown: &&Shown| {
-			matches!(
-				shown.content,
-				Content::Glass {
-					container: None,
-					..
-				}
-			)
+			shown.under
+				|| matches!(
+					shown.content,
+					Content::Glass {
+						container: None,
+						..
+					}
+				)
 		};
 
 		self.shown.values().filter(alone).count() + self.containers.len()
@@ -155,6 +159,7 @@ impl RootController {
 			let Some(mut shown) = old.or_else(|| create(self, &overlay, &layer)) else {
 				continue;
 			};
+			let under = under_content(&overlay.content);
 
 			if let OverlayContent::Glass {
 				container: wanted,
@@ -179,11 +184,17 @@ impl RootController {
 				if let Content::Glass { container, .. } = &mut shown.content {
 					*container = grouped.map(|(node, ..)| node);
 				}
-			} else if shown.clip.superview().is_none() {
+			} else if under {
+				if !shown.under || shown.clip.superview().is_none() {
+					parent.insertSubview_atIndex(&shown.clip, 0);
+				}
+			} else if shown.under || shown.clip.superview().is_none() {
 				parent.addSubview(&shown.clip);
 			}
 
-			if !matches!(shown.content, Content::Glass { .. }) {
+			shown.under = under;
+
+			if !under && !matches!(shown.content, Content::Glass { .. }) {
 				if let Some(below) = &previous {
 					parent.insertSubview_aboveSubview(&shown.clip, below);
 				}
@@ -451,6 +462,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 					look: None,
 					container: None,
 				},
+				under: false,
 			})
 		}
 		OverlayContent::Video { .. } => {
@@ -463,6 +475,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 				Some(Shown {
 					clip,
 					content: Content::Video(layer),
+					under: false,
 				})
 			}
 			#[cfg(not(feature = "video"))]
@@ -482,6 +495,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 						data: String::new(),
 						view: None,
 					},
+					under: false,
 				})
 			}
 			#[cfg(not(feature = "native"))]
@@ -492,7 +506,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 		}
 		OverlayContent::Control(control) => {
 			let view = SystemControl::create(owner, control)?;
-			let clip = TouchGuard::new(mtm).into_super();
+			let clip = TouchGuard::new(mtm, control.kind).into_super();
 
 			clip.setClipsToBounds(true);
 			clip.setUserInteractionEnabled(false);
@@ -500,6 +514,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 			Some(Shown {
 				clip,
 				content: Content::Control(Box::new(view)),
+				under: false,
 			})
 		}
 	}
@@ -604,13 +619,9 @@ fn place(shown: &Shown, overlay: &Overlay) {
 		frame.height,
 	);
 
-	// ガラスは自分の影を枠の外に描く。全体が見えるときに切り抜くと、角に影が四角く残る。
-	// OS のタブバーの影も枠より上に広がる。切り抜くと上の端に線が出る。
-	let shadowed = matches!(shown.content, Content::Glass { .. })
-		|| matches!(&overlay.content, OverlayContent::Native { module, .. } if module == "tabBar");
-
-	if shadowed {
-		shown.clip.setClipsToBounds(clip != frame);
+	// 枠の外の効果を許しても、操作を受ける範囲は広げない。
+	if let Some(clips) = clip_shadow(overlay) {
+		shown.clip.setClipsToBounds(clips);
 	}
 
 	shown.clip.setHidden(!overlay.visible);

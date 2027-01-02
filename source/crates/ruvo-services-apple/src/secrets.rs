@@ -19,6 +19,7 @@ use objc2_security::{
 };
 #[cfg(target_os = "ios")]
 use objc2_security::{kSecAttrAccessible, kSecAttrAccessibleWhenUnlockedThisDeviceOnly};
+use ruvo_host_apple::{callback, callback_or};
 use ruvo_platform::{DeviceError, SecretOp, ServiceReply};
 
 use crate::{Reply, post};
@@ -56,7 +57,12 @@ pub(crate) fn start(id: u64, op: SecretOp) -> Result<(), DeviceError> {
 	let queue =
 		QUEUE.get_or_init(|| DispatchQueue::new("dev.ruvo.secrets", DispatchQueueAttr::SERIAL));
 
-	queue.exec_async(move || post(id, run(&service, &op)));
+	queue.exec_async(move || {
+		// 操作の途中で失敗しても依頼には応答し、後の依頼のためにキューを動かし続ける。
+		let reply = callback_or(|| run(&service, &op), || Err(DeviceError::Io));
+
+		callback(|| post(id, reply));
+	});
 	Ok(())
 }
 

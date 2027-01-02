@@ -59,7 +59,9 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			(build.optimize.is_none() || build.features.audio || build.features.video)
 				&& matches!(build.platform, "macos" | "ios")
 		}
-		"ruvo-render-apple" | "ruvo-js-jsc" => matches!(build.platform, "macos" | "ios"),
+		"ruvo-host-apple" | "ruvo-render-apple" | "ruvo-js-jsc" => {
+			matches!(build.platform, "macos" | "ios")
+		}
 		"ruvo-js-quickjs" => {
 			matches!(build.platform, "headless" | "android" | "linux" | "windows")
 		}
@@ -215,6 +217,10 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 	if let Some(optimize) = build.optimize {
 		feed(build.cargo_features().as_bytes());
 		feed(optimize.name().as_bytes());
+	}
+
+	if let Some(flag) = build.wasm_link_flag() {
+		feed(flag.as_bytes());
 	}
 
 	if build.remaps_paths() {

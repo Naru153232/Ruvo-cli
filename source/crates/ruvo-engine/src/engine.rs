@@ -1,6 +1,9 @@
 //! 共通Engineの入口。ホストから更新とイベントを受け取り、画面を返す。
 
 mod host_events;
+mod layer;
+mod recovery;
+mod reorder;
 mod requests;
 mod updates;
 
@@ -8,8 +11,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Scene, ScriptError, TextSystem, Time,
-	Viewport,
+	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Rect, Scene, ScriptError, TextSystem,
+	Time, Viewport,
 };
 use ruvo_protocol::{EngineError, EngineMessage};
 use serde_json::{Value, json};
@@ -56,6 +59,11 @@ fn permit_http(overlays: &mut [ruvo_platform::Overlay]) {
 	}
 }
 
+/// スクロールがこのミリ秒だけ止まったら、読み上げ情報を作り直す。
+const SEMANTICS_QUIET: Time = 150.0;
+/// 連続した移動中でも、Web と同じく最初の延期から 1 秒以内に更新する。
+const SEMANTICS_LIMIT: Time = 1000.0;
+
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
 	pub(crate) platform: P,
@@ -66,7 +74,10 @@ pub struct Engine<P, J, T> {
 	pub(crate) styles: StyleSet,
 	/// 評価に失敗した更新の CSS。次の差分に載らない場合も、修正成功時に反映する。
 	pending_styles: updates::PendingStyles,
+	/// CSS と一緒に反映する素材の差分。失敗した更新では表示中のものを解放しない。
+	pending_assets: updates::PendingAssets,
 	scripts: Scripts,
+	recovery: recovery::Recovery,
 	scene: Scene,
 	/// ホストに渡してある、描画面の上に重ねる表示。
 	pub(crate) overlays: Vec<ruvo_platform::Overlay>,
@@ -89,8 +100,20 @@ pub struct Engine<P, J, T> {
 	pub(crate) image_results: Vec<(u64, Option<ruvo_platform::Size>)>,
 	/// 描き直しが必要か。
 	pub(crate) dirty: bool,
+	/// 前に [`Self::take_repaint`] を呼んでから、画素の変わりうる更新があったか。
+	pub(crate) repaint: bool,
+	/// 前の画面の命令に使った領域。次の画面を作ってから見比べるため、2 つを入れ替えて使う。
+	spare_commands: Vec<ruvo_platform::Command>,
 	/// 前に [`Self::take_scrolled`] を呼んでから、要素をスクロールしたか。
 	pub(crate) scrolled: bool,
+	/// スクロール中で後回しにした読み上げ情報を、作り直す時刻。
+	semantics_at: Option<Time>,
+	/// 次のスクロールで延ばさない、読み上げ情報の更新期限。
+	semantics_limit: Option<Time>,
+	/// 前の描画で読み上げ情報を判断したときのフォーカス。
+	semantics_focus: Option<NodeId>,
+	/// スクロール中に描いた画素を使い回す状態。
+	layers: layer::Layers,
 	/// ホストの標準のスクロールに任せている要素。
 	pub(crate) native: Option<NodeId>,
 	background: bool,
@@ -162,7 +185,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	) -> Result<Self, ScriptError> {
 		let resources = read_resources(data)?;
 
-		js.eval("application.js", script)?;
+		js.eval(recovery::PACKAGED_SCRIPT, script)?;
 		Self::from_package(platform, js, text, viewport, resources)
 	}
 
@@ -214,7 +237,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			tree: Tree::default(),
 			styles: StyleSet::default(),
 			pending_styles: updates::PendingStyles::default(),
+			pending_assets: updates::PendingAssets::default(),
 			scripts: Scripts::default(),
+			recovery: recovery::Recovery::default(),
 			scene: Scene::default(),
 			overlays: Vec::new(),
 			covered: Default::default(),
@@ -227,7 +252,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			measures: Default::default(),
 			image_results: Default::default(),
 			dirty: true,
+			repaint: true,
+			spare_commands: Vec::new(),
 			scrolled: false,
+			semantics_at: None,
+			semantics_limit: None,
+			semantics_focus: None,
+			layers: Default::default(),
 			native: None,
 			background: false,
 			js_wake: None,
@@ -249,6 +280,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			svg_cache: HashMap::new(),
 			log_limit: Default::default(),
 		};
+
+		Self::configure_script(&mut engine);
+		engine.settle();
+		engine
+	}
+
+	/// 初回も強制終了からの復旧時も、モジュールの評価前にホストと表示環境を伝える。
+	fn configure_script(engine: &mut Self) {
 		let (storage, files) = engine.platform.storage().map_or((false, false), |s| {
 			(s.supports_settings(), s.supports_files())
 		});
@@ -257,8 +296,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let services = engine.platform.service_support();
 		let media = engine.platform.media_support();
 		let dialogs = engine.platform.dialog_support();
+		// Windows の暦など、標準寸法を調べるために実物を作る部品もある。
+		// SDK への通知と色の判定には同じ一度の問い合わせ結果を使う。
+		let controls = engine.platform.controls();
 		let host = json!({
 			"name": engine.platform.name(), "locale": engine.platform.locale(), "storage": storage, "files": files,
+			"motionEnd": true,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
@@ -283,20 +326,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
 			"native": services.native,
-			"controls": engine.platform.controls().iter().map(|control| (control_key(control), json!({
+			"controls": controls.iter().map(|control| (control_key(control), json!({
 				"width": control.width, "height": control.height, "options": control.options,
 			}))).collect::<serde_json::Map<_, _>>(),
 		});
 
-		engine.tintable = (engine.platform.controls().iter())
+		engine.tintable = controls
+			.into_iter()
 			.filter(|control| control.options.contains(&"tint"))
 			.map(|control| (control.kind, control.variant))
 			.collect();
 		engine.styles.set_platform(engine.platform.name());
 		engine.emit(0, "hostInfo", host);
-		engine.emit(0, "viewport", viewport_payload(&viewport));
-		engine.settle();
-		engine
+		engine.emit(0, "viewport", viewport_payload(&engine.viewport));
 	}
 
 	/// ホストが渡した値を変更できる形で返す。
@@ -347,6 +389,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 作り直せるものを捨てる。画面に見せているものは残す。
 	fn release_caches(&mut self) {
+		self.release_layer();
 		self.remote_images.forget();
 		// 表示中の `svg` 要素が使っている結果だけを残す。
 		self.svg_cache
@@ -356,6 +399,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.retain(|_, (_, image)| image.strong_count() != 0);
 		self.file_vectors.shrink_to_fit();
 		self.scene.commands.shrink_to_fit();
+		self.spare_commands = Vec::new();
 		self.tree.release_spare_memory();
 		self.image_results.shrink_to_fit();
 		self.commands.shrink_to_fit();
@@ -368,6 +412,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.viewport = viewport;
+		// 描画面の大きさや向きが変わると、ホストの持つ画素は使えない。
+		self.repaint = true;
 		self.sync_font_faces();
 		self.tree.needs_layout = true;
 		self.restyle_all();
@@ -388,12 +434,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if background != self.background {
 			self.background = background;
 
+			if background {
+				self.release_layer();
+			}
+
 			if background && let Err(error) = self.location.pause(&mut self.platform, &mut self.js)
 			{
 				self.report(&error, None);
 			}
 
 			self.media.set_background(&mut self.platform, background);
+
+			if !background {
+				self.retry_restart();
+			}
 
 			let kind = if background { "pause" } else { "resume" };
 
@@ -409,6 +463,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.requested_wake = None;
 		let now = self.platform.now();
 
+		if !self.background {
+			self.restart_if_due(now);
+			self.tree.start_delayed_motion(now);
+		}
+
 		if self.js_wake.is_some_and(|at| at <= now) && !self.background {
 			self.run_script("tick", now);
 		}
@@ -422,11 +481,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.input_wake(now);
+
+		// 移動が止まるか更新期限が来たら、もう1回描いてホストに読み上げ情報を作り直させる。
+		if !self.background && self.semantics_at.is_some_and(|at| at <= now) {
+			self.semantics_at = None;
+			self.dirty = true;
+		}
+
 		self.collect_and_report(false);
 	}
 
 	/// JSの処理を動かす。
 	fn run_script(&mut self, function: &str, now: Time) {
+		if self.js.needs_restart() {
+			return;
+		}
+
 		if let Err(error) = script::advance(&mut self.js, function, now) {
 			self.report(&error, None);
 		}
@@ -472,6 +542,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let mut gesture = Gesture::new(pressed);
 
 		for _ in 0..MAX_DRAINS {
+			if self.js.needs_restart() {
+				break;
+			}
+
 			let (output, failures) = match self.scripts.drain(&mut self.js) {
 				Ok(result) => result,
 				Err(error) => {
@@ -493,17 +567,27 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				}
 			}
 
+			self.prepare_tree(&output.ops);
+
 			if self.tree.nodes.is_empty() {
 				self.tree.nodes.reserve(script::initial_nodes(&output.ops));
 			}
 
 			for op in output.ops {
 				self.apply_op(&op, &mut gesture);
+
+				if self.js.needs_restart() {
+					break;
+				}
 			}
 
 			if idle {
 				break;
 			}
+		}
+
+		if self.js.needs_restart() {
+			self.stop_script();
 		}
 
 		errors
@@ -521,6 +605,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		self.tree.visual_only = false;
 		self.dirty = true;
 
 		match (kind, text(2)) {
@@ -617,18 +702,38 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.platform.send(EngineMessage::Error(error));
 	}
 
-	/// 描く必要があるかを返す。背面にいる間は描かない。
-	fn needs_frame(&self) -> bool {
-		!self.background
-			&& (self.dirty
-				|| self.js_frame
-				|| self.tree.needs_layout
-				|| !self.tree.restyle.is_empty()
-				|| !self.tree.moving.is_empty()
-				|| self.input.scrolling.is_moving()
-				|| self.input.auto_scroll.is_some()
-				|| self.measures.is_pending()
-				|| !self.commands.is_empty())
+	/// 次の描画か JS の呼び出しが要るかを返す。背面にいる間はどちらも休む。
+	pub(crate) fn needs_frame(&self) -> bool {
+		!self.background && (self.js_frame || self.needs_paint())
+	}
+
+	/// JS の呼び出しとは別に、配置や描画の更新が残っているかを返す。
+	fn needs_paint(&self) -> bool {
+		self.dirty
+			|| self.has_layer_move()
+			|| self.tree.needs_layout
+			|| !self.tree.restyle.is_empty()
+			|| !self.tree.moving.is_empty()
+			|| self.input.scrolling.is_moving()
+			|| self.input.auto_scroll.is_some()
+			|| self.measures.is_pending()
+			|| self.tree.motion_events.is_pending()
+			|| !self.commands.is_empty()
+	}
+
+	/// 始まるのを待っている CSS の動きがあるかを返す。待つ間は描画を頼まないので、
+	/// 動きの終わりまで進めたいホストが使う。
+	pub fn has_delayed_motion(&self) -> bool {
+		self.tree.next_motion().is_some()
+	}
+
+	/// 文字入力やスクロールの後処理、画面切り替えがあるときは表示を省かない。
+	fn can_reuse_frame(&self) -> bool {
+		!self.needs_paint()
+			&& !self.scrolled
+			&& self.image_results.is_empty()
+			&& self.focused_input().is_none()
+			&& self.tree.transition.is_none()
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -657,7 +762,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.storage_wake = crate::storage::next_wake(&mut self.platform, self.storage_wake);
 		let storage_wake = self.storage_wake.filter(|_| !self.background);
-		let wakes = [js_wake, self.input.next_wake(), storage_wake];
+		let semantics_wake = self.semantics_at.filter(|_| !self.background);
+		let motion_wake = self.tree.next_motion().filter(|_| !self.background);
+		let restart_wake = self.recovery.next_wake().filter(|_| !self.background);
+		let wakes = [
+			js_wake,
+			self.input.next_wake(),
+			storage_wake,
+			semantics_wake,
+			motion_wake,
+			restart_wake,
+		];
 		let wake = wakes.into_iter().flatten().reduce(f64::min);
 
 		if wake != self.requested_wake {
@@ -668,11 +783,30 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 最新の画面を返す。変わったものがなければ前と同じ結果を返す。
 	pub fn frame(&mut self) -> &Scene {
+		self.frame_for_display();
+		&self.scene
+	}
+
+	/// ホストに渡す画面を更新する。JS の時計だけを進め、見た目に変更がなければ
+	/// `None` を返す。ホストは直前の画素を保ち、次の描画依頼や通信の処理は続ける。
+	pub fn frame_for_display(&mut self) -> Option<&Scene> {
 		if !self.needs_frame() {
-			return &self.scene;
+			// ウィンドウが再び現れたときなど、ホストからの描き直しには応じる。
+			self.tree.visual_only = false;
+			self.repaint = true;
+			return Some(&self.scene);
 		}
 
-		self.snapshot_frame()
+		self.advance_frame(true).then_some(&self.scene)
+	}
+
+	/// 前に呼んでから画素の変わりうる更新があったかを返し、記録を消す。
+	///
+	/// 偽なら、画面の命令も使う画像も前と同じなので、描画と表示を省いてよい。描き損ねたら
+	/// [`Self::invalidate`] で戻す。ホストが画素を失ったか、OS が描き直しを求めたときは、
+	/// この結果によらず描く。読み上げ情報と重ねる部品は、画素が同じでも変わることがある。
+	pub fn take_repaint(&mut self) -> bool {
+		std::mem::take(&mut self.repaint)
 	}
 
 	/// OS に任せる画面の移り変わりを受け取る。`push`、`pop`、`present`、`dismiss` で始まる。
@@ -686,8 +820,51 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		std::mem::take(&mut self.scrolled)
 	}
 
+	/// 各描画の直後に、直前の読み上げ情報を維持できるかを返す。
+	/// スクロールとフォーカスの変化を取り出す前に調べる。
+	pub fn keeps_semantics(&self) -> bool {
+		self.tree.visual_only
+			&& !self.scrolled
+			&& self.semantics_focus == self.tree.interaction.focus
+	}
+
+	/// 通常のスクロールだけなら、読み上げ位置の更新を待てる。
+	/// 部品が操作を引き受けた間は、指に追従する行と周りの行が別々に動くので待たない。
+	/// 独自のタイマーを使う Web と、それ以外のホストで同じ判断をする。
+	pub fn scrolled_without_focus_change(&mut self) -> bool {
+		let focus = self.tree.interaction.focus;
+		let previous = std::mem::replace(&mut self.semantics_focus, focus);
+
+		self.take_scrolled() && focus == previous && !self.input.holds_pointer()
+	}
+
+	/// 描画直後の読み上げ情報の作り直しを、移動が止まるか期限が来るまで後回しにする。
+	pub fn defer_semantics(&mut self) -> bool {
+		let now = self.platform.now();
+
+		if !self.scrolled_without_focus_change()
+			|| self.semantics_limit.is_some_and(|limit| now >= limit)
+		{
+			self.semantics_limit = None;
+
+			if self.semantics_at.take().is_some() {
+				self.settle();
+			}
+
+			return false;
+		}
+
+		let limit = *self.semantics_limit.get_or_insert(now + SEMANTICS_LIMIT);
+
+		self.semantics_at = Some((now + SEMANTICS_QUIET).min(limit));
+		self.settle();
+		true
+	}
+
 	/// 見た目に変化がなくても、次の画面を描き直す。
+	/// 同じ番号の画像の中身だけを差し替えたホストも、これを呼ぶ。
 	pub fn invalidate(&mut self) {
+		self.repaint = true;
 		self.dirty = true;
 	}
 
@@ -709,16 +886,48 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 支援技術や開発時の明示的な変更を1枚に反映する。
 	/// 背面では JS のフレーム処理や慣性スクロールを進めず、次の描画も予約しない。
 	pub fn snapshot_frame(&mut self) -> &Scene {
+		self.advance_frame(false);
+		&self.scene
+	}
+
+	/// 時刻を進め、表示を更新する。明示的な撮影では必ず命令を作り直す。
+	fn advance_frame(&mut self, reuse: bool) -> bool {
 		let now = self.platform.now();
+
+		self.tree.start_delayed_motion(now);
+
+		// アニメーションだけで始まった描画でも、途中でアプリの更新や配置があれば取り消す。
+		self.tree.visual_only = !self.tree.moving.is_empty()
+			&& self.no_other_updates()
+			&& !self.input.scrolling.is_moving()
+			&& self.input.auto_scroll.is_none()
+			&& !self.has_layer_move()
+			&& !self.scrolled;
 
 		if !self.background {
 			if self.js_frame {
+				let idle = reuse && self.can_reuse_frame();
+
 				self.run_script("frame", now);
 				self.collect_and_report(false);
+
+				// 状態を変更しなかった requestAnimationFrame のたびに、画面全体を
+				// 描き直さない。次のコールバックとタイマーは通常どおり予約する。
+				if idle && self.can_reuse_frame() {
+					self.settle();
+					return false;
+				}
 			}
 
 			self.advance_scroll(now);
 			self.auto_scroll(now);
+		}
+
+		// スクロール位置だけが変わったなら、命令は前のままにして、描いた中身をずらす。
+		if self.move_layer() {
+			self.repaint = true;
+			self.settle();
+			return true;
 		}
 
 		self.update_layout(now);
@@ -738,11 +947,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.update_layout(now);
 		}
 
-		// 前の画面の領域を使い回し、描くたびに確保し直さない。
-		let mut commands = std::mem::take(&mut self.scene.commands);
+		self.sync_blink(now);
 
-		commands.clear();
-
+		// 2 つ前の画面の領域を使い回し、描くたびに確保し直さない。
+		let commands = std::mem::take(&mut self.spare_commands);
 		let mut painted = self.paint(now, commands);
 
 		// 隠れ方が変わった操作部品は、OS の部品と Ruvo の絵を入れ替えて描き直す。
@@ -763,9 +971,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			..
 		} = painted;
 
-		self.front = front;
-
-		self.top = Scene {
+		let top = Scene {
 			size: scene.size,
 			scale: scene.scale,
 			// 何も描かない所は、下のガラスと描画面が見えるように透かす。
@@ -777,11 +983,32 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			},
 			commands: top,
 		};
-		self.scene = scene;
+
+		self.replace_scene(scene, top, front);
 		self.update_overlays(overlays);
 		self.dirty = false;
+
+		// 背面での明示的な撮影中に終わった動きも、復帰時の最初の描画で伝える。
+		if !self.background {
+			self.emit_motion_events();
+		}
+
 		self.settle();
-		&self.scene
+		true
+	}
+
+	/// 作った命令を前の画面と入れ替え、画素が変わりうるかを記録する。
+	fn replace_scene(&mut self, scene: Scene, top: Scene, front: Option<ruvo_platform::Front>) {
+		// 画面の移り変わりでは、命令が同じでもホストが移る前後の画像を用意する。
+		self.repaint |= self.tree.transition.is_some()
+			|| self.scene != scene
+			|| self.top != top
+			|| self.front != front;
+		self.front = front;
+		self.top = top;
+		self.spare_commands = std::mem::replace(&mut self.scene, scene).commands;
+		// 古い命令が使う文字や画像は、次の描画を待たずに手放す。
+		self.spare_commands.clear();
 	}
 
 	/// 今の要素から描画命令を作る。`commands` は使い回す領域。
@@ -800,6 +1027,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			tree: &self.tree,
 			text: &mut self.text,
 			viewport: &self.viewport,
+			bounds: Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height),
 			caret_visible: self.input.caret_visible(now),
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),
@@ -905,11 +1133,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// スタイルと配置を最新にする。
 	pub(crate) fn update_layout(&mut self, now: Time) {
 		// 次の入力の当たり判定が描画より先にスタイルを消費しても、描画の必要性を残す。
+		self.tree.start_delayed_motion(now);
 		let changed =
 			self.tree.needs_layout || !self.tree.restyle.is_empty() || !self.tree.moving.is_empty();
 
 		self.dirty |= changed;
 		self.tree.revealed.clear();
+		let reordered = std::mem::take(&mut self.tree.reordering);
+		let positions = self.reorder_positions(&reordered);
 
 		let mut restyler = Restyler {
 			tree: &mut self.tree,
@@ -924,11 +1155,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.update_svgs();
 
 		if self.tree.needs_layout {
-			let anchors = measure::anchors(&self.tree);
+			self.tree.visual_only = false;
+			let anchors = measure::anchors(&self.tree, &reordered);
 			let pages = crate::scroll::paged(&self.tree);
 
 			layout(&mut self.tree, &mut self.text, &self.viewport);
 			self.apply_containers(now);
+			self.settle_rows(positions, now);
 			overflow::update(&mut self.tree);
 			self.restore_anchors(anchors);
 			let moved = self.keep_pages(pages);
@@ -936,7 +1169,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.measures.note_scrolls(moved);
 			self.clamp_scroll();
 			self.measure_rows();
-		} else if changed && overflow::update(&mut self.tree) {
+		} else if self.tree.needs_overflow && overflow::update(&mut self.tree) {
 			// 変形が変わると、配置が同じでもスクロールできる範囲が変わる。
 			self.clamp_scroll();
 		}

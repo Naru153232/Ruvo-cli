@@ -48,7 +48,7 @@ pub enum Opened {
 /// 開いている表示と、順番を待つ依頼。
 #[derive(Default)]
 pub struct Dialogs {
-	waiting: VecDeque<DialogRequest>,
+	waiting: VecDeque<Box<DialogRequest>>,
 	/// 開いている表示の番号と種類。
 	current: Option<(u32, Opened)>,
 	/// 開いている表示を、答えずに閉じるよう頼まれたか。

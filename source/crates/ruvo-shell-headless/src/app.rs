@@ -9,15 +9,19 @@ use ruvo_engine::Engine;
 use ruvo_js_quickjs::QuickJsEngine;
 use ruvo_platform::{
 	Event, Modifiers, Platform, Point, PointerButton, PointerEvent, PointerKind, PointerPhase,
-	Time, Viewport,
+	Time, Viewport, msg,
 };
 use ruvo_protocol::EngineMessage;
-use ruvo_render_cpu::CpuRenderer;
+use ruvo_render_cpu::{CpuRenderer, Frame};
 use ruvo_text_parley::ParleyText;
 
 use crate::Result;
 use crate::host::{HeadlessPlatform, Requests};
-use crate::picture::write_png;
+use crate::picture::{read_again, write_png};
+
+#[cfg(test)]
+#[path = "app/scroll_tests.rs"]
+mod scroll_tests;
 
 /// 描画の間隔。
 const FRAME: Duration = Duration::from_millis(16);
@@ -45,11 +49,14 @@ impl App {
 		let platform = HeadlessPlatform::new(requests.clone());
 		let js = QuickJsEngine::new().map_err(|error| error.message)?;
 		let engine = Engine::new(platform, js, ParleyText::new(), viewport);
+		let mut renderer = CpuRenderer::new();
+
+		renderer.set_decoder(Rc::new(read_again));
 
 		Ok(Self {
 			engine: engine.map_err(|error| error.message)?,
 			requests,
-			renderer: CpuRenderer::new(),
+			renderer,
 			output: std::env::var_os("RUVO_HEADLESS_OUT").map(PathBuf::from),
 			last_frame: Instant::now(),
 		})
@@ -92,15 +99,7 @@ impl App {
 
 		let images = std::mem::take(&mut self.requests.borrow_mut().images);
 
-		for (id, result) in images {
-			let result = result.map(|pixels| {
-				let size = pixels.size();
-
-				self.renderer
-					.set_image(id, pixels.width, pixels.height, pixels.data);
-				size
-			});
-
+		for (id, result) in images.install(&mut self.renderer, || msg!("image.pass").to_owned()) {
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 
@@ -116,24 +115,29 @@ impl App {
 	}
 
 	/// 描いて、保存先があれば画像にする。
-	fn draw(&mut self) -> Result<()> {
+	fn draw(&mut self) -> Result<Frame<'_>> {
 		self.last_frame = Instant::now();
-		let frame = self.renderer.draw(self.engine.frame());
+		self.engine.enable_scroll_layer();
+		self.engine.frame();
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		let frame = self.renderer.draw(self.engine.last_frame());
 
 		if let Some(path) = &self.output {
 			write_png(path, frame.width, frame.height, frame.pixels)?;
 		}
 
-		Ok(())
+		Ok(frame)
 	}
 
 	/// 動きが終わるまで時計を進めて描く。
 	pub fn finish_motion(&mut self) -> Result<()> {
 		for _ in 0..MAX_FRAMES {
 			self.advance(FRAME)?;
+			let waits = self.engine.has_delayed_motion();
 			let requests = self.requests.borrow();
 
-			if !requests.frame && requests.images.is_empty() {
+			if !waits && !requests.frame && requests.images.is_empty() {
 				break;
 			}
 		}

@@ -4,7 +4,7 @@
 //! - マウスの位置、ボタン、スクロールの受け渡し
 //! - 物理キーと、AppKit の編集の仕組みへの振り分け
 
-use objc2::DefinedClass;
+use objc2::{DefinedClass, Message};
 use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventPhase, NSEventSubtype, NSEventType};
 use objc2_foundation::{NSArray, NSPointInRect};
 use ruvo_platform::{
@@ -53,7 +53,7 @@ impl HostView {
 			..self.pointer_event(event, PointerPhase::Up)
 		};
 
-		self.drive(|host| host.engine.handle(Event::Pointer(pointer)));
+		self.drive(move |host| host.engine.handle(Event::Pointer(pointer)));
 		// 外で離した場合、押している間に見送った「外へ出た」をここで伝える。
 		let point = self.convertPoint_fromView(event.locationInWindow(), None);
 
@@ -70,7 +70,7 @@ impl HostView {
 		};
 		let point = self.convertPoint_fromView(window.mouseLocationOutsideOfEventStream(), None);
 
-		self.drive(|host| {
+		self.drive(move |host| {
 			host.engine.handle(Event::Pointer(PointerEvent {
 				id: MOUSE,
 				kind: PointerKind::Mouse,
@@ -88,7 +88,7 @@ impl HostView {
 	pub fn pointer(&self, event: &NSEvent, phase: PointerPhase) {
 		let pointer = self.pointer_event(event, phase);
 
-		self.drive(|host| host.engine.handle(Event::Pointer(pointer)));
+		self.drive(move |host| host.engine.handle(Event::Pointer(pointer)));
 	}
 
 	/// マウスのイベントを Engine の形にする。
@@ -129,7 +129,7 @@ impl HostView {
 			rotation,
 		};
 
-		self.drive(|host| host.engine.handle(Event::Gesture(gesture)));
+		self.drive(move |host| host.engine.handle(Event::Gesture(gesture)));
 	}
 
 	/// スクロールを渡す。
@@ -159,7 +159,7 @@ impl HostView {
 
 	/// トラックパッドの操作の区切りを渡す。
 	fn wheel_phase(&self, phase: WheelPhase) {
-		self.drive(|host| host.engine.handle(Event::WheelPhase(phase)));
+		self.drive(move |host| host.engine.handle(Event::WheelPhase(phase)));
 	}
 
 	/// スクロールの移動量を渡す。
@@ -183,7 +183,7 @@ impl HostView {
 			delta_y,
 		};
 
-		self.drive(|host| host.engine.handle(Event::Wheel(wheel)));
+		self.drive(move |host| host.engine.handle(Event::Wheel(wheel)));
 	}
 
 	/// Command との組み合わせを、メニューより先に Engine へ渡す。アプリが使ったかを返す。
@@ -192,29 +192,58 @@ impl HostView {
 			return false;
 		}
 
+		// ほかの処理の途中では、使われたかをその場で答えられない。メニューに任せ、メニューも
+		// 使わなければ、keyDown: に届いたところで列に入れる。
+		if self.ivars().events.busy() {
+			return false;
+		}
+
 		// 使われなければ、同じイベントが keyDown: にも届くことがある。
 		self.ivars().sent_key.set(event.timestamp());
-		self.send_key_down(event)
+		let event = event.retain();
+
+		self.in_order(move |view| view.send_key_down(&event)) == Some(true)
 	}
 
 	/// 押したキーを、アプリ、IME と編集の順に渡す。
+	///
+	/// IME は文字の位置や選択範囲をその場で読み返すので、Engine の処理が終わってから渡す。
+	/// ほかの処理の途中で届いたキーは、アプリに順番どおりに渡し、IME へは次の番に渡す。
 	pub fn press_key(&self, event: &NSEvent) {
+		let key = event.retain();
+
+		if self.ivars().events.busy() {
+			self.in_order(move |view| {
+				if view.offer_key(&key) {
+					view.timer(0.0, move |view| view.interpret_key(&key));
+				}
+			});
+		} else if self.in_order(move |view| view.offer_key(&key)) == Some(true) {
+			self.interpret_key(event);
+		}
+	}
+
+	/// 押したキーをアプリに渡し、IME と編集にも渡すかを返す。`in_order` の中だけで呼ぶ。
+	fn offer_key(&self, event: &NSEvent) -> bool {
 		// 変換中のキーは IME のものである。確定の Enter などをアプリに見せない。
 		if !self.is_composing() {
 			let sent = self.ivars().sent_key.get() == event.timestamp();
 
 			if !sent && self.send_key_down(event) {
-				return;
+				return false;
 			}
 		}
 
 		// アプリの処理で編集中の欄が変わることがあるので、ここで調べる。
-		if self.ivars().input.get().is_some() {
-			self.interpretKeyEvents(&NSArray::from_slice(&[event]));
-		}
+		self.ivars().input.get().is_some()
 	}
 
-	/// 押したキーを Engine に渡し、使われたかを返す。
+	/// キーを IME と、AppKit の編集の割り当てに渡す。
+	fn interpret_key(&self, event: &NSEvent) {
+		self.interpretKeyEvents(&NSArray::from_slice(&[event]));
+	}
+
+	/// 押したキーを Engine に渡し、使われたかを返す。`in_order` の中だけで呼ぶ。
 	fn send_key_down(&self, event: &NSEvent) -> bool {
 		let modifiers = modifiers(event);
 		// Control や Command を押していると、characters は制御文字などになる。
@@ -231,7 +260,7 @@ impl HostView {
 			modifiers,
 		);
 
-		self.drive(|host| host.engine.handle(Event::Key(key)))
+		self.drive_now(|host| host.engine.handle(Event::Key(key)))
 			.unwrap_or(false)
 	}
 
@@ -265,8 +294,8 @@ impl HostView {
 	}
 
 	/// キーのイベントを順に渡す。
-	fn send_keys(&self, keys: impl IntoIterator<Item = KeyEvent>) {
-		self.drive(|host| {
+	fn send_keys(&self, keys: impl IntoIterator<Item = KeyEvent> + 'static) {
+		self.drive(move |host| {
 			for key in keys {
 				host.engine.handle(Event::Key(key));
 			}

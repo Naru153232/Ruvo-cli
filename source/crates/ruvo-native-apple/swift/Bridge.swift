@@ -368,6 +368,14 @@ final class HeldEvents {
 protocol ViewBox: AnyObject {
 	/// 届いた JSON を部品に渡し、表示するビューを返す。
 	@MainActor func update(_ data: Data) -> AnyObject?
+
+	/// 一時的な非表示ではなく、Rust が部品を破棄するときに後始末する。
+	@MainActor func dispose()
+}
+
+extension ViewBox {
+	/// 親の管理する資源がない部品は、所有している参照の解放だけでよい。
+	@MainActor func dispose() {}
 }
 
 /// 部品を作る。Rust はメインスレッドから呼ぶ。返した値は ruvo_view_release で解放する。
@@ -396,9 +404,14 @@ public func ruvoViewUpdate(
 	return Unmanaged.passUnretained(view).toOpaque()
 }
 
+/// 作成したメインスレッドで親から外し、作成時に保持した参照を一度だけ解放する。
 @_cdecl("ruvo_view_release")
 public func ruvoViewRelease(_ box: UnsafeMutableRawPointer) {
-	Unmanaged<AnyObject>.fromOpaque(box).release()
+	MainActor.assumeIsolated {
+		let object = Unmanaged<AnyObject>.fromOpaque(box).takeRetainedValue()
+
+		(object as? ViewBox)?.dispose()
+	}
 }
 
 /// 組み込んだ機能の名前を JSON の配列で返す。解放しない。

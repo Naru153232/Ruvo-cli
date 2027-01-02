@@ -2,14 +2,17 @@
 
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{
-	Expression, ImportDeclaration, ImportDeclarationSpecifier, ModuleExportName,
-	ObjectPropertyKind, PropertyKey, Statement,
+	Comment, Expression, ImportDeclaration, ImportDeclarationSpecifier, ModuleExportName,
+	ObjectExpression, ObjectPropertyKind, PropertyKey, Statement,
 };
 use oxc::parser::Parser;
 use oxc::span::{GetSpan, SourceType};
 use serde_json::{Map, Value};
 
 use crate::{Diagnostics, diagnostics};
+
+mod migrate;
+pub use migrate::migrate_config;
 
 pub const CONFIG_FILE: &str = "ruvo.config.ts";
 pub const MAX_CONFIG_BYTES: usize = 64 * 1024;
@@ -27,6 +30,14 @@ fn config_import(import: &ImportDeclaration) -> bool {
 
 /// export default のオブジェクト、または defineConfig の唯一の引数を取り出す。
 pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
+	with_config(source, |value, _, _| value)
+}
+
+/// 構文検査もリテラル検査も通った設定だけを、読み取りと移行の双方に渡す。
+fn with_config<T>(
+	source: &str,
+	read: impl FnOnce(Value, &ObjectExpression<'_>, &[Comment]) -> T,
+) -> Result<T, Diagnostics> {
 	let reader = Reader(source);
 
 	if source.len() > MAX_CONFIG_BYTES {
@@ -74,7 +85,11 @@ pub fn parse_config(source: &str) -> Result<Value, Diagnostics> {
 	};
 
 	match object {
-		Some(expr @ Expression::ObjectExpression(_)) => reader.literal(expr, 0),
+		Some(expr @ Expression::ObjectExpression(object)) => {
+			let value = reader.literal(expr, 0)?;
+
+			Ok(read(value, object, &parsed.program.comments))
+		}
 		_ => Err(reader.error(
 			export.declaration.span().start,
 			"The configuration must be an object",

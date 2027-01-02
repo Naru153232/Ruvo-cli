@@ -1,10 +1,12 @@
 //! 保存ファイルの形式。先頭の 3 行で形式、コンパイラの版、本体の検査値を示し、
 //! 本体は「バイト数、改行、内容、改行」の並びにして、エスケープなしで読み書きする。
 
+use crate::barrel::Unsplit;
 use crate::script::{Import, Script};
+use crate::ui::Analysis;
 use crate::{UiCounts, WidgetDefinition};
 
-const MAGIC: &str = "ruvo-compiler-cache 3";
+const MAGIC: &str = "ruvo-compiler-cache 5";
 
 /// 変換結果を決める入力。保存した値と完全に一致したときだけ再利用する。
 pub(super) struct Input<'a> {
@@ -52,7 +54,9 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 	field(&mut body, &script.code);
 	field(&mut body, if script.map.is_some() { "1" } else { "0" });
 	field(&mut body, script.map.as_deref().unwrap_or_default());
-	let ui = script.ui.map_or(String::new(), |ui| {
+	let ui = script.ui.as_ref().map_or(String::new(), |analysis| {
+		let ui = analysis.counts;
+
 		format!(
 			"{},{},{}",
 			ui.static_elements, ui.dynamic_elements, ui.static_leaves
@@ -60,6 +64,16 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 	});
 
 	field(&mut body, &ui);
+
+	if let Some(analysis) = &script.ui {
+		let components = if analysis.components.is_empty() {
+			String::new()
+		} else {
+			serde_json::to_string(&analysis.components).expect("component names and positions")
+		};
+
+		field(&mut body, &components);
+	}
 	field(&mut body, &script.imports.len().to_string());
 
 	for import in &script.imports {
@@ -68,6 +82,18 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 		field(&mut body, if import.exported.is_some() { "1" } else { "0" });
 
 		if let Some(name) = &import.exported {
+			field(&mut body, name);
+		}
+	}
+
+	field(&mut body, &script.unsplit.len().to_string());
+
+	for group in &script.unsplit {
+		field(&mut body, &group.id);
+		field(&mut body, if group.namespace { "1" } else { "0" });
+		field(&mut body, &group.names.len().to_string());
+
+		for name in &group.names {
 			field(&mut body, name);
 		}
 	}
@@ -115,6 +141,41 @@ impl<'a> Reader<'a> {
 
 		self.rest = &rest[1..];
 		std::str::from_utf8(value).ok()
+	}
+
+	/// 分割しなかった公開名の記録。件数が残りのバイト数に収まることを確かめる。
+	fn unsplit(&mut self) -> Option<Vec<Unsplit>> {
+		let count: usize = self.field()?.parse().ok()?;
+
+		if count > self.rest.len() / 11 {
+			return None;
+		}
+
+		let mut groups = Vec::with_capacity(count);
+
+		for _ in 0..count {
+			let id = self.field()?.to_string();
+			let namespace = self.flag()?;
+			let count: usize = self.field()?.parse().ok()?;
+
+			if count == 0 || count > self.rest.len() / 3 {
+				return None;
+			}
+
+			let mut names = Vec::with_capacity(count);
+
+			for _ in 0..count {
+				names.push(self.field()?.to_string());
+			}
+
+			groups.push(Unsplit {
+				id,
+				names,
+				namespace,
+			});
+		}
+
+		Some(groups)
 	}
 
 	/// "1" か "0" の項目を読む。
@@ -167,7 +228,17 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 	let code = reader.field()?.to_string();
 	let has_map = reader.flag()?;
 	let map = reader.field()?;
-	let ui = ui(reader.field()?)?;
+	let ui = match ui(reader.field()?)? {
+		Some(counts) => {
+			let components = match reader.field()? {
+				"" => Vec::new(),
+				text => serde_json::from_str(text).ok()?,
+			};
+
+			Some(Analysis { counts, components })
+		}
+		None => None,
+	};
 	let count: usize = reader.field()?.parse().ok()?;
 
 	// 指定子、解決先、公開名の有無で 1 件は 10 バイト以上。件数が壊れていれば確保せずに外す。
@@ -189,6 +260,7 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 		});
 	}
 
+	let unsplit = reader.unsplit()?;
 	let count: usize = reader.field()?.parse().ok()?;
 
 	// 1 件は 3 項目で 9 バイト以上になる。
@@ -214,6 +286,7 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 		uses_public_env: false,
 		ui,
 		widgets,
+		unsplit,
 		code,
 		map: has_map.then(|| map.to_string()),
 		imports,
@@ -235,10 +308,17 @@ mod tests {
 	fn parts() -> (String, Vec<u8>) {
 		let script = Script {
 			uses_public_env: false,
-			ui: Some(UiCounts {
-				static_elements: 1,
-				dynamic_elements: 2,
-				static_leaves: 3,
+			ui: Some(Analysis {
+				counts: UiCounts {
+					static_elements: 1,
+					dynamic_elements: 2,
+					static_leaves: 3,
+				},
+				components: vec![crate::ComponentUse {
+					component: crate::Component::Tabs,
+					line: 3,
+					column: 9,
+				}],
 			}),
 			code: "const a = 1;\n".to_string(),
 			map: Some("{}".to_string()),
@@ -246,6 +326,11 @@ mod tests {
 				specifier: "./b".to_string(),
 				id: "src/b.ts".to_string(),
 				exported: None,
+			}],
+			unsplit: vec![Unsplit {
+				id: "node_modules/items/index.js".to_string(),
+				namespace: true,
+				names: vec!["add".to_owned(), "all".to_owned()],
 			}],
 			widgets: vec![WidgetDefinition {
 				name: "today".to_string(),
@@ -286,11 +371,17 @@ mod tests {
 		assert_eq!(head, format!("{MAGIC}\n"));
 		assert_eq!(script.code, "const a = 1;\n");
 		assert_eq!(script.map.as_deref(), Some("{}"));
-		assert_eq!(script.ui.unwrap().static_leaves, 3);
+		let ui = script.ui.unwrap();
+
+		assert_eq!(ui.counts.static_leaves, 3);
+		assert_eq!(ui.components[0].component, crate::Component::Tabs);
+		assert_eq!((ui.components[0].line, ui.components[0].column), (3, 9));
 		assert_eq!(script.imports.len(), 1);
 		assert_eq!(script.imports[0].specifier, "./b");
 		assert_eq!(script.imports[0].id, "src/b.ts");
 		assert_eq!(script.imports[0].exported, None);
+		assert!(script.unsplit[0].namespace);
+		assert_eq!(script.unsplit[0].names, ["add", "all"]);
 		assert_eq!(script.widgets.len(), 1);
 		assert_eq!(script.widgets[0].name, "today");
 		assert_eq!(script.widgets[0].title, "今日");

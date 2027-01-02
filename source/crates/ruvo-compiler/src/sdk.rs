@@ -5,943 +5,260 @@ use std::sync::OnceLock;
 
 use crate::{Diagnostics, Module, script};
 
+mod imports;
+
+pub(crate) use imports::{missing_export, split_imports};
+
+/// 型検査で使うファイル名と、埋め込むファイル名を一度だけ指定する。
+macro_rules! source {
+	($id:literal, $dir:literal, $file:literal) => {
+		(
+			$id,
+			$file,
+			include_str!(concat!("../../../packages/ruvo/src/", $dir, $file)),
+		)
+	};
+}
+
 /// モジュール ID、型検査用のファイル名、埋め込んだ TS ソース。雛形と変換で共有する。
 pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
-	(
-		"ruvo",
-		"index.ts",
-		include_str!("../../../packages/ruvo/src/index.ts"),
-	),
-	(
-		"ruvo/core",
-		"core.ts",
-		include_str!("../../../packages/ruvo/src/core/core.ts"),
-	),
-	(
-		"ruvo/animation",
-		"animation.ts",
-		include_str!("../../../packages/ruvo/src/components/animation.ts"),
-	),
-	(
-		"ruvo/app",
-		"app.ts",
-		include_str!("../../../packages/ruvo/src/core/app.ts"),
-	),
-	(
-		"ruvo/native-event",
-		"native-event.ts",
-		include_str!("../../../packages/ruvo/src/core/native-event.ts"),
-	),
-	(
-		"ruvo/responder",
-		"responder.ts",
-		include_str!("../../../packages/ruvo/src/core/responder.ts"),
-	),
-	(
-		"ruvo/history",
-		"history.ts",
-		include_str!("../../../packages/ruvo/src/navigation/history.ts"),
-	),
-	(
-		"ruvo/navigation",
-		"navigation.ts",
-		include_str!("../../../packages/ruvo/src/navigation/navigation.ts"),
-	),
-	(
-		"ruvo/router",
-		"router.ts",
-		include_str!("../../../packages/ruvo/src/navigation/router.ts"),
-	),
-	(
-		"ruvo/restore",
-		"restore.ts",
-		include_str!("../../../packages/ruvo/src/navigation/restore.ts"),
-	),
-	(
-		"ruvo/routes",
-		"routes.ts",
-		include_str!("../../../packages/ruvo/src/navigation/routes.ts"),
-	),
-	(
-		"ruvo/native-stack",
-		"native-stack.ts",
-		include_str!("../../../packages/ruvo/src/navigation/native-stack.ts"),
-	),
-	(
-		"ruvo/operation",
-		"operation.ts",
-		include_str!("../../../packages/ruvo/src/core/operation.ts"),
-	),
-	(
-		"ruvo/storage-data",
-		"storage-data.ts",
-		include_str!("../../../packages/ruvo/src/data/storage-data.ts"),
-	),
-	(
-		"ruvo/deadline",
-		"deadline.ts",
-		include_str!("../../../packages/ruvo/src/core/deadline.ts"),
-	),
-	(
-		"ruvo/network",
-		"network.ts",
-		include_str!("../../../packages/ruvo/src/data/network.ts"),
-	),
-	(
-		"ruvo/network-data",
-		"network-data.ts",
-		include_str!("../../../packages/ruvo/src/data/network-data.ts"),
-	),
-	(
-		"ruvo/network-mock",
-		"network-mock.ts",
-		include_str!("../../../packages/ruvo/src/data/network-mock.ts"),
-	),
-	(
-		"ruvo/network-web",
-		"network-web.ts",
-		include_str!("../../../packages/ruvo/src/data/network-web.ts"),
-	),
-	(
-		"ruvo/websocket",
-		"websocket.ts",
-		include_str!("../../../packages/ruvo/src/data/websocket.ts"),
-	),
-	(
-		"ruvo/prompt",
-		"prompt.ts",
-		include_str!("../../../packages/ruvo/src/components/prompt.ts"),
-	),
-	(
-		"ruvo/secrets",
-		"secrets.ts",
-		include_str!("../../../packages/ruvo/src/data/secrets.ts"),
-	),
-	(
-		"ruvo/secret-data",
-		"secret-data.ts",
-		include_str!("../../../packages/ruvo/src/data/secret-data.ts"),
-	),
-	(
-		"ruvo/secret-mock",
-		"secret-mock.ts",
-		include_str!("../../../packages/ruvo/src/data/secret-mock.ts"),
-	),
-	(
-		"ruvo/biometrics",
-		"biometrics.ts",
-		include_str!("../../../packages/ruvo/src/device/biometrics.ts"),
-	),
-	(
-		"ruvo/biometric-data",
-		"biometric-data.ts",
-		include_str!("../../../packages/ruvo/src/device/biometric-data.ts"),
-	),
-	(
-		"ruvo/biometric-mock",
-		"biometric-mock.ts",
-		include_str!("../../../packages/ruvo/src/device/biometric-mock.ts"),
-	),
-	(
-		"ruvo/file-picker",
-		"file-picker.ts",
-		include_str!("../../../packages/ruvo/src/data/file-picker.ts"),
-	),
-	(
-		"ruvo/file-picker-data",
-		"file-picker-data.ts",
-		include_str!("../../../packages/ruvo/src/data/file-picker-data.ts"),
-	),
-	(
-		"ruvo/file-picker-mock",
-		"file-picker-mock.ts",
-		include_str!("../../../packages/ruvo/src/data/file-picker-mock.ts"),
-	),
-	(
-		"ruvo/share",
-		"share.ts",
-		include_str!("../../../packages/ruvo/src/data/share.ts"),
-	),
-	(
-		"ruvo/share-data",
-		"share-data.ts",
-		include_str!("../../../packages/ruvo/src/data/share-data.ts"),
-	),
-	(
-		"ruvo/share-mock",
-		"share-mock.ts",
-		include_str!("../../../packages/ruvo/src/data/share-mock.ts"),
-	),
-	(
-		"ruvo/device",
-		"device.ts",
-		include_str!("../../../packages/ruvo/src/device/device.ts"),
-	),
-	(
-		"ruvo/storage",
-		"storage.ts",
-		include_str!("../../../packages/ruvo/src/data/storage.ts"),
-	),
-	(
-		"ruvo/media",
-		"media.ts",
-		include_str!("../../../packages/ruvo/src/components/media.ts"),
-	),
-	(
-		"ruvo/audio",
-		"audio.ts",
-		include_str!("../../../packages/ruvo/src/components/audio.ts"),
-	),
-	(
-		"ruvo/video",
-		"video.ts",
-		include_str!("../../../packages/ruvo/src/components/video.ts"),
-	),
-	(
-		"ruvo/location",
-		"location.ts",
-		include_str!("../../../packages/ruvo/src/device/location.ts"),
-	),
-	(
-		"ruvo/location-data",
-		"location-data.ts",
-		include_str!("../../../packages/ruvo/src/device/location-data.ts"),
-	),
-	(
-		"ruvo/location-web",
-		"location-web.ts",
-		include_str!("../../../packages/ruvo/src/device/location-web.ts"),
-	),
-	(
-		"ruvo/location-mock",
-		"location-mock.ts",
-		include_str!("../../../packages/ruvo/src/device/location-mock.ts"),
-	),
-	(
-		"ruvo/camera",
-		"camera.ts",
-		include_str!("../../../packages/ruvo/src/device/camera.ts"),
-	),
-	(
-		"ruvo/camera-mock",
-		"camera-mock.ts",
-		include_str!("../../../packages/ruvo/src/device/camera-mock.ts"),
-	),
-	(
-		"ruvo/camera-size",
-		"camera-size.ts",
-		include_str!("../../../packages/ruvo/src/device/camera-size.ts"),
-	),
-	(
-		"ruvo/camera-web",
-		"camera-web.ts",
-		include_str!("../../../packages/ruvo/src/device/camera-web.ts"),
-	),
-	(
-		"ruvo/clipboard-mock",
-		"clipboard-mock.ts",
-		include_str!("../../../packages/ruvo/src/data/clipboard-mock.ts"),
-	),
-	(
-		"ruvo/clipboard",
-		"clipboard.ts",
-		include_str!("../../../packages/ruvo/src/data/clipboard.ts"),
-	),
-	(
-		"ruvo/environment",
-		"environment.ts",
-		include_str!("../../../packages/ruvo/src/core/environment.ts"),
-	),
-	(
-		"ruvo/haptics",
-		"haptics.ts",
-		include_str!("../../../packages/ruvo/src/device/haptics.ts"),
-	),
-	(
-		"ruvo/menu",
-		"menu.ts",
-		include_str!("../../../packages/ruvo/src/components/menu.ts"),
-	),
-	(
-		"ruvo/window",
-		"window.ts",
-		include_str!("../../../packages/ruvo/src/device/window.ts"),
-	),
-	(
-		"ruvo/settings",
-		"settings.ts",
-		include_str!("../../../packages/ruvo/src/device/settings.ts"),
-	),
-	(
-		"ruvo/screen",
-		"screen.ts",
-		include_str!("../../../packages/ruvo/src/device/screen.ts"),
-	),
-	(
-		"ruvo/notification-data",
-		"notification-data.ts",
-		include_str!("../../../packages/ruvo/src/device/notification-data.ts"),
-	),
-	(
-		"ruvo/notifications",
-		"notifications.ts",
-		include_str!("../../../packages/ruvo/src/device/notifications.ts"),
-	),
-	(
-		"ruvo/notification-mock",
-		"notification-mock.ts",
-		include_str!("../../../packages/ruvo/src/device/notification-mock.ts"),
-	),
-	(
-		"ruvo/widgets",
-		"widgets.ts",
-		include_str!("../../../packages/ruvo/src/device/widgets.ts"),
-	),
-	(
-		"ruvo/native",
-		"native.ts",
-		include_str!("../../../packages/ruvo/src/device/native.ts"),
-	),
-	(
-		"ruvo/contacts",
-		"contacts.ts",
-		include_str!("../../../packages/ruvo/src/device/contacts.ts"),
-	),
-	(
-		"ruvo/calendar",
-		"calendar.ts",
-		include_str!("../../../packages/ruvo/src/device/calendar.ts"),
-	),
-	(
-		"ruvo/photos",
-		"photos.ts",
-		include_str!("../../../packages/ruvo/src/device/photos.ts"),
-	),
-	(
-		"ruvo/photos-web",
-		"photos-web.ts",
-		include_str!("../../../packages/ruvo/src/device/photos-web.ts"),
-	),
-	(
-		"ruvo/motion",
-		"motion.ts",
-		include_str!("../../../packages/ruvo/src/device/motion.ts"),
-	),
-	(
-		"ruvo/live-activities",
-		"live-activities.ts",
-		include_str!("../../../packages/ruvo/src/device/live-activities.ts"),
-	),
-	(
-		"ruvo/purchases",
-		"purchases.ts",
-		include_str!("../../../packages/ruvo/src/device/purchases.ts"),
-	),
-	(
-		"ruvo/app-review",
-		"app-review.ts",
-		include_str!("../../../packages/ruvo/src/device/app-review.ts"),
-	),
-	(
-		"ruvo/system",
-		"system.ts",
-		include_str!("../../../packages/ruvo/src/device/system.ts"),
-	),
-	(
-		"ruvo/system-web",
-		"system-web.ts",
-		include_str!("../../../packages/ruvo/src/device/system-web.ts"),
-	),
-	(
-		"ruvo/events",
-		"events.ts",
-		include_str!("../../../packages/ruvo/src/device/events.ts"),
-	),
-	(
-		"ruvo/events-web",
-		"events-web.ts",
-		include_str!("../../../packages/ruvo/src/device/events-web.ts"),
-	),
-	(
-		"ruvo/bottom-tabs",
-		"bottom-tabs.ts",
-		include_str!("../../../packages/ruvo/src/components/bottom-tabs.ts"),
-	),
-	(
-		"ruvo/bottom-tab",
-		"bottom-tab.ts",
-		include_str!("../../../packages/ruvo/src/components/bottom-tab.ts"),
-	),
-	(
-		"ruvo/tab",
-		"tab.ts",
-		include_str!("../../../packages/ruvo/src/components/tab.ts"),
-	),
-	(
-		"ruvo/tab-items",
-		"tab-items.ts",
-		include_str!("../../../packages/ruvo/src/components/tab-items.ts"),
-	),
-	(
-		"ruvo/symbol-view",
-		"symbol-view.ts",
-		include_str!("../../../packages/ruvo/src/components/symbol-view.ts"),
-	),
-	(
-		"ruvo/web-view",
-		"web-view.ts",
-		include_str!("../../../packages/ruvo/src/components/web-view.ts"),
-	),
-	(
-		"ruvo/web-view-web",
-		"web-view-web.ts",
-		include_str!("../../../packages/ruvo/src/components/web-view-web.ts"),
-	),
-	(
-		"ruvo/map",
-		"map.ts",
-		include_str!("../../../packages/ruvo/src/components/map.ts"),
-	),
-	(
-		"ruvo/map-tiles",
-		"map-tiles.ts",
-		include_str!("../../../packages/ruvo/src/components/map-tiles.ts"),
-	),
-	(
-		"ruvo/pdf-view",
-		"pdf-view.ts",
-		include_str!("../../../packages/ruvo/src/components/pdf-view.ts"),
-	),
-	(
-		"ruvo/pdf-view-web",
-		"pdf-view-web.ts",
-		include_str!("../../../packages/ruvo/src/components/pdf-view-web.ts"),
-	),
-	(
-		"ruvo/document-data",
-		"document-data.ts",
-		include_str!("../../../packages/ruvo/src/data/document-data.ts"),
-	),
-	(
-		"ruvo/preview",
-		"preview.ts",
-		include_str!("../../../packages/ruvo/src/device/preview.ts"),
-	),
-	(
-		"ruvo/apple-sign-in",
-		"apple-sign-in.ts",
-		include_str!("../../../packages/ruvo/src/device/apple-sign-in.ts"),
-	),
-	(
-		"ruvo/glass-panel",
-		"glass-panel.ts",
-		include_str!("../../../packages/ruvo/src/components/glass-panel.ts"),
-	),
-	(
-		"ruvo/native-tabs",
-		"native-tabs.ts",
-		include_str!("../../../packages/ruvo/src/components/native-tabs.ts"),
-	),
-	(
-		"ruvo/windows",
-		"windows.ts",
-		include_str!("../../../packages/ruvo/src/device/windows.ts"),
-	),
-	(
-		"ruvo/windows-os",
-		"windows-os.ts",
-		include_str!("../../../packages/ruvo/src/device/windows-os.ts"),
-	),
-	(
-		"ruvo/mac-os",
-		"mac-os.ts",
-		include_str!("../../../packages/ruvo/src/device/mac-os.ts"),
-	),
-	(
-		"ruvo/testing",
-		"testing.ts",
-		include_str!("../../../packages/ruvo/src/testing.ts"),
-	),
-	(
-		"ruvo/background-tasks",
-		"background-tasks.ts",
-		include_str!("../../../packages/ruvo/src/device/background-tasks.ts"),
-	),
-	(
-		"ruvo/push",
-		"push.ts",
-		include_str!("../../../packages/ruvo/src/device/push.ts"),
-	),
-	(
-		"ruvo/file-data",
-		"file-data.ts",
-		include_str!("../../../packages/ruvo/src/data/file-data.ts"),
-	),
-	(
-		"ruvo/file-web",
-		"file-web.ts",
-		include_str!("../../../packages/ruvo/src/data/file-web.ts"),
-	),
-	(
-		"ruvo/files",
-		"files.ts",
-		include_str!("../../../packages/ruvo/src/data/files.ts"),
-	),
-	(
-		"ruvo/react",
-		"react.ts",
-		include_str!("../../../packages/ruvo/src/react.ts"),
-	),
-	(
-		"ruvo/solid",
-		"solid.ts",
-		include_str!("../../../packages/ruvo/src/solid.ts"),
-	),
-	(
-		"ruvo/solid-store",
-		"solid-store.ts",
-		include_str!("../../../packages/ruvo/src/solid-store.ts"),
-	),
-	(
-		"ruvo/react-native",
-		"react-native.ts",
-		include_str!("../../../packages/ruvo/src/compat/react-native.ts"),
-	),
-	(
-		"ruvo/rn-style",
-		"rn-style.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-style.ts"),
-	),
-	(
-		"ruvo/rn-api",
-		"rn-api.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-api.ts"),
-	),
-	(
-		"ruvo/rn-components",
-		"rn-components.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-components.ts"),
-	),
-	(
-		"ruvo/rn-controls",
-		"rn-controls.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-controls.ts"),
-	),
-	(
-		"ruvo/rn-scroll",
-		"rn-scroll.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-scroll.ts"),
-	),
-	(
-		"ruvo/rn-lists",
-		"rn-lists.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-lists.ts"),
-	),
-	(
-		"ruvo/rn-dialogs",
-		"rn-dialogs.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-dialogs.ts"),
-	),
-	(
-		"ruvo/rn-device",
-		"rn-device.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-device.ts"),
-	),
-	(
-		"ruvo/rn-animated",
-		"rn-animated.ts",
-		include_str!("../../../packages/ruvo/src/compat/rn-animated.ts"),
-	),
-	(
-		"ruvo/compat-safe-area",
-		"compat-safe-area.ts",
-		include_str!("../../../packages/ruvo/src/compat/compat-safe-area.ts"),
-	),
-	(
-		"ruvo/compat-svg",
-		"compat-svg.ts",
-		include_str!("../../../packages/ruvo/src/compat/compat-svg.ts"),
-	),
-	(
+	source!("ruvo", "", "index.ts"),
+	source!("ruvo/core", "core/", "core.ts"),
+	source!("ruvo/animation", "components/", "animation.ts"),
+	source!("ruvo/app", "core/", "app.ts"),
+	source!("ruvo/native-event", "core/", "native-event.ts"),
+	source!("ruvo/responder", "core/", "responder.ts"),
+	source!("ruvo/history", "navigation/", "history.ts"),
+	source!("ruvo/navigation", "navigation/", "navigation.ts"),
+	source!("ruvo/router", "navigation/", "router.ts"),
+	source!("ruvo/restore", "navigation/", "restore.ts"),
+	source!("ruvo/routes", "navigation/", "routes.ts"),
+	source!("ruvo/native-stack", "navigation/", "native-stack.ts"),
+	source!("ruvo/operation", "core/", "operation.ts"),
+	source!("ruvo/storage-data", "data/", "storage-data.ts"),
+	source!("ruvo/deadline", "core/", "deadline.ts"),
+	source!("ruvo/network", "data/", "network.ts"),
+	source!("ruvo/network-data", "data/", "network-data.ts"),
+	source!("ruvo/network-mock", "data/", "network-mock.ts"),
+	source!("ruvo/network-web", "data/", "network-web.ts"),
+	source!("ruvo/websocket", "data/", "websocket.ts"),
+	source!("ruvo/prompt", "components/", "prompt.ts"),
+	source!("ruvo/secrets", "data/", "secrets.ts"),
+	source!("ruvo/secret-data", "data/", "secret-data.ts"),
+	source!("ruvo/secret-mock", "data/", "secret-mock.ts"),
+	source!("ruvo/biometrics", "device/", "biometrics.ts"),
+	source!("ruvo/biometric-data", "device/", "biometric-data.ts"),
+	source!("ruvo/biometric-mock", "device/", "biometric-mock.ts"),
+	source!("ruvo/file-picker", "data/", "file-picker.ts"),
+	source!("ruvo/file-picker-data", "data/", "file-picker-data.ts"),
+	source!("ruvo/file-picker-mock", "data/", "file-picker-mock.ts"),
+	source!("ruvo/share", "data/", "share.ts"),
+	source!("ruvo/share-data", "data/", "share-data.ts"),
+	source!("ruvo/share-mock", "data/", "share-mock.ts"),
+	source!("ruvo/device", "device/", "device.ts"),
+	source!("ruvo/storage", "data/", "storage.ts"),
+	source!("ruvo/media", "components/", "media.ts"),
+	source!("ruvo/audio", "components/", "audio.ts"),
+	source!("ruvo/video", "components/", "video.ts"),
+	source!("ruvo/location", "device/", "location.ts"),
+	source!("ruvo/location-data", "device/", "location-data.ts"),
+	source!("ruvo/location-web", "device/", "location-web.ts"),
+	source!("ruvo/location-mock", "device/", "location-mock.ts"),
+	source!("ruvo/camera", "device/", "camera.ts"),
+	source!("ruvo/camera-mock", "device/", "camera-mock.ts"),
+	source!("ruvo/camera-size", "device/", "camera-size.ts"),
+	source!("ruvo/camera-web", "device/", "camera-web.ts"),
+	source!("ruvo/clipboard-mock", "data/", "clipboard-mock.ts"),
+	source!("ruvo/clipboard", "data/", "clipboard.ts"),
+	source!("ruvo/environment", "core/", "environment.ts"),
+	source!("ruvo/haptics", "device/", "haptics.ts"),
+	source!("ruvo/menu", "components/", "menu.ts"),
+	source!("ruvo/window", "device/", "window.ts"),
+	source!("ruvo/settings", "device/", "settings.ts"),
+	source!("ruvo/screen", "device/", "screen.ts"),
+	source!("ruvo/notification-data", "device/", "notification-data.ts"),
+	source!("ruvo/notifications", "device/", "notifications.ts"),
+	source!("ruvo/notification-mock", "device/", "notification-mock.ts"),
+	source!("ruvo/widgets", "device/", "widgets.ts"),
+	source!("ruvo/native", "device/", "native.ts"),
+	source!("ruvo/contacts", "device/", "contacts.ts"),
+	source!("ruvo/calendar", "device/", "calendar.ts"),
+	source!("ruvo/photos", "device/", "photos.ts"),
+	source!("ruvo/photos-web", "device/", "photos-web.ts"),
+	source!("ruvo/motion", "device/", "motion.ts"),
+	source!("ruvo/live-activities", "device/", "live-activities.ts"),
+	source!("ruvo/purchases", "device/", "purchases.ts"),
+	source!("ruvo/app-review", "device/", "app-review.ts"),
+	source!("ruvo/system", "device/", "system.ts"),
+	source!("ruvo/system-web", "device/", "system-web.ts"),
+	source!("ruvo/events", "device/", "events.ts"),
+	source!("ruvo/events-web", "device/", "events-web.ts"),
+	source!("ruvo/bottom-tabs", "components/", "bottom-tabs.ts"),
+	source!("ruvo/bottom-tab", "components/", "bottom-tab.ts"),
+	source!("ruvo/tab", "components/", "tab.ts"),
+	source!("ruvo/tab-items", "components/", "tab-items.ts"),
+	source!("ruvo/symbol-view", "components/", "symbol-view.ts"),
+	source!("ruvo/web-view", "components/", "web-view.ts"),
+	source!("ruvo/web-view-web", "components/", "web-view-web.ts"),
+	source!("ruvo/map", "components/", "map.ts"),
+	source!("ruvo/map-tiles", "components/", "map-tiles.ts"),
+	source!("ruvo/pdf-view", "components/", "pdf-view.ts"),
+	source!("ruvo/pdf-view-web", "components/", "pdf-view-web.ts"),
+	source!("ruvo/document-data", "data/", "document-data.ts"),
+	source!("ruvo/preview", "device/", "preview.ts"),
+	source!("ruvo/apple-sign-in", "device/", "apple-sign-in.ts"),
+	source!("ruvo/glass-panel", "components/", "glass-panel.ts"),
+	source!("ruvo/native-tabs", "components/", "native-tabs.ts"),
+	source!("ruvo/windows", "device/", "windows.ts"),
+	source!("ruvo/windows-os", "device/", "windows-os.ts"),
+	source!("ruvo/mac-os", "device/", "mac-os.ts"),
+	source!("ruvo/testing", "", "testing.ts"),
+	source!("ruvo/background-tasks", "device/", "background-tasks.ts"),
+	source!("ruvo/push", "device/", "push.ts"),
+	source!("ruvo/file-data", "data/", "file-data.ts"),
+	source!("ruvo/file-web", "data/", "file-web.ts"),
+	source!("ruvo/files", "data/", "files.ts"),
+	source!("ruvo/react", "", "react.ts"),
+	source!("ruvo/solid", "", "solid.ts"),
+	source!("ruvo/solid-store", "", "solid-store.ts"),
+	source!("ruvo/react-native", "compat/", "react-native.ts"),
+	source!("ruvo/rn-style", "compat/", "rn-style.ts"),
+	source!("ruvo/rn-api", "compat/", "rn-api.ts"),
+	source!("ruvo/rn-components", "compat/", "rn-components.ts"),
+	source!("ruvo/rn-controls", "compat/", "rn-controls.ts"),
+	source!("ruvo/rn-scroll", "compat/", "rn-scroll.ts"),
+	source!("ruvo/rn-lists", "compat/", "rn-lists.ts"),
+	source!("ruvo/rn-dialogs", "compat/", "rn-dialogs.ts"),
+	source!("ruvo/rn-device", "compat/", "rn-device.ts"),
+	source!("ruvo/rn-animated", "compat/", "rn-animated.ts"),
+	source!("ruvo/compat-safe-area", "compat/", "compat-safe-area.ts"),
+	source!("ruvo/compat-svg", "compat/", "compat-svg.ts"),
+	source!(
 		"ruvo/compat-async-storage",
-		"compat-async-storage.ts",
-		include_str!("../../../packages/ruvo/src/compat/compat-async-storage.ts"),
+		"compat/",
+		"compat-async-storage.ts"
 	),
-	(
+	source!(
 		"ruvo/compat-linear-gradient",
-		"compat-linear-gradient.ts",
-		include_str!("../../../packages/ruvo/src/compat/compat-linear-gradient.ts"),
+		"compat/",
+		"compat-linear-gradient.ts"
 	),
-	(
-		"ruvo/jsx-runtime",
-		"jsx-runtime.ts",
-		include_str!("../../../packages/ruvo/src/jsx-runtime.ts"),
+	source!("ruvo/jsx-runtime", "", "jsx-runtime.ts"),
+	source!("ruvo/markdown", "markdown/", "markdown.ts"),
+	source!("ruvo/markdown-parser", "markdown/", "markdown-parser.ts"),
+	source!("ruvo/markdown-syntax", "markdown/", "markdown-syntax.ts"),
+	source!(
+		"ruvo/markdown-block-state",
+		"markdown/",
+		"markdown-block-state.ts"
 	),
-	(
-		"ruvo/markdown",
-		"markdown.ts",
-		include_str!("../../../packages/ruvo/src/markdown/markdown.ts"),
+	source!(
+		"ruvo/markdown-block-start",
+		"markdown/",
+		"markdown-block-start.ts"
 	),
-	(
-		"ruvo/markdown-parser",
-		"markdown-parser.ts",
-		include_str!("../../../packages/ruvo/src/markdown/markdown-parser.ts"),
+	source!("ruvo/markdown-blocks", "markdown/", "markdown-blocks.ts"),
+	source!(
+		"ruvo/markdown-inline-state",
+		"markdown/",
+		"markdown-inline-state.ts"
 	),
-	(
+	source!(
+		"ruvo/markdown-brackets",
+		"markdown/",
+		"markdown-brackets.ts"
+	),
+	source!("ruvo/markdown-inlines", "markdown/", "markdown-inlines.ts"),
+	source!("ruvo/markdown-text", "markdown/", "markdown-text.ts"),
+	source!(
 		"ruvo/markdown-entities",
-		"markdown-entities.ts",
-		include_str!("../../../packages/ruvo/src/markdown/markdown-entities.ts"),
+		"markdown/",
+		"markdown-entities.ts"
 	),
-	(
-		"ruvo/markdown-html",
-		"markdown-html.ts",
-		include_str!("../../../packages/ruvo/src/markdown/markdown-html.ts"),
-	),
-	(
+	source!("ruvo/markdown-html", "markdown/", "markdown-html.ts"),
+	source!(
 		"ruvo/markdown-highlight",
-		"markdown-highlight.ts",
-		include_str!("../../../packages/ruvo/src/markdown/markdown-highlight.ts"),
+		"markdown/",
+		"markdown-highlight.ts"
 	),
-	(
-		"ruvo/section-list",
-		"section-list.ts",
-		include_str!("../../../packages/ruvo/src/components/section-list.ts"),
-	),
-	(
-		"ruvo/pressable",
-		"pressable.ts",
-		include_str!("../../../packages/ruvo/src/components/pressable.ts"),
-	),
-	(
-		"ruvo/touchable",
-		"touchable.ts",
-		include_str!("../../../packages/ruvo/src/components/touchable.ts"),
-	),
-	(
-		"ruvo/pan-responder",
-		"pan-responder.ts",
-		include_str!("../../../packages/ruvo/src/core/pan-responder.ts"),
-	),
-	(
-		"ruvo/image",
-		"image.ts",
-		include_str!("../../../packages/ruvo/src/components/image.ts"),
-	),
-	(
-		"ruvo/canvas",
-		"canvas.ts",
-		include_str!("../../../packages/ruvo/src/components/canvas.ts"),
-	),
-	(
-		"ruvo/controls",
-		"controls.ts",
-		include_str!("../../../packages/ruvo/src/components/controls.ts"),
-	),
-	(
-		"ruvo/form",
-		"form.ts",
-		include_str!("../../../packages/ruvo/src/components/form.ts"),
-	),
-	(
-		"ruvo/locale",
-		"locale.ts",
-		include_str!("../../../packages/ruvo/src/i18n/locale.ts"),
-	),
-	(
-		"ruvo/messages",
-		"messages.ts",
-		include_str!("../../../packages/ruvo/src/i18n/messages.ts"),
-	),
-	(
-		"ruvo/format",
-		"format.ts",
-		include_str!("../../../packages/ruvo/src/i18n/format.ts"),
-	),
-	(
-		"ruvo/i18n",
-		"i18n.ts",
-		include_str!("../../../packages/ruvo/src/i18n/i18n.ts"),
-	),
-	(
-		"ruvo/theme",
-		"theme.ts",
-		include_str!("../../../packages/ruvo/src/components/theme.ts"),
-	),
-	(
-		"ruvo/resource",
-		"resource.ts",
-		include_str!("../../../packages/ruvo/src/core/resource.ts"),
-	),
-	(
-		"ruvo/suspense",
-		"suspense.ts",
-		include_str!("../../../packages/ruvo/src/core/suspense.ts"),
-	),
-	(
-		"ruvo/persisted",
-		"persisted.ts",
-		include_str!("../../../packages/ruvo/src/core/persisted.ts"),
-	),
-	(
-		"ruvo/native-control",
-		"native-control.ts",
-		include_str!("../../../packages/ruvo/src/components/native-control.ts"),
-	),
-	(
-		"ruvo/choice-controls",
-		"choice-controls.ts",
-		include_str!("../../../packages/ruvo/src/components/choice-controls.ts"),
-	),
-	(
-		"ruvo/timer",
-		"timer.ts",
-		include_str!("../../../packages/ruvo/src/components/timer.ts"),
-	),
-	(
-		"ruvo/bottom-sheet",
-		"bottom-sheet.ts",
-		include_str!("../../../packages/ruvo/src/components/bottom-sheet.ts"),
-	),
-	(
-		"ruvo/swipe-actions",
-		"swipe-actions.ts",
-		include_str!("../../../packages/ruvo/src/components/swipe-actions.ts"),
-	),
-	(
-		"ruvo/popover",
-		"popover.ts",
-		include_str!("../../../packages/ruvo/src/components/popover.ts"),
-	),
-	(
-		"ruvo/label",
-		"label.ts",
-		include_str!("../../../packages/ruvo/src/components/label.ts"),
-	),
-	(
-		"ruvo/share-link",
-		"share-link.ts",
-		include_str!("../../../packages/ruvo/src/components/share-link.ts"),
-	),
-	(
-		"ruvo/form-section",
-		"form-section.ts",
-		include_str!("../../../packages/ruvo/src/components/form-section.ts"),
-	),
-	(
-		"ruvo/toolbar",
-		"toolbar.ts",
-		include_str!("../../../packages/ruvo/src/components/toolbar.ts"),
-	),
-	(
-		"ruvo/tree-view",
-		"tree-view.ts",
-		include_str!("../../../packages/ruvo/src/components/tree-view.ts"),
-	),
-	(
-		"ruvo/data-table",
-		"data-table.ts",
-		include_str!("../../../packages/ruvo/src/components/data-table.ts"),
-	),
-	(
-		"ruvo/split-view",
-		"split-view.ts",
-		include_str!("../../../packages/ruvo/src/components/split-view.ts"),
-	),
-	(
-		"ruvo/view-that-fits",
-		"view-that-fits.ts",
-		include_str!("../../../packages/ruvo/src/components/view-that-fits.ts"),
-	),
-	(
-		"ruvo/timeline-view",
-		"timeline-view.ts",
-		include_str!("../../../packages/ruvo/src/components/timeline-view.ts"),
-	),
-	(
+	source!("ruvo/section-list", "components/", "section-list.ts"),
+	source!("ruvo/pressable", "components/", "pressable.ts"),
+	source!("ruvo/touchable", "components/", "touchable.ts"),
+	source!("ruvo/pan-responder", "core/", "pan-responder.ts"),
+	source!("ruvo/image", "components/", "image.ts"),
+	source!("ruvo/canvas", "components/", "canvas.ts"),
+	source!("ruvo/controls", "components/", "controls.ts"),
+	source!("ruvo/form", "components/", "form.ts"),
+	source!("ruvo/locale", "i18n/", "locale.ts"),
+	source!("ruvo/messages", "i18n/", "messages.ts"),
+	source!("ruvo/format", "i18n/", "format.ts"),
+	source!("ruvo/i18n", "i18n/", "i18n.ts"),
+	source!("ruvo/theme", "components/", "theme.ts"),
+	source!("ruvo/resource", "core/", "resource.ts"),
+	source!("ruvo/suspense", "core/", "suspense.ts"),
+	source!("ruvo/persisted", "core/", "persisted.ts"),
+	source!("ruvo/native-control", "components/", "native-control.ts"),
+	source!("ruvo/choice-controls", "components/", "choice-controls.ts"),
+	source!("ruvo/timer", "components/", "timer.ts"),
+	source!("ruvo/bottom-sheet", "components/", "bottom-sheet.ts"),
+	source!("ruvo/swipe-actions", "components/", "swipe-actions.ts"),
+	source!("ruvo/popover", "components/", "popover.ts"),
+	source!("ruvo/label", "components/", "label.ts"),
+	source!("ruvo/share-link", "components/", "share-link.ts"),
+	source!("ruvo/form-section", "components/", "form-section.ts"),
+	source!("ruvo/toolbar", "components/", "toolbar.ts"),
+	source!("ruvo/tree-view", "components/", "tree-view.ts"),
+	source!("ruvo/data-table", "components/", "data-table.ts"),
+	source!("ruvo/split-view", "components/", "split-view.ts"),
+	source!("ruvo/view-that-fits", "components/", "view-that-fits.ts"),
+	source!("ruvo/timeline-view", "components/", "timeline-view.ts"),
+	source!(
 		"ruvo/reorderable-list",
-		"reorderable-list.ts",
-		include_str!("../../../packages/ruvo/src/components/reorderable-list.ts"),
+		"components/",
+		"reorderable-list.ts"
 	),
-	(
-		"ruvo/chart",
-		"chart.ts",
-		include_str!("../../../packages/ruvo/src/components/chart.ts"),
-	),
-	(
-		"ruvo/chart-shapes",
-		"chart-shapes.ts",
-		include_str!("../../../packages/ruvo/src/components/chart-shapes.ts"),
-	),
-	(
-		"ruvo/pager",
-		"pager.ts",
-		include_str!("../../../packages/ruvo/src/components/pager.ts"),
-	),
-	(
-		"ruvo/display",
-		"display.ts",
-		include_str!("../../../packages/ruvo/src/components/display.ts"),
-	),
-	(
-		"ruvo/native-dialog",
-		"native-dialog.ts",
-		include_str!("../../../packages/ruvo/src/components/native-dialog.ts"),
-	),
-	(
-		"ruvo/feedback",
-		"feedback.ts",
-		include_str!("../../../packages/ruvo/src/components/feedback.ts"),
-	),
-	(
-		"ruvo/linking",
-		"linking.ts",
-		include_str!("../../../packages/ruvo/src/navigation/linking.ts"),
-	),
-	(
-		"ruvo/database",
-		"database.ts",
-		include_str!("../../../packages/ruvo/src/data/database.ts"),
-	),
-	(
-		"ruvo/refresh",
-		"refresh.ts",
-		include_str!("../../../packages/ruvo/src/components/refresh.ts"),
-	),
-	(
-		"ruvo/animated",
-		"animated.ts",
-		include_str!("../../../packages/ruvo/src/components/animated.ts"),
-	),
-	(
-		"ruvo/modal-events",
-		"modal-events.ts",
-		include_str!("../../../packages/ruvo/src/components/modal-events.ts"),
-	),
-	(
-		"ruvo/overlay",
-		"overlay.ts",
-		include_str!("../../../packages/ruvo/src/components/overlay.ts"),
-	),
-	(
-		"ruvo/context-menu",
-		"context-menu.ts",
-		include_str!("../../../packages/ruvo/src/components/context-menu.ts"),
-	),
-	(
-		"ruvo/month-grid",
-		"month-grid.ts",
-		include_str!("../../../packages/ruvo/src/components/month-grid.ts"),
-	),
-	(
-		"ruvo/wheel-picker",
-		"wheel-picker.ts",
-		include_str!("../../../packages/ruvo/src/components/wheel-picker.ts"),
-	),
-	(
-		"ruvo/date-display",
-		"date-display.ts",
-		include_str!("../../../packages/ruvo/src/components/date-display.ts"),
-	),
-	(
+	source!("ruvo/chart", "components/", "chart.ts"),
+	source!("ruvo/chart-shapes", "components/", "chart-shapes.ts"),
+	source!("ruvo/pager", "components/", "pager.ts"),
+	source!("ruvo/display", "components/", "display.ts"),
+	source!("ruvo/native-dialog", "components/", "native-dialog.ts"),
+	source!("ruvo/feedback", "components/", "feedback.ts"),
+	source!("ruvo/linking", "navigation/", "linking.ts"),
+	source!("ruvo/database", "data/", "database.ts"),
+	source!("ruvo/refresh", "components/", "refresh.ts"),
+	source!("ruvo/animated", "components/", "animated.ts"),
+	source!("ruvo/modal-events", "components/", "modal-events.ts"),
+	source!("ruvo/overlay", "components/", "overlay.ts"),
+	source!("ruvo/context-menu", "components/", "context-menu.ts"),
+	source!("ruvo/menu-layout", "components/", "menu-layout.ts"),
+	source!("ruvo/menu-trigger", "components/", "menu-trigger.ts"),
+	source!("ruvo/month-grid", "components/", "month-grid.ts"),
+	source!("ruvo/wheel-picker", "components/", "wheel-picker.ts"),
+	source!("ruvo/date-display", "components/", "date-display.ts"),
+	source!(
 		"ruvo/date-time-picker",
-		"date-time-picker.ts",
-		include_str!("../../../packages/ruvo/src/components/date-time-picker.ts"),
+		"components/",
+		"date-time-picker.ts"
 	),
-	(
-		"ruvo/color-value",
-		"color-value.ts",
-		include_str!("../../../packages/ruvo/src/components/color-value.ts"),
-	),
-	(
-		"ruvo/color-picker",
-		"color-picker.ts",
-		include_str!("../../../packages/ruvo/src/components/color-picker.ts"),
-	),
-	(
-		"ruvo/gauge",
-		"gauge.ts",
-		include_str!("../../../packages/ruvo/src/components/gauge.ts"),
-	),
-	(
-		"ruvo/rating",
-		"rating.ts",
-		include_str!("../../../packages/ruvo/src/components/rating.ts"),
-	),
-	(
-		"ruvo/combo-box",
-		"combo-box.ts",
-		include_str!("../../../packages/ruvo/src/components/combo-box.ts"),
-	),
-	(
-		"ruvo/system-button",
-		"system-button.ts",
-		include_str!("../../../packages/ruvo/src/components/system-button.ts"),
-	),
-	(
-		"ruvo/paste-button",
-		"paste-button.ts",
-		include_str!("../../../packages/ruvo/src/components/paste-button.ts"),
-	),
-	(
-		"ruvo/picker",
-		"picker.ts",
-		include_str!("../../../packages/ruvo/src/components/picker.ts"),
-	),
-	(
-		"ruvo/list",
-		"list.ts",
-		include_str!("../../../packages/ruvo/src/components/list.ts"),
-	),
-	(
-		"ruvo/app-info",
-		"app-info.ts",
-		include_str!("../../../packages/ruvo/src/device/app-info.ts"),
-	),
-	(
-		"ruvo/splash",
-		"splash.ts",
-		include_str!("../../../packages/ruvo/src/components/splash.ts"),
-	),
-	(
-		"ruvo/layout",
-		"layout.ts",
-		include_str!("../../../packages/ruvo/src/components/layout.ts"),
-	),
-	(
-		"ruvo/props",
-		"props.ts",
-		include_str!("../../../packages/ruvo/src/core/props.ts"),
-	),
-	(
-		"ruvo/reactive",
-		"reactive.ts",
-		include_str!("../../../packages/ruvo/src/core/reactive.ts"),
-	),
-	(
-		"ruvo/references",
-		"references.ts",
-		include_str!("../../../packages/ruvo/src/core/references.ts"),
-	),
-	(
-		"ruvo/render",
-		"render.ts",
-		include_str!("../../../packages/ruvo/src/core/render.ts"),
-	),
-	(
-		"ruvo/render-pass",
-		"render-pass.ts",
-		include_str!("../../../packages/ruvo/src/core/render-pass.ts"),
-	),
-	(
-		"ruvo/runtime",
-		"runtime.ts",
-		include_str!("../../../packages/ruvo/src/core/runtime.ts"),
-	),
-	(
-		"ruvo/state",
-		"state.ts",
-		include_str!("../../../packages/ruvo/src/core/state.ts"),
-	),
+	source!("ruvo/color-value", "components/", "color-value.ts"),
+	source!("ruvo/color-picker", "components/", "color-picker.ts"),
+	source!("ruvo/gauge", "components/", "gauge.ts"),
+	source!("ruvo/rating", "components/", "rating.ts"),
+	source!("ruvo/combo-box", "components/", "combo-box.ts"),
+	source!("ruvo/system-button", "components/", "system-button.ts"),
+	source!("ruvo/paste-button", "components/", "paste-button.ts"),
+	source!("ruvo/picker", "components/", "picker.ts"),
+	source!("ruvo/list", "components/", "list.ts"),
+	source!("ruvo/app-info", "device/", "app-info.ts"),
+	source!("ruvo/splash", "components/", "splash.ts"),
+	source!("ruvo/layout", "components/", "layout.ts"),
+	source!("ruvo/props", "core/", "props.ts"),
+	source!("ruvo/reactive", "core/", "reactive.ts"),
+	source!("ruvo/references", "core/", "references.ts"),
+	source!("ruvo/render", "core/", "render.ts"),
+	source!("ruvo/render-pass", "core/", "render-pass.ts"),
+	source!("ruvo/runtime", "core/", "runtime.ts"),
+	source!("ruvo/state", "core/", "state.ts"),
 ];
 
 /// アプリに必要な部分だけを変換し、依存先と一緒に再利用する。
@@ -975,241 +292,4 @@ pub(crate) fn lookup(name: &str) -> Option<Result<&'static Embedded, &'static Di
 	});
 
 	Some(result.as_ref())
-}
-
-/// SDK で副作用と公開名を確認済みの窓口だけ、実装のモジュールへ振り分ける。
-fn implementation(
-	source: &str,
-	name: &oxc::ast::ast::ImportDeclarationSpecifier<'_>,
-) -> Option<&'static str> {
-	use oxc::ast::ast::ImportDeclarationSpecifier::ImportSpecifier;
-	let ImportSpecifier(item) = name else {
-		return None;
-	};
-
-	match (source, crate::module::name_of(&item.imported).as_str()) {
-		("ruvo", "animate" | "spring") => Some("ruvo/animation"),
-		("ruvo", "Canvas") => Some("ruvo/canvas"),
-		("ruvo", "createForm") => Some("ruvo/form"),
-		("ruvo", "Linking") => Some("ruvo/linking"),
-		("ruvo", "Markdown" | "parseMarkdown") => Some("ruvo/markdown"),
-		("ruvo", "openDatabase") => Some("ruvo/database"),
-		("ruvo", "RefreshView") => Some("ruvo/refresh"),
-		("ruvo", "createI18n" | "systemLocale") => Some("ruvo/i18n"),
-		("ruvo", "localeDirection") => Some("ruvo/locale"),
-		("ruvo", "createTheme") => Some("ruvo/theme"),
-		("ruvo", "useResource") => Some("ruvo/resource"),
-		("ruvo", "createResource" | "lazy") => Some("ruvo/suspense"),
-		("ruvo", "persisted") => Some("ruvo/persisted"),
-		(
-			"ruvo",
-			"ActionSheet" | "Alert" | "alertDialog" | "confirmDialog" | "FeedbackHost"
-			| "promptDialog" | "showToast",
-		) => Some("ruvo/feedback"),
-		("ruvo", "ContextMenu" | "MenuButton") => Some("ruvo/context-menu"),
-		("ruvo", "BottomSheet") => Some("ruvo/bottom-sheet"),
-		("ruvo", "SwipeActions") => Some("ruvo/swipe-actions"),
-		("ruvo", "Popover" | "Tooltip") => Some("ruvo/popover"),
-		("ruvo", "Pager") => Some("ruvo/pager"),
-		("ruvo", "Label" | "Link") => Some("ruvo/label"),
-		("ruvo", "FormSection" | "LabeledContent" | "GroupBox") => Some("ruvo/form-section"),
-		("ruvo", "Toolbar" | "ControlGroup" | "EmptyState") => Some("ruvo/toolbar"),
-		("ruvo", "TreeView") => Some("ruvo/tree-view"),
-		("ruvo", "DataTable") => Some("ruvo/data-table"),
-		("ruvo", "SplitView") => Some("ruvo/split-view"),
-		("ruvo", "ViewThatFits") => Some("ruvo/view-that-fits"),
-		("ruvo", "TimelineView") => Some("ruvo/timeline-view"),
-		("ruvo", "ReorderableList" | "moveItem") => Some("ruvo/reorderable-list"),
-		("ruvo", "Chart") => Some("ruvo/chart"),
-		(
-			"ruvo",
-			"Accordion" | "Avatar" | "Badge" | "Card" | "Chip" | "FloatingButton" | "SearchBar",
-		) => Some("ruvo/display"),
-		("ruvo", "SectionList") => Some("ruvo/section-list"),
-		("ruvo", "Pressable") => Some("ruvo/pressable"),
-		("ruvo", "TouchableOpacity" | "TouchableHighlight") => Some("ruvo/touchable"),
-		("ruvo", "PanResponder") => Some("ruvo/pan-responder"),
-		("ruvo", "GlassPanel") => Some("ruvo/glass-panel"),
-		("ruvo", "BottomTab") => Some("ruvo/bottom-tab"),
-		("ruvo", "Tab") => Some("ruvo/tab"),
-		("ruvo", "SymbolView") => Some("ruvo/symbol-view"),
-		("ruvo", "isSymbolAvailable") => Some("ruvo/symbol-view"),
-		("ruvo", "VirtualList") => Some("ruvo/list"),
-		(
-			"ruvo",
-			"__ruvoStart" | "getViewport" | "onAppEvent" | "render" | "useViewport" | "Fragment"
-			| "createElement" | "ErrorBoundary" | "Suspense" | "batch" | "computed" | "effect"
-			| "state" | "useEffect" | "useState" | "createContext" | "useContext" | "useRef"
-			| "useMemo" | "useCallback" | "useReducer" | "View" | "Text" | "Button" | "Input"
-			| "TextArea" | "Image" | "ImageBackground",
-		) => Some("ruvo/core"),
-		(
-			"ruvo",
-			"Column"
-			| "Container"
-			| "Divider"
-			| "GlassContainer"
-			| "GlassView"
-			| "Grid"
-			| "KeyboardAvoidingView"
-			| "List"
-			| "Row"
-			| "SafeAreaView"
-			| "ScrollView"
-			| "Spacer"
-			| "Stack",
-		) => Some("ruvo/layout"),
-		(
-			"ruvo",
-			"Checkbox" | "Icon" | "Progress" | "Radio" | "Skeleton" | "Slider" | "Spinner"
-			| "Switch",
-		) => Some("ruvo/controls"),
-		("ruvo", "PageControl" | "SegmentedControl" | "Stepper") => Some("ruvo/choice-controls"),
-		("ruvo", "Dialog" | "Drawer" | "Modal" | "Sheet") => Some("ruvo/overlay"),
-		("ruvo", "SplashView") => Some("ruvo/splash"),
-		("ruvo", "Animated") => Some("ruvo/animated"),
-		("ruvo", "DatePicker" | "Select" | "Tabs" | "TimePicker") => Some("ruvo/picker"),
-		("ruvo", "DateTimePicker" | "MultiDatePicker") => Some("ruvo/date-time-picker"),
-		("ruvo", "WheelPicker") => Some("ruvo/wheel-picker"),
-		("ruvo", "ColorPicker") => Some("ruvo/color-picker"),
-		("ruvo", "Gauge") => Some("ruvo/gauge"),
-		("ruvo", "Rating") => Some("ruvo/rating"),
-		("ruvo", "ComboBox") => Some("ruvo/combo-box"),
-		("ruvo", "SystemButton") => Some("ruvo/system-button"),
-		("ruvo", "PasteButton") => Some("ruvo/paste-button"),
-		("ruvo", "OS" | "Platform")
-		| ("ruvo/device", "AppState" | "OS" | "Platform" | "Keyboard" | "SystemTheme") => {
-			Some("ruvo/environment")
-		}
-		("ruvo/device", "DeviceError") => Some("ruvo/operation"),
-		("ruvo/device", "Location") => Some("ruvo/location"),
-		("ruvo/device", "Network") => Some("ruvo/network"),
-		("ruvo/device", "SecureStorage") => Some("ruvo/secrets"),
-		("ruvo/device", "Biometrics") => Some("ruvo/biometrics"),
-		("ruvo/device", "Share") => Some("ruvo/share"),
-		("ruvo/device", "FilePicker") => Some("ruvo/file-picker"),
-		("ruvo/device", "Audio") => Some("ruvo/audio"),
-		("ruvo/device", "Camera") => Some("ruvo/camera"),
-		("ruvo/device", "Clipboard") => Some("ruvo/clipboard"),
-		("ruvo/device", "Haptics") => Some("ruvo/haptics"),
-		("ruvo/device", "Screen") => Some("ruvo/screen"),
-		("ruvo/device", "Window") => Some("ruvo/window"),
-		("ruvo/device", "MenuBar") => Some("ruvo/menu"),
-		("ruvo/device", "FileSystem" | "createMemoryFileSystem") => Some("ruvo/files"),
-		("react-native" | "ruvo/react-native", "StyleSheet") => Some("ruvo/rn-style"),
-		(
-			"react-native" | "ruvo/react-native",
-			"Platform"
-			| "Dimensions"
-			| "useWindowDimensions"
-			| "PixelRatio"
-			| "Appearance"
-			| "useColorScheme"
-			| "AppState"
-			| "Keyboard"
-			| "I18nManager"
-			| "InteractionManager"
-			| "LogBox"
-			| "NativeModules"
-			| "TurboModuleRegistry"
-			| "unstable_batchedUpdates",
-		) => Some("ruvo/rn-api"),
-		(
-			"react-native" | "ruvo/react-native",
-			"View"
-			| "Text"
-			| "TextInput"
-			| "Image"
-			| "ImageBackground"
-			| "Pressable"
-			| "TouchableOpacity"
-			| "TouchableHighlight"
-			| "TouchableWithoutFeedback"
-			| "TouchableNativeFeedback"
-			| "Button"
-			| "SafeAreaView"
-			| "KeyboardAvoidingView"
-			| "PanResponder",
-		) => Some("ruvo/rn-components"),
-		("react-native" | "ruvo/react-native", "Switch" | "ActivityIndicator" | "StatusBar") => {
-			Some("ruvo/rn-controls")
-		}
-		("react-native" | "ruvo/react-native", "ScrollView" | "RefreshControl") => {
-			Some("ruvo/rn-scroll")
-		}
-		("react-native" | "ruvo/react-native", "FlatList" | "SectionList") => Some("ruvo/rn-lists"),
-		("react-native" | "ruvo/react-native", "Modal" | "Alert" | "FeedbackHost") => {
-			Some("ruvo/rn-dialogs")
-		}
-		("react-native" | "ruvo/react-native", "Linking" | "Share") => Some("ruvo/rn-device"),
-		("react-native" | "ruvo/react-native", "Animated" | "Easing" | "useAnimatedValue") => {
-			Some("ruvo/rn-animated")
-		}
-		_ => None,
-	}
-}
-
-/// 型を取り除いた後の名前付き import を実装ごとに分ける。
-/// 名前空間、未知の公開名、再公開では元のモジュールを残す。
-pub(crate) fn split_imports<'a>(
-	allocator: &'a oxc::allocator::Allocator,
-	program: &mut oxc::ast::ast::Program<'a>,
-) {
-	use oxc::allocator::{CloneIn, Vec as ArenaVec};
-	use oxc::ast::ast::Statement;
-	let candidate = |s: &Statement| {
-		matches!(s, Statement::ImportDeclaration(import)
-		if matches!(
-				import.source.value.as_str(),
-				Some("ruvo" | "ruvo/device" | "react-native" | "ruvo/react-native")
-			)
-			&& import.with_clause.is_none())
-	};
-
-	if !program.body.iter().any(candidate) {
-		return;
-	}
-
-	let new_body = ArenaVec::with_capacity_in(program.body.len(), &allocator);
-
-	for statement in std::mem::replace(&mut program.body, new_body) {
-		if candidate(&statement)
-			&& let Statement::ImportDeclaration(import) = &statement
-			&& let Some(source) = import.source.value.as_str()
-			&& let Some(items) = &import.specifiers
-			&& !items.is_empty()
-			&& let Some(targets) = items
-				.iter()
-				.map(|item| implementation(source, item))
-				.collect::<Option<Vec<_>>>()
-		{
-			// 画面の接続は従来どおり補間の前に一度行う。補間だけを使う場合も必要。
-			let mut used = Vec::new();
-			let init = (source == "ruvo").then_some("ruvo/core");
-
-			for target in init.into_iter().chain(targets) {
-				if used.contains(&target) {
-					continue;
-				}
-
-				used.push(target);
-				let mut part = import.clone_in(allocator);
-
-				part.source.value = target.into();
-				part.source.raw = None;
-
-				if let Some(names) = &mut part.specifiers {
-					names.retain(|item| implementation(source, item) == Some(target));
-
-					if names.is_empty() {
-						part.specifiers = None;
-					}
-				}
-
-				program.body.push(Statement::ImportDeclaration(part));
-			}
-		} else {
-			program.body.push(statement);
-		}
-	}
 }

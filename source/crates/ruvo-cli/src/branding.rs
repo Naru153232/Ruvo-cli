@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 
 use crate::config::Config;
+use crate::platform::Platform;
 
 /// 読み込む画像の大きさの上限。
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
@@ -37,11 +38,20 @@ pub struct Splash {
 
 impl Branding {
 	/// ビルドを始める前に、画像の場所と形式、色の書き方を確かめる。
-	pub fn resolve(root: &Path, config: &Config) -> Result<Self> {
+	pub fn resolve(root: &Path, config: &Config, platform: Platform) -> Result<Self> {
 		let icon = match &config.icon {
 			Some(file) => Some(icon_file(root, file)?),
 			None => None,
 		};
+
+		// 自動移行しない CI などでは旧形式の共通欄にもモバイル専用の素材が残る。
+		if !matches!(platform, Platform::Ios | Platform::Android) {
+			return Ok(Self {
+				icon,
+				..Self::default()
+			});
+		}
+
 		ensure!(
 			icon.is_some() || config.alternate_icons.is_empty(),
 			"alternateIcons needs icon as the default"
@@ -129,4 +139,34 @@ fn png(root: &Path, file: &str) -> Result<(PathBuf, u32, u32)> {
 	let height = u32::from_be_bytes([header[20], header[21], header[22], header[23]]);
 
 	Ok((path, width, height))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use Platform::{Android, Ios, Linux, Macos, Web, Windows};
+
+	/// 共通欄に残ったモバイル素材は、利用する端末でのみ検査する。
+	#[test]
+	fn mobile_assets_are_checked_only_for_mobile_builds() -> Result<()> {
+		let root = tempfile::tempdir()?;
+
+		for text in [
+			r#"{"alternateIcons":{"night":"missing.png"}}"#,
+			r#"{"splash":{"image":"missing.png"}}"#,
+		] {
+			let config = serde_json::from_str(text)?;
+
+			for platform in [Windows, Linux, Macos, Web] {
+				let assets = Branding::resolve(root.path(), &config, platform)?;
+
+				assert!(assets.alternates.is_empty());
+				assert!(assets.splash.is_none());
+			}
+			for platform in [Android, Ios] {
+				assert!(Branding::resolve(root.path(), &config, platform).is_err());
+			}
+		}
+		Ok(())
+	}
 }

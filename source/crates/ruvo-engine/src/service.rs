@@ -202,6 +202,15 @@ fn response(mut response: HttpResponse, raw: bool) -> Result<String, DeviceError
 }
 
 impl Services {
+	/// JS が止まったので、待っている依頼をすべて中止する。
+	///
+	/// WebSocket は受信の待ちを外すと、ホストが使われていない接続として閉じる。
+	pub(super) fn stop(&mut self, platform: &mut impl Platform) {
+		for token in std::mem::take(&mut self.pending).into_keys() {
+			platform.cancel_service(token);
+		}
+	}
+
 	/// 一件を受理するか、すぐに理由を返す。中止はホストにも伝え、遅い結果を捨てる。
 	pub(super) fn request(
 		&mut self,

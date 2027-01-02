@@ -27,6 +27,7 @@ private func encode(_ state: RuvoActivityAttributes.ContentState) -> [String: An
 	]
 }
 
+/// SDK が公開する状態名だけを渡す。iOS 26 の開始待ちは、従来どおり unknown とする。
 @available(iOS 16.1, *)
 private func phase(_ state: ActivityState) -> String {
 	switch state {
@@ -38,6 +39,10 @@ private func phase(_ state: ActivityState) -> String {
 		return "dismissed"
 	case .stale:
 		return "stale"
+	#if compiler(>=6.2)
+	case .pending:
+		return "unknown"
+	#endif
 	@unknown default:
 		return "unknown"
 	}

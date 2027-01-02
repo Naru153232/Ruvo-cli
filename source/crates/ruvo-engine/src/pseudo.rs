@@ -47,10 +47,10 @@ impl Tree {
 
 		if !self.nodes.contains_key(&element) {
 			let tag = ["::before", "::after"][which];
-			let mut node = Node::new(Content::Element(ElementData {
+			let mut node = Node::new(Content::Element(Box::new(ElementData {
 				tag: tag.into(),
 				..Default::default()
-			}));
+			})));
 			let Some(parent) = self.nodes.get_mut(&host) else {
 				return;
 			};
@@ -58,15 +58,15 @@ impl Tree {
 
 			parent.children.insert(at, element);
 			node.parent = Some(host);
-			self.nodes.insert(element, node);
+			self.nodes.insert(element, Box::new(node));
 			self.has_generated = true;
 			self.invalidate_runs(element);
 		}
 
 		// 飾りだけの箱は、読み上げの一覧に出さない。
-		if let Some(data) = self.nodes.get_mut(&element).and_then(Node::element_mut) {
+		if let Some(data) = self.get_mut(element).and_then(Node::element_mut) {
 			match text.is_empty() {
-				true => data.props.insert("aria-hidden".into(), Value::Bool(true)),
+				true => data.props.insert("aria-hidden", Value::Bool(true)),
 				false => data.props.remove("aria-hidden"),
 			};
 		}
@@ -84,7 +84,7 @@ impl Tree {
 				let mut node = Node::new(Content::Text(text.to_owned()));
 
 				node.parent = Some(element);
-				self.nodes.insert(words, node);
+				self.nodes.insert(words, Box::new(node));
 
 				if let Some(parent) = self.nodes.get_mut(&element) {
 					parent.children.push(words);

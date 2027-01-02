@@ -1,7 +1,7 @@
 // `ruvo/markdown` の HTML。Markdown の中に書いた HTML を、画面で表示できる要素に置き換える。
 // 知らない要素は中身だけを残し、スクリプトなどは中身ごと捨てる。HTML はどこでも実行しない。
-import { decodeEntities } from "ruvo/markdown-parser";
-import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownItem } from "ruvo/markdown-parser";
+import { decodeEntities } from "ruvo/markdown-syntax";
+import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownItem } from "ruvo/markdown-syntax";
 
 /** HTML の要素。`children` には文字と、Markdown から読んだ要素も入る。 */
 type Element = { tag: string; attributes: Record<string, string>; children: Part[] };

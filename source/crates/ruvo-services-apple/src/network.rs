@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use block2::DynBlock;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2::{ClassType, define_class, msg_send};
+use objc2::{ClassType, msg_send};
 use objc2_foundation::{
 	NSData, NSError, NSHTTPURLResponse, NSMutableURLRequest, NSObject, NSObjectProtocol,
 	NSOperationQueue, NSString, NSURL, NSURLErrorCancelled, NSURLErrorTimedOut, NSURLRequest,
@@ -21,6 +21,7 @@ use objc2_foundation::{
 	NSURLSessionDataDelegate, NSURLSessionDataTask, NSURLSessionDelegate,
 	NSURLSessionResponseDisposition as Disposition, NSURLSessionTask, NSURLSessionTaskDelegate,
 };
+use ruvo_host_apple::{callback, callback_or, guarded_class};
 use ruvo_platform::{DeviceError, HttpRequest, HttpResponse, ServiceReply};
 
 use crate::{Reply, Stop, post};
@@ -52,7 +53,7 @@ thread_local! {
 		const { RefCell::new(BTreeMap::new()) };
 }
 
-define_class!(
+guarded_class!(
 	/// 通信の経過を受け取る。
 	// SAFETY: NSObject の初期化と解放をそのまま使い、状態を持たない。
 	#[unsafe(super(NSObject))]
@@ -78,17 +79,22 @@ define_class!(
 			request: &NSURLRequest,
 			finish: &DynBlock<dyn Fn(*mut NSURLRequest)>,
 		) {
-			let (binary, plain) = TRANSFERS.with_borrow(|all| {
-				all.get(&task.taskIdentifier())
-					.map_or((false, false), |transfer| (transfer.binary, transfer.plain))
-			});
-			let allowed = request
-				.URL()
-				.and_then(|url| url.scheme())
-				.map(|scheme| scheme.to_string())
-				.is_some_and(|scheme| scheme == "https" || (plain && scheme == "http"));
+			// 判定に失敗したら進まない。その場合も、下の完了ブロックは呼ぶ。
+			let follow = callback(|| {
+				let (binary, plain) = TRANSFERS.with_borrow(|all| {
+					all.get(&task.taskIdentifier())
+						.map_or((false, false), |transfer| (transfer.binary, transfer.plain))
+				});
+				let allowed = request
+					.URL()
+					.and_then(|url| url.scheme())
+					.map(|scheme| scheme.to_string())
+					.is_some_and(|scheme| scheme == "https" || (plain && scheme == "http"));
 
-			if binary && allowed {
+				binary && allowed
+			});
+
+			if follow {
 				finish.call((std::ptr::from_ref(request).cast_mut(),));
 			} else {
 				finish.call((std::ptr::null_mut(),));
@@ -106,7 +112,11 @@ define_class!(
 			let transfer = TRANSFERS.with_borrow_mut(|all| all.remove(&task.taskIdentifier()));
 
 			if let Some(transfer) = transfer {
-				post(transfer.id, finish(transfer, error));
+				let id = transfer.id;
+				// 受信の状態は取り出したので、組み立てに失敗しても必ず応答する。
+				let reply = callback_or(|| finish(transfer, error), || Err(DeviceError::Io));
+
+				post(id, reply);
 			}
 		}
 	}
@@ -122,23 +132,36 @@ define_class!(
 			response: &NSURLResponse,
 			finish: &DynBlock<dyn Fn(Disposition)>,
 		) {
-			TRANSFERS.with_borrow_mut(|all| {
-				if let Some(transfer) = all.get_mut(&task.taskIdentifier()) {
-					read_head(transfer, response);
-				}
+			let read = callback(|| {
+				TRANSFERS.with_borrow_mut(|all| {
+					if let Some(transfer) = all.get_mut(&task.taskIdentifier()) {
+						read_head(transfer, response);
+					}
+				});
+				true
 			});
-			finish.call((Disposition::Allow,));
+
+			// 読めなければ打ち切る。完了の通知で、依頼に失敗を返す。
+			if read {
+				finish.call((Disposition::Allow,));
+			} else {
+				give_up(task.taskIdentifier());
+				finish.call((Disposition::Cancel,));
+			}
 		}
 
 		/// 本文の続きを受け取る。上限を超えたら、残りを読まずに打ち切る。
 		#[unsafe(method(URLSession:dataTask:didReceiveData:))]
 		fn received(&self, _session: &NSURLSession, task: &NSURLSessionDataTask, data: &NSData) {
-			let exceeded = TRANSFERS.with_borrow_mut(|all| {
-				all.get_mut(&task.taskIdentifier())
-					.is_some_and(|transfer| !append(transfer, data))
+			let kept = callback(|| {
+				TRANSFERS.with_borrow_mut(|all| {
+					all.get_mut(&task.taskIdentifier())
+						.is_none_or(|transfer| append(transfer, data))
+				})
 			});
 
-			if exceeded {
+			if !kept {
+				give_up(task.taskIdentifier());
 				task.cancel();
 			}
 		}
@@ -149,6 +172,16 @@ define_class!(
 unsafe impl Send for Delegate {}
 // SAFETY: 同上。受信の状態は、呼び出されるメインスレッドの thread_local に置く。
 unsafe impl Sync for Delegate {}
+
+/// 受信を続けられない依頼に失敗の理由を残す。上限超えなど、先に決まった理由は変えない。
+fn give_up(task: usize) {
+	TRANSFERS.with_borrow_mut(|all| {
+		if let Some(transfer) = all.get_mut(&task) {
+			transfer.body = Vec::new();
+			transfer.failed.get_or_insert(DeviceError::Io);
+		}
+	});
+}
 
 /// 通信を始め、止める手続きを返す。
 pub fn start(id: u64, request: &HttpRequest) -> Result<Stop, DeviceError> {

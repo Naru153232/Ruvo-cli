@@ -25,10 +25,11 @@ final class AppSource {
 	/** 共有ライブラリとファイルの読み込み、JS の評価、フォントの検索を、UI スレッドの外で始める。 */
 	static void prepare(Context context) {
 		AssetManager assets = context.getAssets();
+		int memoryClass = ViewDevice.memoryClass(context);
 		FutureTask<byte[][]> task = new FutureTask<>(() -> {
 			byte[][] files = readAll(assets);
 
-			Native.prepareApp(files[0], files[1]);
+			Native.prepareApp(files[0], files[1], memoryClass);
 			return files;
 		});
 
@@ -58,6 +59,15 @@ final class AppSource {
 	/** JS、素材の順に読む。 */
 	private static byte[][] readAll(AssetManager assets) throws IOException {
 		return new byte[][] { read(assets, "application.js"), read(assets, "resources.json") };
+	}
+
+	/** JS を起動し直すときに同じファイルを読む。読めなければ null。 */
+	static byte[] script(Context context) {
+		try {
+			return read(context.getAssets(), "application.js");
+		} catch (IOException error) {
+			return null;
+		}
 	}
 
 	/** ネイティブ側にバイト列を渡す。読めない場合は起動エラーを画面に返す。 */

@@ -1,11 +1,12 @@
 // ruvo/rn-animated。React Native の Animated と Easing の一部。値は JavaScript で毎フレーム計算する。
+import { frameTask } from "ruvo/animation";
 import { jsx } from "ruvo/jsx-runtime";
 import type { VNode } from "ruvo/jsx-runtime";
 import { Image, Text, View } from "ruvo/rn-components";
 import { FlatList } from "ruvo/rn-lists";
 import { ScrollView } from "ruvo/rn-scroll";
 import { flattenStyle } from "ruvo/rn-style";
-import { batch } from "ruvo/runtime";
+import { batch, runtime } from "ruvo/runtime";
 import { useEffect, useState } from "ruvo/state";
 
 type Props = Record<string, any>;
@@ -102,7 +103,8 @@ class Derived extends AnimatedNode {
 	}
 
 	__attach(listener: () => void): () => void {
-		const detach = this.parents.map((parent) => parent.__attach(listener));
+		// 同じ親を二度使う値もあるので、親ごとに別の関数で購読する。
+		const detach = this.parents.map((parent) => parent.__attach(() => listener()));
 
 		return () => detach.forEach((remove) => remove());
 	}
@@ -116,6 +118,10 @@ class AnimatedValue extends AnimatedNode {
 	private nextId = 0;
 	/** 動かしている処理を止める関数。 */
 	__stop: (() => void) | null = null;
+	/** 値を見せている部品の数。`addListener` の利用者は数えない。 */
+	private attached = 0;
+	/** 一度は部品が値を見せ、今はどの部品も見せていない。 */
+	__orphaned = false;
 
 	constructor(value: number) {
 		super();
@@ -133,8 +139,31 @@ class AnimatedValue extends AnimatedNode {
 
 	__attach(listener: () => void): () => void {
 		this.listeners.add(listener);
+		this.attached++;
+		this.__orphaned = false;
 
-		return () => void this.listeners.delete(listener);
+		let detached = false;
+
+		return () => {
+			if (detached) {
+				return;
+			}
+
+			detached = true;
+			this.listeners.delete(listener);
+
+			if (--this.attached > 0) {
+				return;
+			}
+
+			// 描き直しでは外した直後に付け直すので、同じ処理が終わってから判断する。
+			queueMicrotask(() => {
+				if (this.attached === 0) {
+					this.__orphaned = true;
+					this.__stop?.();
+				}
+			});
+		};
 	}
 
 	/** 動きを止めずに値を書く。 */
@@ -320,48 +349,71 @@ type Animation = {
 	start(callback?: EndCallback): void;
 	stop(): void;
 	reset(): void;
+	/** 動かす値。`loop` が表示先の有無を調べる。 */
+	__values(): AnimatedValue[];
 };
 
-/** `step` が `true` を返すまで、毎フレーム経過時間を渡す。返す関数は中断する。 */
-function frames(step: (elapsed: number) => boolean, done: EndCallback): () => void {
-	let first: number | undefined;
-	let finished = false;
-	let pending = requestAnimationFrame(tick);
-
-	function tick(time: number): void {
-		let ended = false;
-
-		first ??= time;
-		batch(() => {
-			ended = step(time - first!);
-		});
-
-		if (finished) {
-			return;
-		}
-
-		if (ended) {
-			finished = true;
-			done({ finished: true });
-		} else {
-			pending = requestAnimationFrame(tick);
-		}
-	}
-
-	return () => {
-		if (!finished) {
-			finished = true;
-			cancelAnimationFrame(pending);
-			done({ finished: false });
-		}
-	};
+/** 動きの軽減が有効なら、途中を見せずに終点にする。 */
+function reduced(): boolean {
+	return runtime.viewport.reducedMotion;
 }
 
-/** 一つの値を動かす。`sample` は、始点と終点から経過時間ごとの値を求める関数を作る。 */
-function drive(
-	value: AnimatedValue,
-	sample: (from: number) => (elapsed: number) => { value: number; done: boolean },
-): Animation {
+/**
+ * `step` が `true` を返すまで、毎フレーム経過時間を渡す。返す関数は中断する。
+ * `finish` は動きの軽減が有効になったときに終点を書く。省くと最後まで待つ。
+ */
+function frames(
+	step: (elapsed: number) => boolean,
+	done: EndCallback,
+	finish?: () => void,
+): () => void {
+	let finished = false;
+
+	/** 予約を外して、一度だけ結果を知らせる。 */
+	const end = (result: boolean): void => {
+		if (!finished) {
+			finished = true;
+			release();
+			done({ finished: result });
+		}
+	};
+	const release = frameTask(
+		(elapsed) => {
+			let ended = false;
+
+			try {
+				batch(() => {
+					ended = step(elapsed);
+				});
+			} catch (error) {
+				finished = true;
+				release();
+				throw error;
+			}
+
+			if (ended) {
+				end(true);
+			}
+		},
+		() => {
+			if (finish && !finished) {
+				finish();
+				end(true);
+			}
+		},
+	);
+
+	return () => end(false);
+}
+
+/** 経過時間から値を求める関数と、終点。 */
+type Sample = {
+	to: number;
+	next: (elapsed: number) => { value: number; done: boolean };
+};
+
+/** 一つの値を動かす。`sample` は、始点から経過時間ごとの値を求める関数を作る。 */
+function drive(value: AnimatedValue, sample: (from: number) => Sample): Animation {
 	let stop: (() => void) | null = null;
 	let initial: number | undefined;
 
@@ -370,11 +422,31 @@ function drive(
 			value.__stop?.();
 			initial ??= value.__raw();
 
-			const next = sample(value.__raw());
+			const { to, next } = sample(value.__raw());
+
+			/** 終点が数値でなければ、今の値を残す。 */
+			const settle = (): void => {
+				if (Number.isFinite(to)) {
+					value.__update(to);
+				}
+			};
+
+			if (reduced() || !Number.isFinite(to)) {
+				stop = null;
+				settle();
+				callback?.({ finished: true });
+				return;
+			}
 
 			stop = frames(
 				(elapsed) => {
 					const result = next(elapsed);
+
+					// 計算が発散したら、終点で終える。
+					if (!Number.isFinite(result.value)) {
+						settle();
+						return true;
+					}
 
 					value.__update(result.value);
 
@@ -384,6 +456,7 @@ function drive(
 					value.__stop = null;
 					callback?.(result);
 				},
+				settle,
 			);
 			value.__stop = stop;
 		},
@@ -395,6 +468,7 @@ function drive(
 				value.__update(initial);
 			}
 		},
+		__values: () => [value],
 	};
 }
 
@@ -429,11 +503,17 @@ function timingValue(value: AnimatedValue, config: Props): Animation {
 	return drive(value, (from) => {
 		const to = target(config.toValue);
 
-		return (elapsed) => {
-			const t = duration > 0 ? Math.min(Math.max((elapsed - delay) / duration, 0), 1) : 1;
-			const done = elapsed >= delay + duration;
+		// 時間が数値でなければ、すぐに終点にする。
+		const timed = Number.isFinite(duration) && Number.isFinite(delay);
 
-			return { value: done ? to : from + (to - from) * easing(t), done };
+		return {
+			to,
+			next: (elapsed) => {
+				const t = duration > 0 ? Math.min(Math.max((elapsed - delay) / duration, 0), 1) : 1;
+				const done = !timed || elapsed >= delay + duration;
+
+				return { value: done ? to : from + (to - from) * easing(t), done };
+			},
 		};
 	});
 }
@@ -445,30 +525,49 @@ function springValue(value: AnimatedValue, config: Props): Animation {
 	const stiffness = origami ? ((config.tension ?? 40) - 30) * 3.62 + 194 : config.stiffness ?? 100;
 	const damping = origami ? ((config.friction ?? 7) - 8) * 3 + 25 : config.damping ?? 10;
 	const { mass = 1, delay = 0, overshootClamping = false } = config;
+	const restSpeed = config.restSpeedThreshold ?? 0.001;
+	const restDistance = config.restDisplacementThreshold ?? 0.001;
 
 	return drive(value, (from) => {
+		// React Native と同じく、0 以下の定数は始めるときに例外にする。
+		for (const [name, constant] of [["Stiffness", stiffness], ["Damping", damping], ["Mass", mass]] as const) {
+			if (constant <= 0) {
+				throw new Error(`${name} value must be greater than 0`);
+			}
+		}
+
 		const to = target(config.toValue);
 		let position = from;
 		let velocity: number = config.velocity ?? 0;
 		let simulated = 0;
+		// 数値でない設定は、積分が終わらないので、すぐに終点にする。
+		const valid = [stiffness, damping, mass, delay, velocity, restSpeed, restDistance]
+			.every((n) => Number.isFinite(n));
 
-		return (elapsed) => {
-			// 長く止まった後も、一度に進める時間を抑える。
-			const goal = Math.max(elapsed - delay, 0);
+		return {
+			to,
+			next: (elapsed) => {
+				if (!valid) {
+					return { value: to, done: true };
+				}
 
-			simulated = Math.max(simulated, goal - 64);
+				// 長く止まった後も、一度に進める時間を抑える。
+				const goal = Math.max(elapsed - delay, 0);
 
-			for (; simulated < goal; simulated++) {
-				velocity += ((-stiffness * (position - to) - damping * velocity) / mass) * 0.001;
-				position += velocity * 0.001;
-			}
+				simulated = Math.max(simulated, goal - 64);
 
-			const crossed = from < to ? position > to : position < to;
-			const done = overshootClamping && crossed ||
-				Math.abs(velocity) <= (config.restSpeedThreshold ?? 0.001) &&
-				Math.abs(position - to) <= (config.restDisplacementThreshold ?? 0.001);
+				for (; simulated < goal; simulated++) {
+					velocity += ((-stiffness * (position - to) - damping * velocity) / mass) * 0.001;
+					position += velocity * 0.001;
+				}
 
-			return { value: done ? to : position, done };
+				const crossed = from < to ? position > to : position < to;
+				const diverged = !Number.isFinite(position) || !Number.isFinite(velocity);
+				const done = diverged || overshootClamping && crossed ||
+					Math.abs(velocity) <= restSpeed && Math.abs(position - to) <= restDistance;
+
+				return { value: done ? to : position, done };
+			},
 		};
 	});
 }
@@ -486,10 +585,16 @@ function delay(time: number): Animation {
 
 	return {
 		start(callback) {
-			stop = frames((elapsed) => elapsed >= time, (result) => callback?.(result));
+			stop?.();
+			// 待ち時間は動きではないので、軽減が有効でも待つ。
+			stop = frames(
+				(elapsed) => !Number.isFinite(time) || elapsed >= time,
+				(result) => callback?.(result),
+			);
 		},
 		stop: () => stop?.(),
 		reset: () => stop?.(),
+		__values: () => [],
 	};
 }
 
@@ -531,6 +636,7 @@ function parallel(animations: Animation[], config: { stopTogether?: boolean } = 
 		},
 		stop,
 		reset: () => animations.forEach((animation) => animation.reset()),
+		__values: () => animations.flatMap((animation) => animation.__values()),
 	};
 }
 
@@ -565,6 +671,7 @@ function sequence(animations: Animation[]): Animation {
 		reset() {
 			[...animations].reverse().forEach((animation) => animation.reset());
 		},
+		__values: () => animations.flatMap((animation) => animation.__values()),
 	};
 }
 
@@ -591,14 +698,34 @@ function loop(animation: Animation, config: { iterations?: number; resetBeforeIt
 					animation.reset();
 				}
 
+				// 空の sequence や不正な終点は同期で完了する。再帰してスタックを使い切らない。
+				let asynchronous = false;
+
 				animation.start((result) => {
-					if (result.finished) {
-						done++;
-						run();
-					} else {
+					if (!result.finished) {
 						callback?.(result);
+						return;
 					}
+
+					done++;
+
+					// 軽減が有効なら、1 回分の終点で止める。
+					if (!asynchronous || reduced()) {
+						callback?.({ finished: !stopped });
+						return;
+					}
+
+					// 待ち時間の間に部品が消えた場合は、次の回を始めない。
+					const values = animation.__values();
+
+					if (values.length && values.every((value) => value.__orphaned)) {
+						callback?.({ finished: false });
+						return;
+					}
+
+					run();
 				});
+				asynchronous = true;
 			};
 
 			stopped = false;
@@ -609,6 +736,7 @@ function loop(animation: Animation, config: { iterations?: number; resetBeforeIt
 			animation.stop();
 		},
 		reset: () => animation.reset(),
+		__values: () => animation.__values(),
 	};
 }
 

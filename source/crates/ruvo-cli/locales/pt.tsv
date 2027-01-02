@@ -292,6 +292,9 @@ Unsupported condition	Condição não compatível
 Replace it with a supported at-rule and condition.	Substitua por uma regra @ e uma condição compatíveis.
 Check for missing parentheses, colons or semicolons.	Verifique se faltam parênteses, dois-pontos ou ponto e vírgula.
 Warning {}:{} {} {}	Aviso {}:{} {} {}
+{} is deprecated. Use {}.	{} está obsoleto. Use {}.
+{} is unavailable on {}. Provide {}.	{} não está disponível em {}. Indique {}.
+{} is not exported by ruvo. Try {}.	ruvo não exporta {}. Tente {}.
 \n  Did you mean this property: {}	\n  Você quis dizer esta propriedade? {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Como corrigir: {} ("CSS warnings" em docs/cli.md)
 Type check failed. {}	A verificação de tipos falhou. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Atualiza types/ruvo d
 Type check TypeScript including unused declarations and missing returns	Verifica os tipos do TypeScript, incluindo declarações não usadas e retornos ausentes
 Show names and identifiers of available virtual devices	Mostra nomes e identificadores dos dispositivos virtuais disponíveis
 Diagnose development tools and SDKs	Diagnostica ferramentas de desenvolvimento e SDKs
+Migrate ruvo.config.ts to platform sections	Organizar ruvo.config.ts por plataforma
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts foi organizado por plataforma
+Run ruvo check --fix to migrate ruvo.config.ts	Execute ruvo check --fix para migrar ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts é somente leitura
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts mudou durante a migração. Tente novamente
 Check TypeScript types, TSX and CSS, and dependencies	Verifica tipos do TypeScript, TSX e CSS, e dependências
 Build an app that does not connect to the development server	Compila um app que não se conecta ao servidor de desenvolvimento
 Output directory inside the project (default: dist/<platform>)	Pasta de saída dentro do projeto (padrão: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Os nome
 publicEnv lists {} twice	publicEnv lista {} duas vezes
 {} has no value. Set it in .env or the environment	{} não tem valor. Defina-o no .env ou no ambiente
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} não está em publicEnv nem em secretEnv no ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Aviso: se o código ler estes com import.meta.env, qualquer pessoa com o app poderá ler os valores: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	Aviso: se o código ler estes com import.meta.env / ruvo/env, qualquer pessoa com o app poderá ler os valores: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Os nomes em secretEnv devem começar com A a Z, usar A a Z, 0 a 9 ou _ e não começar com RUVO_
 secretEnv lists {} twice	secretEnv lista {} duas vezes
 Import names from ruvo/env with { }	Importe os nomes de ruvo/env com { }
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	O valor de {} deve ser uma ún
 Restart ruvo dev to reload .env	Reinicie o ruvo dev para reler o .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Não foi possível instalar ruvo {}, o SDK correspondente a esta CLI. Verifique a rede e tente novamente, ou instale uma CLI publicada com npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	O SDK no código-fonte do Ruvo não é a versão {}
-Updated ruvo to SDK {}	ruvo atualizado para o SDK {}
+No packages were updated	Nenhum pacote foi atualizado
 {} is not valid JSON	{} não é um JSON válido
 Could not update the lock file: {}	Não foi possível atualizar o arquivo de lock: {}
 Cannot read package.json	Não foi possível ler package.json
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	Não foi possível executar o java. Instale um JD
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	O envio falhou. Primeiro crie o app no Play Console e dê à conta de serviço permissão de publicação
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Defina signing.ios.identity e signing.ios.provisioningProfile, ou nenhum para assinatura automática
 No answer was entered	Nenhuma resposta foi digitada
+Checking packages	Verificando pacotes
+ruvo {} is up to date	ruvo {} já está atualizado
+Using ruvo {}	Usando o ruvo {}
+Install the build on a connected device and open it, without a development server	Instalar a build em um dispositivo conectado e abri-la, sem servidor de desenvolvimento
+Device name or ID for --install (without a value: choose from a list)	Nome ou ID do dispositivo para --install (sem valor: escolher em uma lista)
+--install supports only ios and android	--install é compatível apenas com ios e android
+"{wanted}" is not a connected device	"{wanted}" não é um dispositivo conectado
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Nenhum dispositivo conectado. Conecte com um cabo, desbloqueie e ative o Modo de Desenvolvedor (iOS) ou a depuração USB (Android)
+Several devices are connected. Choose one with --device	Há vários dispositivos conectados. Escolha um com --device
+The device CPU {other} is not supported	A CPU {other} do dispositivo não é compatível
+Installing on {}	Instalando em {}
+The app was installed but could not be opened. Open it on the device	O app foi instalado, mas não pôde ser aberto. Abra-o no dispositivo
+--install requires an appId specific to the app	--install exige um appId próprio do app
+Preparing development signing with Xcode	Preparando a assinatura de desenvolvimento com o Xcode
+Xcode did not create a provisioning profile	O Xcode não criou um perfil de provisionamento
+Cannot read the code signature	Não foi possível ler a assinatura do código
+Installed on the device	Instalado no dispositivo

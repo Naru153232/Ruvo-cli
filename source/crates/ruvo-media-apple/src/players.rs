@@ -25,6 +25,7 @@ use objc2_foundation::{
 };
 #[cfg(feature = "video")]
 use objc2_quartz_core::CALayer;
+use ruvo_host_apple::callback;
 use ruvo_platform::{DeviceError, MediaCommand, MediaEvent, MediaSource};
 
 use crate::file::TemporaryFile;
@@ -254,9 +255,11 @@ impl Inner {
 
 		let inner = Rc::downgrade(self);
 		let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
-			if let Some(inner) = inner.upgrade() {
-				inner.poll();
-			}
+			callback(|| {
+				if let Some(inner) = inner.upgrade() {
+					inner.poll();
+				}
+			});
 		});
 
 		// SAFETY: タイマーはメインスレッドの実行ループに登録し、block もそこだけで動いて捨てられる。
@@ -273,14 +276,30 @@ impl Inner {
 	fn poll(self: &Rc<Self>) {
 		let mut events = Vec::new();
 
-		for (id, item) in self.items.borrow_mut().iter_mut() {
-			item.check(&mut |event| events.push((*id, event)));
+		let ids: Vec<u64> = self.items.borrow().keys().copied().collect();
+
+		for id in ids {
+			// 借用を境界の内側に置き、失敗の後始末を始める前に解く。
+			let checked = callback(|| {
+				if let Some(item) = self.items.borrow_mut().get_mut(&id) {
+					item.check(&mut |event| events.push((id, event)));
+				}
+
+				true
+			});
+
+			// 読むたびに失敗し続けないよう、この再生だけを失敗にして知らせる。
+			if !checked && let Some(item) = self.items.borrow_mut().get_mut(&id) {
+				item.failed = true;
+				events.push((id, MediaEvent::Failed(DeviceError::Io)));
+			}
 		}
 
 		self.update_timer();
 
+		// 一件の届け先が失敗しても、残りは知らせる。
 		for (id, event) in events {
-			(self.send)(id, event);
+			callback(|| (self.send)(id, event));
 		}
 	}
 
@@ -514,12 +533,17 @@ fn observe_end(
 	item: &AVPlayerItem,
 ) -> Retained<ProtocolObject<dyn NSObjectProtocol>> {
 	let block = RcBlock::new(move |_notification: NonNull<NSNotification>| {
-		DispatchQueue::main().exec_async(move || {
-			let inner = OWNERS.with_borrow(|owners| owners.get(&owner).and_then(Weak::upgrade));
+		callback(|| {
+			DispatchQueue::main().exec_async(move || {
+				callback(|| {
+					let inner =
+						OWNERS.with_borrow(|owners| owners.get(&owner).and_then(Weak::upgrade));
 
-			if let Some(inner) = inner {
-				inner.ended(id);
-			}
+					if let Some(inner) = inner {
+						inner.ended(id);
+					}
+				});
+			});
 		});
 	});
 

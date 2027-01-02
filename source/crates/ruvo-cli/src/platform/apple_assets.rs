@@ -134,13 +134,27 @@ fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
 	set(plist, "UILaunchScreen", &screen)
 }
 
+/// 大文字小文字を区別しないディスクでも、別名 appicon が既定の画像を上書きしないようにする。
+fn primary_icon_name(alternates: &[(String, PathBuf)]) -> &'static str {
+	if alternates
+		.iter()
+		.any(|(name, _)| name.eq_ignore_ascii_case("AppIcon"))
+	{
+		// 別名にはハイフンを使えない。
+		"Ruvo-Primary"
+	} else {
+		"AppIcon"
+	}
+}
+
 /// 実機向けのアイコンと起動画面を作る。App Store が求める大きさは actool が 1 枚から作る。
 fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 	let icon = branding.icon.as_ref().context("icon is missing")?;
 	let work = tempfile::tempdir()?;
 	let catalog = new_catalog(work.path())?;
+	let primary = primary_icon_name(&branding.alternates);
 
-	app_icon_set(&catalog, "AppIcon", icon)?;
+	app_icon_set(&catalog, primary, icon)?;
 
 	for (name, file) in &branding.alternates {
 		app_icon_set(&catalog, name, file)?;
@@ -160,7 +174,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 	}
 
 	run(command
-		.args(["--app-icon", "AppIcon", "--output-partial-info-plist"])
+		.args(["--app-icon", primary, "--output-partial-info-plist"])
 		.arg(&partial))?;
 	ensure!(
 		app.join("Assets.car").is_file(),
@@ -171,7 +185,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.arg(format!("Merge \"{}\"", partial.display()))
 		.arg(plist))?;
 	run(Command::new("plutil")
-		.args(["-replace", "CFBundleIconName", "-string", "AppIcon"])
+		.args(["-replace", "CFBundleIconName", "-string", primary])
 		.arg(plist))?;
 
 	if let Some(screen) = screen {
@@ -299,4 +313,18 @@ fn run(command: &mut Command) -> Result<()> {
 		String::from_utf8_lossy(&result.stderr).trim()
 	);
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 同じフォルダを使う場合だけ、既定の素材名を変えて別名を保つ。
+	#[test]
+	fn primary_icon_avoids_alternate_name() {
+		let icons = [("appicon".to_owned(), PathBuf::from("night.png"))];
+
+		assert_eq!(primary_icon_name(&[]), "AppIcon");
+		assert!(!primary_icon_name(&icons).eq_ignore_ascii_case(&icons[0].0));
+	}
 }

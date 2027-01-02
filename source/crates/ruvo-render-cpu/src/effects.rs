@@ -9,7 +9,7 @@ use std::sync::Arc;
 use ruvo_platform::{Color, Command, Filter, Projection, Rect};
 use vello_cpu::kurbo::Affine;
 use vello_cpu::peniko::{ImageAlphaType, ImageSampler};
-use vello_cpu::{Image, ImageSource, PixelMetadata, Pixmap, RenderContext};
+use vello_cpu::{Image, ImageSource, PixelMetadata, Pixmap};
 
 use crate::bounds::cover;
 use crate::shapes::{affine, clip_path, rect, vector_path};
@@ -173,8 +173,10 @@ impl CpuRenderer {
 		let cover = draw(mask);
 
 		for (pixel, cover) in pixels
-			.chunks_exact_mut(PIXEL)
-			.zip(cover.chunks_exact(PIXEL))
+			.as_chunks_mut::<PIXEL>()
+			.0
+			.iter_mut()
+			.zip(cover.as_chunks::<PIXEL>().0)
 		{
 			let amount = u16::from(cover[3]);
 
@@ -221,7 +223,7 @@ impl CpuRenderer {
 		background: Color,
 		draw: impl FnOnce(&mut Self),
 	) -> Vec<u8> {
-		let context = std::mem::replace(&mut self.context, RenderContext::new(size.0, size.1));
+		let context = std::mem::replace(&mut self.context, crate::single_context(size));
 		let resources = std::mem::take(&mut self.resources);
 
 		draw(self);

@@ -112,5 +112,6 @@ pub(crate) fn script(id: &str) -> Script {
 		widgets: Vec::new(),
 		map: None,
 		imports: Vec::new(),
+		unsplit: Vec::new(),
 	}
 }

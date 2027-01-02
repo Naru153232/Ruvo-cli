@@ -7,7 +7,8 @@ use ruvo_platform::{NodeId, Point, Rect, Size, Transform};
 use super::depth::has_depth;
 use super::stacking::{Stacking, is_fixed_to_screen};
 use crate::css::style::{Display, PaintStyle};
-use crate::tree::{Node, Tree};
+use crate::text::Run;
+use crate::tree::Tree;
 
 /// 調べている範囲。
 struct Search<'a> {
@@ -59,7 +60,7 @@ impl Search<'_> {
 			return true;
 		}
 
-		if self.keeps_surfaces && has_surface(node) {
+		if self.keeps_surfaces && (node.is_text_field() || self.tree.surfaces.contains(&id)) {
 			return true;
 		}
 
@@ -94,40 +95,10 @@ impl Search<'_> {
 			return false;
 		}
 
-		let in_run = layout.runs.iter().any(|run| {
-			let shown = run
-				.shown
-				.as_ref()
-				.map_or(Size::default(), |shown| shown.size());
-			let rect = Rect {
-				width: run.rect.width.max(shown.width),
-				height: run.rect.height.max(shown.height),
-				..run.rect
-			};
-			// 文中の要素の余白と影は、行の上下へはみ出す。
-			let spills = run.boxes.iter().filter_map(|item| {
-				let style = &self.tree.get(item.id)?.style;
-				let layout = &style.layout;
-				let edge = |side: usize| {
-					layout.padding[side].resolve(run.rect.width) + layout.border[side]
-				};
-
-				Some(spill(&style.paint) + edge(0).max(edge(2)))
-			});
-			// 文字の影も、行の外へはみ出す。
-			let shadows = (run.paragraph.spans.iter())
-				.flat_map(|span| &span.style.shadows)
-				.map(|shadow| shadow.blur * 1.5 + shadow.x.abs().max(shadow.y.abs()));
-			let by = spills.chain(shadows).fold(0.0, f32::max);
-			let rect = Rect::new(
-				rect.x - by,
-				rect.y - by,
-				rect.width + by * 2.0,
-				rect.height + by * 2.0,
-			);
-
-			self.overlaps(rect, &place, blur)
-		});
+		let in_run = layout
+			.runs
+			.iter()
+			.any(|run| self.overlaps(run_bounds(self.tree, run), &place, blur));
 
 		in_run
 			|| node.children.iter().any(|child| {
@@ -169,16 +140,40 @@ impl Search<'_> {
 	}
 }
 
-/// OS の表示を重ねる要素か、入力中の状態を持つ要素かを返す。
-fn has_surface(node: &Node) -> bool {
-	matches!(node.tag(), "input" | "textarea" | "video" | "native")
-		|| node.element().is_some_and(|element| {
-			element.text("data-glass").is_some() || element.text("data-control").is_some()
-		})
+/// 文字と文中の要素、影を合わせた、段落の描画範囲を返す。
+pub(super) fn run_bounds(tree: &Tree, run: &Run) -> Rect {
+	let shown = run
+		.shown
+		.as_ref()
+		.map_or(Size::default(), |shown| shown.size());
+	let rect = Rect {
+		width: run.rect.width.max(shown.width),
+		height: run.rect.height.max(shown.height),
+		..run.rect
+	};
+	// 文中の要素の余白と影は、行の上下へはみ出す。
+	let spills = run.boxes.iter().filter_map(|item| {
+		let style = &tree.get(item.id)?.style;
+		let layout = &style.layout;
+		let edge = |side: usize| layout.padding[side].resolve(run.rect.width) + layout.border[side];
+
+		Some(spill(&style.paint) + edge(0).max(edge(2)))
+	});
+	// 文字の影も、行の外へはみ出す。
+	let shadows = (run.paragraph.spans.iter())
+		.flat_map(|span| &span.style.shadows)
+		.map(|shadow| shadow.blur * 1.5 + shadow.x.abs().max(shadow.y.abs()));
+	let by = spills.chain(shadows).fold(0.0, f32::max);
+	Rect::new(
+		rect.x - by,
+		rect.y - by,
+		rect.width + by * 2.0,
+		rect.height + by * 2.0,
+	)
 }
 
 /// 影と輪郭が枠の外へ広がる、最大の長さを返す。
-fn spill(paint: &PaintStyle) -> f32 {
+pub(super) fn spill(paint: &PaintStyle) -> f32 {
 	paint
 		.shadows
 		.iter()

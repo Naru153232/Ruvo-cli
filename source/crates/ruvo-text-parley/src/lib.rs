@@ -98,7 +98,11 @@ impl ParleyText {
 	///
 	/// タブは空白の字形にし、`tabs` にある幅を後ろに足す。足りない分は 0 とみなす。
 	fn shape(&mut self, paragraph: &Paragraph, tabs: &[f32]) -> Arranged {
-		let source: String = paragraph.spans.iter().map(|span| &*span.text).collect();
+		// 1つの書式だけなら、言語や改行の判定に元の文字列をそのまま使える。
+		let source = match &paragraph.spans[..] {
+			[span] => Cow::Borrowed(span.text.as_str()),
+			spans => Cow::Owned(spans.iter().map(|span| &*span.text).collect::<String>()),
+		};
 		let marks = marks(paragraph, &source);
 		let mut marks = marks.iter().peekable();
 		let mut tabs = tabs.iter().copied();
@@ -114,13 +118,28 @@ impl ParleyText {
 		let mut inserts = Inserts::default();
 		let mut spacers = Vec::new();
 		// 書式の番号ごとの、直接囲む文中の要素。
+		let has_boxes = !paragraph.boxes.is_empty();
 		let mut owners = Vec::new();
 		let mut lines = Vec::new();
 		let mut shadows = Vec::new();
 		let mut box_styles = Vec::with_capacity(paragraph.boxes.len());
 
+		// 飾りのない段落は書式ごとの空の配列も持たない。タブにも同じ書式を使う。
+		let mut decorate = |index: u16, style: &TextStyle| {
+			let index = usize::from(index);
+
+			if !style.decorations.is_empty() {
+				lines.resize_with(index, Box::default);
+				lines.push(style.decorations.clone().into_boxed_slice());
+			}
+
+			if !style.shadows.is_empty() {
+				shadows.push((index, style.shadows.clone().into_boxed_slice()));
+			}
+		};
+
 		// 最初の書式は、行の最小の高さを決める。
-		if !paragraph.boxes.is_empty() {
+		if has_boxes {
 			builder.push_style(
 				parley_style(base_style(paragraph), language, paragraph.wrap),
 				None,
@@ -163,13 +182,11 @@ impl ParleyText {
 
 			let index = builder.push_style(base.clone(), parent);
 
-			owners.push(owner);
-			lines.resize(owners.len() - 1, Vec::new());
-			lines.push(span.style.decorations.clone());
-
-			if !span.style.shadows.is_empty() {
-				shadows.push((owners.len() - 1, span.style.shadows.clone()));
+			if has_boxes {
+				owners.push(owner);
 			}
+
+			decorate(index, &span.style);
 
 			for part in span.text.split_inclusive('\t') {
 				let words = part.strip_suffix('\t').unwrap_or(part);
@@ -189,13 +206,11 @@ impl ParleyText {
 					let index = builder.push_style(tab, parent);
 					let from = text.len();
 
-					owners.push(owner);
-					lines.push(span.style.decorations.clone());
-
-					if !span.style.shadows.is_empty() {
-						shadows.push((owners.len() - 1, span.style.shadows.clone()));
+					if has_boxes {
+						owners.push(owner);
 					}
 
+					decorate(index, &span.style);
 					text.push(' ');
 					builder.push_style_run(index, from..text.len());
 				}
@@ -218,8 +233,6 @@ impl ParleyText {
 			);
 		}
 
-		lines.resize(owners.len(), Vec::new());
-
 		for spacer in spacers {
 			builder.push_inline_box(spacer);
 		}
@@ -227,11 +240,11 @@ impl ParleyText {
 		Arranged {
 			layout: builder.build(text),
 			inserts,
-			owners,
-			lines,
+			owners: owners.into_boxed_slice(),
+			lines: lines.into_boxed_slice(),
 			colored: !shadows.is_empty() && has_color_glyphs(&source),
-			shadows,
-			boxes: paragraph.boxes.clone(),
+			shadows: shadows.into_boxed_slice(),
+			boxes: paragraph.boxes.clone().into_boxed_slice(),
 		}
 	}
 

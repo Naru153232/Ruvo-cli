@@ -24,6 +24,23 @@ impl Pixels {
 	}
 }
 
+impl From<Pixels> for ruvo_render_cpu::DecodedImage {
+	/// 縮めずに読むので、配置にも画素の大きさを使う。
+	fn from(pixels: Pixels) -> Self {
+		Self {
+			natural: pixels.size(),
+			width: pixels.width,
+			height: pixels.height,
+			pixels: pixels.data,
+		}
+	}
+}
+
+/// 見せる大きさが変わったPNGを読み直す。大きさの上限は使わず、描画器に縮めてもらう。
+pub fn read_again(data: &[u8], _max: u16) -> Option<ruvo_render_cpu::DecodedImage> {
+	read_png(std::io::Cursor::new(data)).ok().map(Into::into)
+}
+
 /// PNGを、アルファを乗算済みのRGBA8として読む。
 pub fn read_png(source: impl BufRead + Seek) -> Result<Pixels, String> {
 	let mut decoder = png::Decoder::new(source);

@@ -21,6 +21,8 @@ private struct TabProps: Decodable {
 	let tint: String?
 	let inactiveTint: String?
 	let labels: Bool?
+	/// バーの上の欄の場所を OS に用意させるか。中身は Ruvo が描く。
+	let accessory: Bool?
 }
 
 /// TS の部品が描いた絵柄。`[幅, 高さ, 倍率, RGBA8 の base64]` で届く。
@@ -180,7 +182,40 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 	@Published var tint: Color?
 	@Published var inactiveTint: UIColor?
 	@Published var labels = true
+	@Published var accessory = false
 	var instance = 0
+	/// 欄の位置を、TabView を載せる面の座標にするための面。
+	weak var host: UIView?
+	/// OS が置いた欄の枠 (ウィンドウの座標) と、最後に TS に知らせた値。
+	var slot = CGRect.zero
+	private var placed: [String: Double] = [:]
+
+	/// OS が置いた欄の枠を TS に知らせる。TS はそこに中身を描く。面の大きさが変わった時にも呼ぶ。
+	func place() {
+		guard let host = host, host.window != nil, slot.width > 0, slot.height > 0 else {
+			return
+		}
+
+		let local = host.convert(slot, from: nil)
+		let value: [String: Double] = [
+			"x": Double(local.minX), "y": Double(local.minY),
+			"width": Double(local.width), "height": Double(local.height),
+			"hostWidth": Double(host.bounds.width), "hostHeight": Double(host.bounds.height),
+		]
+
+		if value == placed {
+			return
+		}
+
+		placed = value
+
+		let name = "v\(instance)_accessory"
+
+		// SwiftUI の表示の更新中に TS を呼ばないように、次の回で送る。
+		DispatchQueue.main.async {
+			Bridge.emit("tabBar", name, value)
+		}
+	}
 
 	/// 押されたタブの値を送る。選び直しも送る。
 	func select(_ value: String) {
@@ -254,6 +289,7 @@ private struct TabsView: View {
 
 	var body: some View {
 		tabs
+			.modifier(AccessoryPlace(model: model))
 			.tint(model.tint)
 			// 見出しの有無は、作り直さないと項目に反映されない。
 			.id("\(model.labels) \(model.drawsLabels)")
@@ -303,6 +339,33 @@ private struct TabsView: View {
 	}
 }
 
+/// SwiftUI の `tabViewBottomAccessory` で欄の場所とガラスを OS に任せ、中身は空にする。
+/// iOS 26 より前は欄がないので、TS が自分で置く。
+private struct AccessoryPlace: ViewModifier {
+	@ObservedObject var model: TabModel
+
+	@ViewBuilder func body(content: Content) -> some View {
+		#if compiler(>=6.2)
+		if #available(iOS 26.0, *), model.accessory {
+			content.tabViewBottomAccessory {
+				Color.clear
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.onGeometryChange(for: CGRect.self) { proxy in
+						proxy.frame(in: .global)
+					} action: { rect in
+						model.slot = rect
+						model.place()
+					}
+			}
+		} else {
+			content
+		}
+		#else
+		content
+		#endif
+	}
+}
+
 /// タブの中身の下にある面を透かす。
 ///
 /// TabView はタブの面を、そのタブを初めて選んだ時に不透明な地色で作る。作られた面の
@@ -347,7 +410,10 @@ private final class ClearingView: UIView {
 /// TabView を載せる面。タブバー以外の背景を透かし、後ろの Ruvo の画面を見せる。
 private final class TabHostView: UIView {
 	private let host: UIHostingController<TabsView>
+	private let model: TabModel
+
 	init(model: TabModel) {
+		self.model = model
 		host = UIHostingController(rootView: TabsView(model: model))
 		super.init(frame: .zero)
 		backgroundColor = .clear
@@ -355,6 +421,24 @@ private final class TabHostView: UIView {
 		host.view.frame = bounds
 		host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 		addSubview(host.view)
+		model.host = self
+	}
+
+	/// 欄があるときは面が広いので、タブバー以外に触れた指は後ろの Ruvo の画面に渡す。
+	override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+		if model.accessory, let bar = tabBar(in: host.view), !bar.bounds.contains(bar.convert(point, from: self)) {
+			return nil
+		}
+
+		return super.hitTest(point, with: event)
+	}
+
+	private func tabBar(in view: UIView) -> UITabBar? {
+		if let bar = view as? UITabBar {
+			return bar
+		}
+
+		return view.subviews.lazy.compactMap { self.tabBar(in: $0) }.first
 	}
 
 	@available(*, unavailable)
@@ -371,7 +455,9 @@ private final class TabHostView: UIView {
 			next = responder.next
 		}
 
-		if window != nil, host.parent == nil, let parent = next as? UIViewController {
+		if window != nil, host.view.superview === self, host.parent == nil,
+			let parent = next as? UIViewController
+		{
 			parent.addChild(host)
 			host.didMove(toParent: parent)
 		}
@@ -379,9 +465,21 @@ private final class TabHostView: UIView {
 		setNeedsLayout()
 	}
 
+	/// ウィンドウを一時的に離れただけでは取り外さず、部品の破棄時に呼ぶ。
+	func detach() {
+		guard host.parent != nil else {
+			return
+		}
+
+		host.willMove(toParent: nil)
+		host.view.removeFromSuperview()
+		host.removeFromParent()
+	}
+
 	override func layoutSubviews() {
 		super.layoutSubviews()
 		clear(host.view)
+		model.place()
 
 		// TabView の中の面は、後から作られる。
 		DispatchQueue.main.async { [weak self] in
@@ -408,6 +506,13 @@ private final class TabHostView: UIView {
 
 	nonisolated init() {}
 
+	/// 親が保持する子コントローラーを外し、選択内容とアイコンも手放す。
+	func dispose() {
+		view?.detach()
+		view = nil
+		model = nil
+	}
+
 	func update(_ data: Data) -> AnyObject? {
 		guard let message = try? JSONDecoder().decode(TabMessage.self, from: data) else {
 			return view
@@ -424,6 +529,7 @@ private final class TabHostView: UIView {
 		model.selected = props.selected ?? ""
 		model.tint = tabColor(props.tint)
 		model.labels = props.labels ?? true
+		model.accessory = props.accessory ?? false
 		model.inactiveTint = tabColor(props.inactiveTint).map { UIColor($0) }
 
 		if view == nil {

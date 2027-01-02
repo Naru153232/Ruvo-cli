@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSString, NSURL};
 #[allow(deprecated)]
 use objc2_ui_kit::{
@@ -29,7 +29,7 @@ struct Target {
 	controller: Weak<RootController>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 選んだか閉じたかを受け取る。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]

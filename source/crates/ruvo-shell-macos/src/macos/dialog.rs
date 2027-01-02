@@ -75,10 +75,14 @@ impl HostView {
 		let waiting = std::mem::take(&mut *self.ivars().waiting_dialogs.borrow_mut());
 
 		for request in waiting {
-			match request.kind {
-				DialogKind::Menu => self.open_menu(&request),
-				_ => self.open_alert(&request),
-			}
+			// 開く途中で失敗したら、選ばずに閉じたものとして答え、残りの依頼を続ける。
+			ruvo_host_apple::callback_or(
+				|| match request.kind {
+					DialogKind::Menu => self.open_menu(&request),
+					_ => self.open_alert(&request),
+				},
+				|| self.answer_dialog(request.id, DialogAnswer::default()),
+			);
 		}
 	}
 
@@ -143,38 +147,40 @@ impl HostView {
 		});
 		let view = Weak::from_retained(&self.retain());
 		let done = RcBlock::new(move |response: NSModalResponse| {
-			let place = usize::try_from(response - NSAlertFirstButtonReturn).ok();
-			let button = place.and_then(|place| order.get(place).copied());
-			let text = if let Some(field) = &field {
-				Some(field.stringValue().to_string())
-			} else if let Some(picker) = &picker {
-				let seconds = picker.dateValue().timeIntervalSince1970() as i64;
+			ruvo_host_apple::callback(|| {
+				let place = usize::try_from(response - NSAlertFirstButtonReturn).ok();
+				let button = place.and_then(|place| order.get(place).copied());
+				let text = if let Some(field) = &field {
+					Some(field.stringValue().to_string())
+				} else if let Some(picker) = &picker {
+					let seconds = picker.dateValue().timeIntervalSince1970() as i64;
 
-				Some(DialogRequest::moment_text(kind, seconds))
-			} else if let Some(well) = &well {
-				// 色のパネルも一緒に閉じる。
-				well.deactivate();
-				NSColorPanel::sharedColorPanel(well.mtm()).orderOut(None);
-				color_text(&well.color())
-			} else {
-				None
-			};
+					Some(DialogRequest::moment_text(kind, seconds))
+				} else if let Some(well) = &well {
+					// 色のパネルも一緒に閉じる。
+					well.deactivate();
+					NSColorPanel::sharedColorPanel(well.mtm()).orderOut(None);
+					color_text(&well.color())
+				} else {
+					None
+				};
 
-			if let Some(view) = view.load() {
-				view.answer_dialog(
-					id,
-					DialogAnswer {
-						button,
-						text: text.unwrap_or_default(),
-					},
-				);
-			}
+				if let Some(view) = view.load() {
+					view.answer_dialog(
+						id,
+						DialogAnswer {
+							button,
+							text: text.unwrap_or_default(),
+						},
+					);
+				}
+			});
 		});
 
-		*self.ivars().dialog.borrow_mut() = Some(Open {
+		self.ivars().dialog.replace(Some(Open {
 			id,
 			shown: Shown::Alert(alert.clone()),
-		});
+		}));
 		alert.beginSheetModalForWindow_completionHandler(&window, Some(&done));
 	}
 
@@ -261,10 +267,10 @@ impl HostView {
 		// 押したまま開くと、離したことはメニューが受け取り、このビューには届かない。
 		self.cancel_press();
 		self.ivars().chosen.set(None);
-		*self.ivars().dialog.borrow_mut() = Some(Open {
+		self.ivars().dialog.replace(Some(Open {
 			id: request.id,
 			shown: Shown::Menu(menu.clone()),
-		});
+		}));
 		menu.popUpMenuPositioningItem_atLocation_inView(
 			None,
 			NSPoint::new(f64::from(x), f64::from(y)),
@@ -305,11 +311,15 @@ impl HostView {
 
 	/// 答えを一度だけアプリに伝える。
 	fn answer_dialog(&self, id: u32, answer: DialogAnswer) {
-		self.ivars()
+		let open = self
+			.ivars()
 			.dialog
 			.borrow_mut()
 			.take_if(|open| open.id == id);
-		self.drive(|host| host.engine.answer_dialog(id, answer));
+
+		// 表示を手放すと AppKit が呼び返すことがあるので、借用を終えてから捨てる。
+		drop(open);
+		self.drive(move |host| host.engine.answer_dialog(id, answer));
 	}
 }
 

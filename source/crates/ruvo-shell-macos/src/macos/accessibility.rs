@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool};
-use objc2::{AnyThread, DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{AnyThread, DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_app_kit::{
 	NSAccessibility, NSAccessibilityAnnouncementKey,
 	NSAccessibilityAnnouncementRequestedNotification, NSAccessibilityButtonRole,
@@ -42,15 +42,24 @@ struct Target {
 
 impl Target {
 	/// 現在も表示中の要素だけを操作し、アプリが受け取ったら画面を描き直す。
-	fn perform(&self, action: impl FnOnce(&mut Host, NodeId) -> bool) -> bool {
+	///
+	/// ほかの処理の途中で届いた操作は列に入り、結果が分からない。受け取ったと答え、支援技術が
+	/// 代わりのクリックを送って二重に動かさないようにする。
+	fn perform(&self, action: impl FnOnce(&mut Host, NodeId) -> bool + 'static) -> bool {
+		let id = self.id;
+
 		self.view.load().is_some_and(|view| {
-			let handled = view.drive(|host| action(host, self.id)).unwrap_or(false);
+			let handled = view.in_order(move |view| {
+				let handled = view.drive_now(|host| action(host, id)).unwrap_or(false);
 
-			if handled {
-				view.draw();
-			}
+				if handled {
+					view.draw();
+				}
 
-			handled
+				handled
+			});
+
+			handled.unwrap_or(true)
 		})
 	}
 
@@ -61,11 +70,11 @@ impl Target {
 
 	/// 値を1段階だけ動かす。
 	fn adjust(&self, increase: bool) -> bool {
-		self.perform(|host, id| host.engine.accessibility_adjust(id, increase))
+		self.perform(move |host, id| host.engine.accessibility_adjust(id, increase))
 	}
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 支援技術の押下を受ける、ボタンと入力欄の代理。
 	// SAFETY: NSAccessibilityElement の初期化と所有規則を守り、AppKit のメインスレッドだけで使う。
 	#[unsafe(super(NSAccessibilityElement))]
@@ -82,7 +91,7 @@ define_class!(
 	}
 );
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 支援技術の増減も受ける、スライダーの代理。
 	///
 	/// 増減のメソッドがあるだけで操作できる要素とみなされるので、ボタンとは別のクラスにする。
@@ -293,9 +302,11 @@ fn update_actions(view: &HostView, item: &NSAccessibilityElement, node: &Semanti
 		let (target, name) = (target.clone(), action.name.clone());
 		// AppKit がブロックを保持する。ビューは弱参照なので、循環しない。
 		let handler = RcBlock::new(move || {
-			let run = |host: &mut Host, id| host.engine.accessibility_action(id, &name);
+			Bool::new(ruvo_host_apple::callback(|| {
+				let name = name.clone();
 
-			Bool::new(target.perform(run))
+				target.perform(move |host, id| host.engine.accessibility_action(id, &name))
+			}))
 		});
 
 		NSAccessibilityCustomAction::initWithName_handler(
@@ -368,11 +379,9 @@ fn is_value_changed(before: &SemanticsNode, after: &SemanticsNode) -> bool {
 impl HostView {
 	/// 描画後に読み上げ情報を反映する。値だけ変わるときは読み上げ位置を維持する。
 	pub fn sync_accessibility(&self) {
-		let nodes = {
-			let host = self.ivars().host.borrow();
-			let Some(host) = host.as_ref() else { return };
-
-			host.engine.semantics()
+		let events = &self.ivars().events;
+		let Some(nodes) = events.with_host(self, |host| host.engine.semantics()) else {
+			return;
 		};
 		let height = self.bounds().size.height;
 		let mut state = self.ivars().accessibility.borrow_mut();
@@ -477,7 +486,10 @@ impl HostView {
 
 	/// キーボードの操作を受ける要素を返す。どの要素も受けていなければ、このビューを返す。
 	pub fn focused_element(&self) -> Retained<AnyObject> {
-		let state = self.ivars().accessibility.borrow();
+		// 読み上げ情報を作り直している間に聞かれたら、このビューで答える。
+		let Ok(state) = self.ivars().accessibility.try_borrow() else {
+			return self.retain().into();
+		};
 
 		focus::focused(&state.nodes)
 			.and_then(|id| state.items.get(&id).cloned())

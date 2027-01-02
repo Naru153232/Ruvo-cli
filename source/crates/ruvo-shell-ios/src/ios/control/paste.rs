@@ -10,9 +10,7 @@ use block2::RcBlock;
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
-use objc2::{
-	ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
-};
+use objc2::{ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSArray, NSError, NSItemProvider, NSObjectProtocol, NSProgress, NSString};
 use objc2_ui_kit::{
@@ -38,7 +36,7 @@ struct Ivars {
 	pasted: RefCell<Option<String>>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// UIPasteControl を載せ、貼り付けたものを受け取るビュー。
 	// SAFETY: 上書きするメソッドは UIView と UIResponder の約束を守る。Drop はない。
 	#[unsafe(super(UIView))]
@@ -56,15 +54,16 @@ define_class!(
 			// SAFETY: UIView の同じ名前のメソッドで、引数はない。
 			let _: () = unsafe { msg_send![super(self), didMoveToWindow] };
 
-			if self.window().is_some() {
-				self.ivars().button.get_or_init(|| {
-					let button = button(self.mtm());
+			if self.window().is_some() && self.ivars().button.get().is_none() {
+				let button = button(self.mtm());
 
-					button.setTarget(Some(ProtocolObject::from_ref(self)));
-					button.setFrame(self.bounds());
+				button.setTarget(Some(ProtocolObject::from_ref(self)));
+				button.setFrame(self.bounds());
+
+				// 先に控える。足す途中で UIKit がここをもう一度呼んでも、二つ目を作らない。
+				if self.ivars().button.set(button.clone()).is_ok() {
 					self.addSubview(&button);
-					button
-				});
+				}
 			}
 		}
 
@@ -128,19 +127,23 @@ impl PasteView {
 			self.mtm(),
 		));
 		let loaded = RcBlock::new(move |object: *mut AnyObject, _error: *mut NSError| {
-			// SAFETY: 読めたものか nil が、呼び出しの間だけ有効な形で届く。
-			let object = unsafe { object.as_ref() };
-			let Some(text) = object.and_then(|object| object.downcast_ref::<NSString>()) else {
-				return;
-			};
-			let (this, text) = (this.clone(), text.to_string());
+			ruvo_host_apple::callback(|| {
+				// SAFETY: 読めたものか nil が、呼び出しの間だけ有効な形で届く。
+				let object = unsafe { object.as_ref() };
+				let Some(text) = object.and_then(|object| object.downcast_ref::<NSString>()) else {
+					return;
+				};
+				let (this, text) = (this.clone(), text.to_string());
 
-			DispatchQueue::main().exec_async(move || {
-				let view = MainThreadMarker::new().and_then(|mtm| this.get(mtm).load());
+				DispatchQueue::main().exec_async(move || {
+					ruvo_host_apple::callback(move || {
+						let view = MainThreadMarker::new().and_then(|mtm| this.get(mtm).load());
 
-				if let Some(view) = view {
-					view.finish(text);
-				}
+						if let Some(view) = view {
+							view.finish(text);
+						}
+					});
+				});
 			});
 		});
 		// SAFETY: NSString は NSItemProviderReading を満たし、block の引数の型は宣言に合わせた。

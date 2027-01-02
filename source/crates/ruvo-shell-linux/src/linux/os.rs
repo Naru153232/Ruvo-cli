@@ -42,6 +42,14 @@ impl Os for LinuxOs {
 		"linux"
 	}
 
+	/// Linux が KiB で公開する物理メモリの総量をバイトに直す。
+	fn physical_memory_bytes(&self) -> Option<u64> {
+		let info = std::fs::read_to_string("/proc/meminfo").ok()?;
+		let total = info.lines().find_map(|line| line.strip_prefix("MemTotal:"))?;
+
+		total.strip_suffix("kB")?.trim().parse::<u64>().ok()?.checked_mul(1024)
+	}
+
 	/// XDG Base Directory の規則に従う。相対パスの指定は、規則のとおり無視する。
 	fn data_directory(&self) -> Option<PathBuf> {
 		let directory = |name: &str| {
@@ -101,6 +109,14 @@ impl Os for LinuxOs {
 	#[cfg(feature = "images")]
 	fn decode(&mut self, data: &[u8]) -> Option<Picture> {
 		super::picture::decode(data)
+	}
+
+	/// 表示中に大きさが変わった画像を、同じ方法で展開し直す。
+	#[cfg(feature = "images")]
+	fn decoder(&self) -> Option<ruvo_desktop::Decoder> {
+		Some(std::rc::Rc::new(|data, max| {
+			super::picture::decode_within(data, max).map(Into::into)
+		}))
 	}
 
 	/// 画像を含まないアプリの配布版には、展開する処理を入れない。

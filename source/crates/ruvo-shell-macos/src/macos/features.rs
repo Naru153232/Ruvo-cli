@@ -346,10 +346,13 @@ impl HostView {
 		}
 
 		let (menu, ids) = self.feature_menu(&entries, sel!(ruvoStatusChosen:));
-		let mut features = self.ivars().features.borrow_mut();
-		let item = features.status.get_or_insert_with(|| {
+		// AppKit が呼び返しても重ならないよう、項目を控えて借用を終えてから内容を変える。
+		let shown = self.ivars().features.borrow().status.clone();
+		let item = shown.unwrap_or_else(|| {
 			NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength)
 		});
+
+		self.ivars().features.borrow_mut().status = Some(item.clone());
 
 		// メニューを付けると、押したときの action は呼ばれない。
 		item.setMenu((!ids.is_empty()).then_some(&*menu));
@@ -367,17 +370,20 @@ impl HostView {
 			}
 		}
 
-		features.status_ids = ids;
+		self.ivars().features.borrow_mut().status_ids = ids;
 		Ok(())
 	}
 
 	/// メニューバーの項目を消す。ないときは何もしない。
 	pub(super) fn remove_status_item(&self) {
-		let mut features = self.ivars().features.borrow_mut();
+		let item = {
+			let mut features = self.ivars().features.borrow_mut();
 
-		features.status_ids.clear();
+			features.status_ids.clear();
+			features.status.take()
+		};
 
-		if let Some(item) = features.status.take() {
+		if let Some(item) = item {
 			NSStatusBar::systemStatusBar().removeStatusItem(&item);
 		}
 	}

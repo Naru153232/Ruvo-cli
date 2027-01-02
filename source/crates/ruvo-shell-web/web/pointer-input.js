@@ -166,10 +166,13 @@ function watchWheel(target, locate, onWheel, signal) {
 			return;
 		}
 
+		// ピクセルと行の換算は枠の寸法に依存しないので、ページ単位のときだけ読む。
+		const mode = event.deltaMode;
+		const page = mode === WheelEvent.DOM_DELTA_PAGE;
 		const used = onWheel({
 			...locate(event),
-			deltaX: wheelPixels(event.deltaX, event.deltaMode, target.clientWidth),
-			deltaY: wheelPixels(event.deltaY, event.deltaMode, target.clientHeight),
+			deltaX: wheelPixels(event.deltaX, mode, page ? target.clientWidth : 0),
+			deltaY: wheelPixels(event.deltaY, mode, page ? target.clientHeight : 0),
 		});
 
 		if (used !== false) {

@@ -42,9 +42,15 @@ impl Painter<'_> {
 
 			if let Some(range) = self.selected.get(&key).cloned() {
 				let mut start = 0;
+				let default = [(range.end, None)];
+				let colors = if run.selection_colors.is_empty() {
+					&default[..]
+				} else {
+					&run.selection_colors
+				};
 
 				// 入れ子の `Text` は、部分ごとに違う色を持てる。
-				for &(end, color) in &run.selection_colors {
+				for &(end, color) in colors {
 					let piece = range.start.max(start)..range.end.min(end);
 
 					start = end;

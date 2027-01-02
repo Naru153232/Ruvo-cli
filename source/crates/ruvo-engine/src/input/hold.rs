@@ -44,7 +44,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		}
 
-		let pressed = self.deliver(target, "longpress", point_payload(point));
+		// 同じ要素に複数の指が触れていても、長押しとその後の移動・解放を結び付けられるようにする。
+		let mut payload = point_payload(point);
+
+		payload["pointerId"] = pointer.into();
+		let pressed = self.deliver(target, "longpress", payload);
 
 		if pressed == Response::Prevented {
 			return true;
@@ -113,7 +117,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.map(|press| press.last)
 			.collect();
 
-		last.sort_unstable_by_key(|event| event.id);
+		crate::sort::unstable_by(&mut last, |a, b| a.id.cmp(&b.id));
 
 		for event in last {
 			self.pointer_cancel(event);

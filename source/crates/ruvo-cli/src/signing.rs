@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 
 use crate::cache::Optimization;
 use crate::config::Config;
-use crate::platform::Platform;
+use crate::platform::{Development, Platform};
 use crate::store::{self, apple::Account};
 
 const STORE_PASSWORD: &str = "RUVO_ANDROID_KEYSTORE_PASSWORD";
@@ -61,6 +61,8 @@ pub enum IosKeys {
 	},
 	/// Xcode の自動署名。証明書とプロファイルは Xcode が作る。
 	Automatic(Account),
+	/// つないだ実機に直接入れる開発用の署名。IPA ではなく `.app` を作る。
+	Development(Development),
 }
 
 /// ビルドの呼び出しで選ぶもの。
@@ -132,6 +134,31 @@ pub fn file(root: &Path, path: &str) -> Result<PathBuf> {
 }
 
 impl Release {
+	/// `--install` で iOS の実機に入れるときの指定。
+	pub fn install_ios(
+		root: &Path,
+		config: &Config,
+		device: &str,
+		interactive: bool,
+	) -> Result<Self> {
+		ensure!(
+			config
+				.app_id
+				.as_ref()
+				.is_some_and(|id| !id.eq_ignore_ascii_case("dev.ruvo.app.local")),
+			"--install requires an appId specific to the app"
+		);
+
+		Ok(Self::Ios(IosRelease {
+			signing: IosKeys::Development(Development {
+				account: store::apple::development_account(root, config, interactive)?,
+				device: device.to_owned(),
+			}),
+			build_number: config.build_number.unwrap_or(1),
+			submit: None,
+		}))
+	}
+
 	/// 時間のかかる処理の前に、足りない指定をまとめて知らせる。
 	pub fn resolve(
 		root: &Path,
@@ -210,7 +237,10 @@ impl Release {
 			Platform::Ios => {
 				let signing = &config.signing.ios;
 				let identity = value("RUVO_IOS_IDENTITY", &signing.identity);
-				let profile = value("RUVO_IOS_PROVISIONING_PROFILE", &signing.provisioning_profile);
+				let profile = value(
+					"RUVO_IOS_PROVISIONING_PROFILE",
+					&signing.provisioning_profile,
+				);
 
 				// App Store は、アイコンのないアプリを受け付けない。
 				ensure!(
@@ -219,9 +249,11 @@ impl Release {
 				);
 				let keys = match (identity, profile) {
 					// どちらの指定もなければ、Xcode の自動署名にする。
-					(None, None) => {
-						IosKeys::Automatic(store::apple::account(root, config, options.interactive)?)
-					}
+					(None, None) => IosKeys::Automatic(store::apple::account(
+						root,
+						config,
+						options.interactive,
+					)?),
 					(Some(identity), Some(profile)) => {
 						let widget_profile = value(
 							"RUVO_IOS_WIDGET_PROVISIONING_PROFILE",
@@ -243,6 +275,7 @@ impl Release {
 				let submit = match (&keys, options.submit) {
 					(_, false) => None,
 					(IosKeys::Automatic(account), true) => Some(account.clone()),
+					(IosKeys::Development(_), true) => None,
 					(IosKeys::Manual { .. }, true) => {
 						Some(store::apple::account(root, config, options.interactive)?)
 					}
@@ -262,7 +295,8 @@ impl Release {
 	pub fn submit(&self, output: &Path, identifier: &str, track: &str) -> Result<()> {
 		match self {
 			Self::Android(AndroidRelease {
-				play: Some(account), ..
+				play: Some(account),
+				..
 			}) => store::android::upload(account, identifier, &output.join("Ruvo.aab"), track),
 			Self::Ios(IosRelease {
 				submit: Some(account),

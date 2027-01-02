@@ -13,8 +13,7 @@ use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGImage;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
-use ruvo_engine::Engine;
-use ruvo_js_jsc::JscEngine;
+use ruvo_host_apple::AppleEngine;
 use ruvo_platform::{Event, ImageId, ScriptError, Viewport};
 #[cfg(feature = "development")]
 use ruvo_protocol::ServerMessage;
@@ -24,13 +23,21 @@ use ruvo_text_parley::ParleyText;
 use super::platform::{MacPlatform, Requests};
 use super::surface;
 
-pub type MacEngine = Engine<MacPlatform, JscEngine, ParleyText>;
+pub type MacEngine = AppleEngine<MacPlatform, ParleyText>;
+
+/// 描いた画面と、OS のガラスより手前の面。ガラスがなければ後ろの値は None。
+pub type Images = (CFRetained<CGImage>, Option<CFRetained<CGImage>>);
 
 /// 動いている Engine と描画先。
 pub struct Host {
+	/// バックグラウンド移行や画面更新では残し、ホストを捨てるときだけ未完の依頼を止める。
+	#[cfg(feature = "native")]
+	native: Rc<ruvo_native_apple::NativeCalls>,
 	pub engine: MacEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
+	/// 最後の描画が途中で終わり、命令が同じでも次に描き直すか。
+	stale: bool,
 }
 
 impl Host {
@@ -49,29 +56,18 @@ impl Host {
 			link,
 		);
 		let text = ParleyText::new();
-		#[cfg(feature = "development")]
-		let engine = Engine::new(platform, JscEngine::new()?, text, viewport)?;
-		#[cfg(not(feature = "development"))]
-		let engine = {
-			let (script, resources) = read_bundle().map_err(|error| ScriptError {
-				message: msg!("app.bundle_read", error),
-				..Default::default()
-			})?;
+		let engine = super::build_mode::engine(platform, text, viewport)?;
+		let mut renderer = CpuRenderer::default();
 
-			Engine::from_files(
-				platform,
-				JscEngine::new()?,
-				text,
-				viewport,
-				&script,
-				&resources,
-			)?
-		};
+		renderer.set_decoder(Rc::new(super::picture::decode_again));
 
 		Ok(Self {
+			#[cfg(feature = "native")]
+			native: Default::default(),
 			engine,
 			requests,
-			renderer: CpuRenderer::default(),
+			renderer,
+			stale: true,
 		})
 	}
 
@@ -80,9 +76,16 @@ impl Host {
 		// エラーは OS の警告で出す。借用は Engine を呼ぶ前に終える。
 		let update = self.requests.borrow_mut().update.take();
 		let update = self.engine.present_diagnostic(update);
-		self.requests.borrow_mut().update = update;
+		let mut requests = self.requests.borrow_mut();
 
-		self.requests.take()
+		requests.update = update;
+
+		#[cfg(feature = "native")]
+		{
+			requests.native = Rc::downgrade(&self.native);
+		}
+
+		std::mem::take(&mut *requests)
 	}
 
 	/// 開発サーバーから届いた更新を適用する。
@@ -114,38 +117,43 @@ impl Host {
 	/// レイヤー上の画像と読み込み済みの素材を残し、再生成できる描画領域を手放す。
 	pub fn release_drawing_buffers(&mut self) {
 		self.renderer.trim();
+		surface::trim();
 	}
 
-	/// 今の画面を描く。
-	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
-		let scene = self.engine.snapshot_frame();
-		let image = surface::image(&mut self.renderer, scene);
+	/// OS がメモリ不足を知らせた。アプリに伝え、作り直せるものを手放す。
+	pub fn release_memory(&mut self) {
+		self.engine.handle(Event::MemoryWarning);
+		self.release_drawing_buffers();
+	}
 
-		if image.is_none() {
+	/// 今の画面を描く。作れなければ None。
+	///
+	/// `keeps` は、前に描いた画像をまだ表示しているか。表示していて画素の変わる更新もなければ、
+	/// 描かずに中の値を None にする。
+	pub fn draw(&mut self, keeps: bool) -> Option<Option<Images>> {
+		self.engine.enable_scroll_layer();
+		self.engine.snapshot_frame();
+		let changed = self.engine.take_repaint() || self.stale;
+
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		if keeps && !changed {
+			return Some(None);
+		}
+
+		self.stale = true;
+		let scene = self.engine.last_frame();
+		let Some(image) = surface::image(&mut self.renderer, scene) else {
 			let (width, height) = CpuRenderer::dimensions(scene);
 
 			eprintln!("[error] {}", msg!("screen.show_size_named", width, height));
-		}
+			return None;
+		};
+		let glass = self.engine.glass_layer();
+		let top = glass.and_then(|top| surface::image(&mut self.renderer, top));
 
-		image
+		// 手前の面だけを作れなかったときも、次の描画でやり直す。
+		self.stale = glass.is_some() && top.is_none();
+		Some(Some((image, top)))
 	}
-
-	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。ガラスがなければ None。
-	pub fn glass_top(&mut self) -> Option<CFRetained<CGImage>> {
-		surface::image(&mut self.renderer, self.engine.glass_layer()?)
-	}
-}
-
-/// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。
-#[cfg(not(feature = "development"))]
-fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
-	let path = objc2_foundation::NSBundle::mainBundle()
-		.resourcePath()
-		.ok_or_else(|| std::io::Error::other(msg!("app.no_resources")))?;
-	let root = std::path::PathBuf::from(path.to_string());
-
-	Ok((
-		std::fs::read_to_string(root.join("application.js"))?,
-		std::fs::read(root.join("resources.json"))?,
-	))
 }

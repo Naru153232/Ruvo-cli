@@ -99,7 +99,7 @@ impl RootController {
 			return;
 		}
 
-		self.drive(|host| {
+		self.drive(move |host| {
 			if host.engine.back_target() == Some(target) {
 				host.engine.go_back();
 			}

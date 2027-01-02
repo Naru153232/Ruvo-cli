@@ -7,6 +7,7 @@
 
 #[cfg(not(feature = "development"))]
 use ruvo_desktop::Bundle;
+use ruvo_desktop::Host;
 #[cfg(not(feature = "development"))]
 use ruvo_platform::msg;
 use winit::application::ApplicationHandler;
@@ -131,6 +132,9 @@ impl ApplicationHandler<Signal> for App {
 			}
 			Signal::Accessibility(event) => screen.accessibility_event(event.window_event),
 			Signal::Settings(settings) => screen.set_settings(settings),
+			Signal::MemoryWarning => {
+				screen.drive(Host::release_memory);
+			}
 		}
 	}
 

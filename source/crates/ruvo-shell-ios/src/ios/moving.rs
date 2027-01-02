@@ -4,7 +4,8 @@
 //! 合成は Core Animation が受け持つ。
 
 use objc2::rc::Retained;
-use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
+use objc2_core_graphics::CGImage;
 use objc2_quartz_core::CALayer;
 use ruvo_platform::{Front, Scene};
 use ruvo_render_cpu::CpuRenderer;
@@ -18,8 +19,14 @@ pub const FRONT_Z: f64 = 1000.0;
 pub struct Moving {
 	clip: Retained<CALayer>,
 	content: Retained<CALayer>,
-	/// `content` に置いた画素の命令。
-	drawn: Option<Scene>,
+}
+
+/// Engine の借用中に決めた画素と位置。UIKit のレイヤーは表示時にだけ触る。
+pub struct Prepared {
+	image: Option<CFRetained<CGImage>>,
+	clip: CGRect,
+	content: CGRect,
+	opacity: f32,
 }
 
 /// 論理座標の範囲を作る。
@@ -41,42 +48,52 @@ impl Moving {
 		clip.addSublayer(&content);
 		clip.setZPosition(FRONT_Z);
 		parent.addSublayer(&clip);
-		Self {
-			clip,
-			content,
-			drawn: None,
-		}
+		Self { clip, content }
 	}
 
-	/// 次の表示で、画素を描き直す。
-	pub fn forget(&mut self) {
-		self.drawn = None;
-	}
-
-	/// 画素が古ければ描き、位置と濃さを合わせる。呼び出し元が [`surface::batch`] の中で呼ぶ。
-	pub fn show(&mut self, renderer: &mut CpuRenderer, front: &Front) {
-		if self.drawn.as_ref() != Some(&front.scene) {
-			let Some(image) = surface::image(renderer, &front.scene) else {
-				return;
-			};
-
-			surface::present(&self.content, &image);
-			self.drawn = Some(front.scene.clone());
+	/// レイヤーに画素と位置を反映する。呼び出し元が `surface::batch` の中で呼ぶ。
+	pub fn show(&self, frame: &Prepared) {
+		if let Some(image) = &frame.image {
+			surface::present(&self.content, image);
 		}
+
+		self.clip.setFrame(frame.clip);
+		self.content.setFrame(frame.content);
+		self.content.setOpacity(frame.opacity);
+	}
+}
+
+impl Prepared {
+	/// 画素が古いときだけ描き直す。動きだけならレイヤー上の画素をそのまま使う。
+	pub fn new(
+		renderer: &mut CpuRenderer,
+		drawn: &mut Option<Scene>,
+		front: &Front,
+	) -> Option<Self> {
+		let image = if drawn.as_ref() != Some(&front.scene) {
+			let image = surface::image(renderer, &front.scene)?;
+
+			*drawn = Some(front.scene.clone());
+			Some(image)
+		} else {
+			None
+		};
 
 		// 画素の境目に合わせて、文字がぼやけないようにする。
 		let snap = |value: f32| (value * front.scene.scale).round() / front.scene.scale;
 		let clip = front.clip;
 
-		self.clip
-			.setFrame(frame(clip.x, clip.y, clip.width, clip.height));
-		self.content.setFrame(frame(
-			snap(front.offset.x) - clip.x,
-			snap(front.offset.y) - clip.y,
-			front.scene.size.width,
-			front.scene.size.height,
-		));
-		self.content.setOpacity(front.opacity);
+		Some(Self {
+			image,
+			clip: frame(clip.x, clip.y, clip.width, clip.height),
+			content: frame(
+				snap(front.offset.x) - clip.x,
+				snap(front.offset.y) - clip.y,
+				front.scene.size.width,
+				front.scene.size.height,
+			),
+			opacity: front.opacity,
+		})
 	}
 }
 

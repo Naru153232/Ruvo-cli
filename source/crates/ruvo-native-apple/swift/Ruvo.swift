@@ -10,12 +10,12 @@ import UIKit
 import AppKit
 #endif
 
-#if canImport(UIKit)
 /// 端末の言語に合わせる。日本語以外では英語にする。
 private func ruvoText(_ japanese: String, _ english: String) -> String {
 	Locale.preferredLanguages.first?.hasPrefix("ja") == true ? japanese : english
 }
 
+#if canImport(UIKit)
 /// この OS の表示の型。
 public typealias RuvoPlatformView = UIView
 #else

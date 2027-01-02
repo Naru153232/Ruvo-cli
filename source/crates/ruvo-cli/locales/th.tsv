@@ -292,6 +292,9 @@ Unsupported condition	เงื่อนไขที่ไม่รองรั�
 Replace it with a supported at-rule and condition.	เปลี่ยนเป็น at-rule และเงื่อนไขที่รองรับ
 Check for missing parentheses, colons or semicolons.	ตรวจสอบวงเล็บ โคลอน หรืออัฒภาคที่หายไป
 Warning {}:{} {} {}	คำเตือน {}:{} {} {}
+{} is deprecated. Use {}.	เลิกใช้ {} แล้ว โปรดใช้ {}
+{} is unavailable on {}. Provide {}.	ไม่สามารถใช้ {} บน {} ได้ โปรดระบุ {}
+{} is not exported by ruvo. Try {}.	ruvo ไม่ได้ส่งออก {} ลองใช้ {}
 \n  Did you mean this property: {}	\n  คุณหมายถึงพร็อพเพอร์ตีนี้หรือไม่: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  วิธีแก้: {} ("CSS warnings" ใน docs/cli.md)
 Type check failed. {}	ตรวจชนิดข้อมูลไม่ผ่าน {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	อัปเดต ty
 Type check TypeScript including unused declarations and missing returns	ตรวจชนิดข้อมูล TypeScript รวมถึงการประกาศที่ไม่ได้ใช้และ return ที่ขาดไป
 Show names and identifiers of available virtual devices	แสดงชื่อและตัวระบุของอุปกรณ์เสมือนที่ใช้ได้
 Diagnose development tools and SDKs	วินิจฉัยเครื่องมือพัฒนาและ SDK
+Migrate ruvo.config.ts to platform sections	จัดกลุ่มการตั้งค่า ruvo.config.ts ตามแพลตฟอร์ม
+Updated ruvo.config.ts to use platform sections	จัดกลุ่มการตั้งค่า ruvo.config.ts ตามแพลตฟอร์มแล้ว
+Run ruvo check --fix to migrate ruvo.config.ts	เรียกใช้ ruvo check --fix เพื่อย้ายการตั้งค่า ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts เป็นไฟล์อ่านอย่างเดียว
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts เปลี่ยนแปลงระหว่างย้ายการตั้งค่า โปรดลองอีกครั้ง
 Check TypeScript types, TSX and CSS, and dependencies	ตรวจชนิดข้อมูล TypeScript, TSX, CSS และ dependency
 Build an app that does not connect to the development server	บิลด์แอปที่ไม่เชื่อมต่อกับเซิร์ฟเวอร์สำหรับพัฒนา
 Output directory inside the project (default: dist/<platform>)	โฟลเดอร์ผลลัพธ์ภายในโปรเจกต์ (ค่าเริ่มต้น: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	ชื�
 publicEnv lists {} twice	publicEnv มี {} ซ้ำสองครั้ง
 {} has no value. Set it in .env or the environment	{} ไม่มีค่า กำหนดใน .env หรือตัวแปรสภาพแวดล้อม
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} ไม่อยู่ใน publicEnv หรือ secretEnv ใน ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	คำเตือน: ถ้าโค้ดอ่านค่าเหล่านี้ด้วย import.meta.env ผู้ที่มีแอปจะอ่านค่าได้: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	คำเตือน: ถ้าโค้ดอ่านค่าเหล่านี้ด้วย import.meta.env / ruvo/env ผู้ที่มีแอปจะอ่านค่าได้: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	ชื่อใน secretEnv ต้องขึ้นต้นด้วย A-Z ใช้ได้เฉพาะ A-Z, 0-9 หรือ _ และห้ามขึ้นต้นด้วย RUVO_
 secretEnv lists {} twice	secretEnv ระบุ {} ซ้ำสองครั้ง
 Import names from ruvo/env with { }	import ชื่อจาก ruvo/env ด้วย { }
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	ค่าของ {} ต้�
 Restart ruvo dev to reload .env	เริ่ม ruvo dev ใหม่เพื่ออ่าน .env อีกครั้ง
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	ติดตั้ง ruvo {} ซึ่งเป็น SDK ที่ตรงกับ CLI นี้ไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง หรือติดตั้ง CLI ที่เผยแพร่แล้วด้วย npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	SDK ในซอร์สของ Ruvo ไม่ใช่เวอร์ชัน {}
-Updated ruvo to SDK {}	อัปเดต ruvo เป็น SDK {} แล้ว
+No packages were updated	ไม่มีแพ็กเกจที่ได้รับการอัปเดต
 {} is not valid JSON	{} ไม่ใช่ JSON ที่ถูกต้อง
 Could not update the lock file: {}	อัปเดตไฟล์ล็อกไม่ได้: {}
 Cannot read package.json	อ่าน package.json ไม่ได้
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	เรียกใช้ java ไม่ได้ 
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	อัปโหลดไม่สำเร็จ ต้องสร้างแอปใน Play Console ก่อน และให้สิทธิ์เผยแพร่แก่บัญชีบริการ
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	ตั้งค่าทั้ง signing.ios.identity และ signing.ios.provisioningProfile หรือเว้นทั้งคู่เพื่อลงนามอัตโนมัติ
 No answer was entered	ไม่ได้ป้อนคำตอบ
+Checking packages	กำลังตรวจสอบแพ็กเกจ
+ruvo {} is up to date	ruvo {} เป็นเวอร์ชันล่าสุดแล้ว
+Using ruvo {}	กำลังใช้ ruvo {}
+Install the build on a connected device and open it, without a development server	ติดตั้งบิลด์ลงอุปกรณ์ที่เชื่อมต่ออยู่และเปิด โดยไม่ต้องใช้เซิร์ฟเวอร์พัฒนา
+Device name or ID for --install (without a value: choose from a list)	ชื่อหรือ ID อุปกรณ์สำหรับ --install (ไม่ระบุค่า: เลือกจากรายการ)
+--install supports only ios and android	--install รองรับเฉพาะ ios และ android
+"{wanted}" is not a connected device	"{wanted}" ไม่ใช่อุปกรณ์ที่เชื่อมต่ออยู่
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	ไม่มีอุปกรณ์เชื่อมต่อ ต่อด้วยสาย ปลดล็อก และเปิดโหมดนักพัฒนา (iOS) หรือการแก้ไขข้อบกพร่อง USB (Android)
+Several devices are connected. Choose one with --device	มีอุปกรณ์เชื่อมต่อหลายเครื่อง เลือกด้วย --device
+The device CPU {other} is not supported	ไม่รองรับ CPU {other} ของอุปกรณ์
+Installing on {}	กำลังติดตั้งลง {}
+The app was installed but could not be opened. Open it on the device	ติดตั้งแอปแล้วแต่เปิดไม่ได้ โปรดเปิดบนอุปกรณ์
+--install requires an appId specific to the app	--install ต้องใช้ appId เฉพาะของแอป
+Preparing development signing with Xcode	กำลังเตรียมการลงนามสำหรับพัฒนาด้วย Xcode
+Xcode did not create a provisioning profile	Xcode ไม่ได้สร้างโปรไฟล์ provisioning
+Cannot read the code signature	อ่านลายเซ็นโค้ดไม่ได้
+Installed on the device	ติดตั้งลงอุปกรณ์แล้ว

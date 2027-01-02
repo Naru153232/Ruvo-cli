@@ -173,7 +173,7 @@ impl Length {
 			}
 		}
 
-		at.sort_by(f32::total_cmp);
+		crate::sort::by(&mut at, f32::total_cmp);
 		let start = if is_first(a.px, b.px) { a.px } else { b.px };
 
 		Self::from_segments(start, &at, |base| match is_first(a.at(base), b.at(base)) {
@@ -235,7 +235,7 @@ fn points(a: Length, b: Length) -> Vec<f32> {
 		.chain(bends.filter(|at| at.is_finite()))
 		.collect();
 
-	points.sort_by(f32::total_cmp);
+	crate::sort::by(&mut points, f32::total_cmp);
 	points.dedup();
 	points
 }

@@ -167,6 +167,12 @@ extern "C" fn ruvo_viewport(
 	with_app(false, |app| app.set_viewport(viewport));
 }
 
+/// ブラウザが描画面の中身を失い、また描けるようになった。
+#[unsafe(no_mangle)]
+extern "C" fn ruvo_redraw() {
+	with_app(false, |app| app.redraw());
+}
+
 /// 開発サーバーに接続した。
 ///
 /// # Safety

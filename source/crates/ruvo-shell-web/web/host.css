@@ -140,14 +140,24 @@ body {
 }
 
 /* 読み上げと支援操作の対象だけを Canvas と同じ位置に置く。 */
-#ruvo-accessibility {
+#ruvo-reading-viewport {
 	position: fixed;
+	/* 透明な全行をホイールの行き先より先に調べずに済むよう描画面の背後に置く。 */
+	z-index: -1;
 	inset: 0;
 	overflow: hidden;
 	pointer-events: none;
 	opacity: 0;
 	/* 中の要素を置き直しても、ページのほかの部分を計算し直さない。 */
 	contain: strict;
+}
+
+/* 切り抜く枠は固定し、長い一覧の読み上げ位置だけをまとめて動かす。 */
+#ruvo-accessibility {
+	position: absolute;
+	inset: 0;
+	/* 長い一覧を合成用に予約せず、配置の計算をここで区切る。切り抜きは外側の固定枠が行う。 */
+	contain: layout style size;
 }
 
 #ruvo-accessibility > * {
@@ -165,6 +175,11 @@ body {
 #ruvo-accessibility > :not(input, textarea) {
 	user-select: none;
 	-webkit-user-select: none;
+}
+
+/* 通常の文字では、はみ出しを切るだけで、行ごとのスクロール領域を作らない。 */
+#ruvo-accessibility > span {
+	overflow: clip;
 }
 
 /* 指で選んだ文字のつまみとメニュー。隠すときは親ごと外す。 */

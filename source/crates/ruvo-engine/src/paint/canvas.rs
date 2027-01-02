@@ -265,7 +265,7 @@ fn grown(shape: &RoundedRect, by: f32) -> RoundedRect {
 /// 読み込みの済んだ画像を返す。SDKは、使う画像を見えない `image` として中に置く。
 fn image_of<'a>(tree: &'a Tree, node: &Node, source: &str) -> Option<&'a ImageState> {
 	node.children.iter().find_map(|child| {
-		let image = tree.get(*child)?.element()?.image.as_ref()?;
+		let image = tree.get(*child)?.element()?.image.as_deref()?;
 
 		(image.source == source && image.size.is_some()).then_some(image)
 	})

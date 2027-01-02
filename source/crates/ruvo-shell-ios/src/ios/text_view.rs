@@ -12,7 +12,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{
 	NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSObjectProtocol,
@@ -51,7 +51,7 @@ pub struct Ivars {
 	undo: OnceCell<Retained<UndoManager>>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// Engine の画面を表示し、文字入力を受け取る。
 	// SAFETY: 上書きするメソッドは UIView の約束を守る。Drop はない。
 	#[unsafe(super(UIView))]
@@ -125,6 +125,7 @@ define_class!(
 		/// 入力欄に合ったキーボードを返す。
 		#[unsafe(method(keyboardType))]
 		fn keyboard_type(&self) -> UIKeyboardType {
+			on_panic!(UIKeyboardType::Default);
 			match self.kind() {
 				TextInputKind::Text => UIKeyboardType::Default,
 				TextInputKind::Number => UIKeyboardType::DecimalPad,
@@ -138,6 +139,7 @@ define_class!(
 		/// 確定キーの表示を返す。
 		#[unsafe(method(returnKeyType))]
 		fn return_key_type(&self) -> UIReturnKeyType {
+			on_panic!(UIReturnKeyType::Default);
 			let input = self.ivars().input.get();
 
 			input.map_or(UIReturnKeyType::Default, input_traits::return_key)
@@ -146,6 +148,7 @@ define_class!(
 		/// 自動で大文字にする所を返す。
 		#[unsafe(method(autocapitalizationType))]
 		fn autocapitalization_type(&self) -> UITextAutocapitalizationType {
+			on_panic!(UITextAutocapitalizationType::None);
 			let input = self.ivars().input.get();
 
 			input.map_or(UITextAutocapitalizationType::None, input_traits::capitalization)
@@ -154,6 +157,7 @@ define_class!(
 		/// 綴りを自動で直すかを返す。
 		#[unsafe(method(autocorrectionType))]
 		fn autocorrection_type(&self) -> UITextAutocorrectionType {
+			on_panic!(UITextAutocorrectionType::Default);
 			let input = self.ivars().input.get();
 
 			input.map_or(UITextAutocorrectionType::Default, input_traits::autocorrection)
@@ -203,7 +207,7 @@ define_class!(
 		#[unsafe(method(replaceRange:withText:))]
 		fn replace_range(&self, range: &UITextRange, text: &NSString) {
 			let (range, text) = (TextRange::range(range), text.to_string());
-			self.edit(|engine| engine.replace_text(Some(range), &text));
+			self.edit(move |engine| engine.replace_text(Some(range), &text));
 		}
 
 		/// 選択範囲を返す。
@@ -217,7 +221,7 @@ define_class!(
 		fn set_selected_range(&self, range: Option<&UITextRange>) {
 			if let Some(range) = range {
 				let range = TextRange::range(range);
-				self.edit(|engine| engine.set_selection(range));
+				self.edit(move |engine| engine.set_selection(range));
 			}
 		}
 
@@ -250,7 +254,7 @@ define_class!(
 			let text = text.map(ToString::to_string).unwrap_or_default();
 			let start = selected.location;
 			let range = start..start.saturating_add(selected.length);
-			self.edit(|engine| engine.set_composing(&text, range));
+			self.edit(move |engine| engine.set_composing(&text, range));
 		}
 
 		/// 変換中の文字を確定する。
@@ -262,12 +266,14 @@ define_class!(
 		/// 文書の先頭を返す。
 		#[unsafe(method_id(beginningOfDocument))]
 		fn beginning(&self) -> Retained<UITextPosition> {
+			on_panic!(TextPosition::create(0, self.mtm()));
 			TextPosition::create(0, self.mtm())
 		}
 
 		/// 文書の末尾を返す。
 		#[unsafe(method_id(endOfDocument))]
 		fn end(&self) -> Retained<UITextPosition> {
+			on_panic!(TextPosition::create(0, self.mtm()));
 			TextPosition::create(self.length(), self.mtm())
 		}
 
@@ -310,6 +316,7 @@ define_class!(
 		/// 位置の前後を比べる。
 		#[unsafe(method(comparePosition:toPosition:))]
 		fn compare(&self, position: &UITextPosition, other: &UITextPosition) -> NSComparisonResult {
+			on_panic!(NSComparisonResult::Same);
 			TextPosition::index(position).cmp(&TextPosition::index(other)).into()
 		}
 
@@ -336,6 +343,8 @@ define_class!(
 		/// 単語や文の区切りを調べるものを返す。日本語の区切りも OS の実装に任せる。
 		#[unsafe(method_id(tokenizer))]
 		fn tokenizer(&self) -> Retained<ProtocolObject<dyn UITextInputTokenizer>> {
+			// 区切りを調べるものがなければ、UIKit に有効な答えを返せない。
+			on_panic!(std::process::abort());
 			let tokenizer = self.ivars().tokenizer.get_or_init(|| {
 				let tokenizer = UITextInputStringTokenizer::alloc(self.mtm());
 				// SAFETY: このビューは UITextInput を実装している。
@@ -375,6 +384,7 @@ define_class!(
 			_position: &UITextPosition,
 			_direction: UITextStorageDirection,
 		) -> NSWritingDirection {
+			on_panic!(NSWritingDirection::Natural);
 			NSWritingDirection::Natural
 		}
 

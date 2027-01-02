@@ -292,6 +292,9 @@ Unsupported condition	Condición no compatible
 Replace it with a supported at-rule and condition.	Sustitúyela por una regla @ y una condición compatibles.
 Check for missing parentheses, colons or semicolons.	Comprueba si faltan paréntesis, dos puntos o punto y coma.
 Warning {}:{} {} {}	Advertencia {}:{} {} {}
+{} is deprecated. Use {}.	{} está obsoleto. Usa {}.
+{} is unavailable on {}. Provide {}.	{} no está disponible en {}. Especifica {}.
+{} is not exported by ruvo. Try {}.	{} no se exporta desde ruvo. Prueba {}.
 \n  Did you mean this property: {}	\n  ¿Te referías a esta propiedad? {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cómo corregirlo: {} («CSS warnings» en docs/cli.md)
 Type check failed. {}	La comprobación de tipos falló. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Actualiza types/ruvo 
 Type check TypeScript including unused declarations and missing returns	Comprueba los tipos de TypeScript, incluidas declaraciones sin usar y retornos que faltan
 Show names and identifiers of available virtual devices	Muestra los nombres e identificadores de los dispositivos virtuales disponibles
 Diagnose development tools and SDKs	Diagnostica las herramientas de desarrollo y los SDK
+Migrate ruvo.config.ts to platform sections	Organizar ruvo.config.ts por plataforma
+Updated ruvo.config.ts to use platform sections	Se ha organizado ruvo.config.ts por plataforma
+Run ruvo check --fix to migrate ruvo.config.ts	Ejecuta ruvo check --fix para migrar ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts es de solo lectura
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts cambió durante la migración. Vuelve a intentarlo
 Check TypeScript types, TSX and CSS, and dependencies	Comprueba los tipos de TypeScript, TSX y CSS, y las dependencias
 Build an app that does not connect to the development server	Compila una app que no se conecta al servidor de desarrollo
 Output directory inside the project (default: dist/<platform>)	Directorio de salida dentro del proyecto (por defecto: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Los nom
 publicEnv lists {} twice	publicEnv incluye {} dos veces
 {} has no value. Set it in .env or the environment	{} no tiene valor. Defínelo en .env o en el entorno
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} no figura en publicEnv ni en secretEnv de ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Aviso: si el código lee estos con import.meta.env, cualquiera que tenga la app podrá leer sus valores: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	Aviso: si el código lee estos con import.meta.env / ruvo/env, cualquiera que tenga la app podrá leer sus valores: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Los nombres de secretEnv deben empezar por A-Z, usar solo A-Z, 0-9 o _ y no empezar por RUVO_
 secretEnv lists {} twice	secretEnv incluye {} dos veces
 Import names from ruvo/env with { }	Importa los nombres de ruvo/env con { }
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	El valor de {} debe ser una so
 Restart ruvo dev to reload .env	Reinicia ruvo dev para volver a leer .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	No se pudo instalar ruvo {}, el SDK que corresponde a esta CLI. Revisa la red e inténtalo de nuevo, o instala una CLI publicada con npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	El SDK del código fuente de Ruvo no es la versión {}
-Updated ruvo to SDK {}	ruvo actualizado al SDK {}
+No packages were updated	No se actualizó ningún paquete
 {} is not valid JSON	{} no es un JSON válido
 Could not update the lock file: {}	No se pudo actualizar el archivo de bloqueo: {}
 Cannot read package.json	No se puede leer package.json
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	No se puede ejecutar java. Instala un JDK
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	La subida falló. Primero hay que crear la app en Play Console y la cuenta de servicio necesita permiso de publicación
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Define signing.ios.identity y signing.ios.provisioningProfile, o ninguno para la firma automática
 No answer was entered	No se escribió ninguna respuesta
+Checking packages	Comprobando paquetes
+ruvo {} is up to date	ruvo {} ya está actualizado
+Using ruvo {}	Usando ruvo {}
+Install the build on a connected device and open it, without a development server	Instalar la compilación en un dispositivo conectado y abrirla, sin servidor de desarrollo
+Device name or ID for --install (without a value: choose from a list)	Nombre o ID del dispositivo para --install (sin valor: elegir de una lista)
+--install supports only ios and android	--install solo admite ios y android
+"{wanted}" is not a connected device	"{wanted}" no es un dispositivo conectado
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	No hay ningún dispositivo conectado. Conéctelo con un cable, desbloquéelo y active el modo de desarrollador (iOS) o la depuración USB (Android)
+Several devices are connected. Choose one with --device	Hay varios dispositivos conectados. Elija uno con --device
+The device CPU {other} is not supported	La CPU {other} del dispositivo no es compatible
+Installing on {}	Instalando en {}
+The app was installed but could not be opened. Open it on the device	La app se instaló, pero no se pudo abrir. Ábrala en el dispositivo
+--install requires an appId specific to the app	--install requiere un appId propio de la app
+Preparing development signing with Xcode	Preparando la firma de desarrollo con Xcode
+Xcode did not create a provisioning profile	Xcode no creó un perfil de aprovisionamiento
+Cannot read the code signature	No se puede leer la firma del código
+Installed on the device	Instalada en el dispositivo

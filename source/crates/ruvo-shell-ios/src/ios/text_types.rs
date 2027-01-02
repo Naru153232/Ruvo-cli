@@ -9,12 +9,12 @@
 use std::ops::Range;
 
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_core_foundation::{CGAffineTransform, CGRect};
 use objc2_foundation::NSObjectProtocol;
 use objc2_ui_kit::{NSWritingDirection, UITextPosition, UITextRange, UITextSelectionRect};
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 文字と文字の間の位置。
 	// SAFETY: UITextPosition は継承して使う型で、上書きが必要なものはない。Drop はない。
 	#[unsafe(super(UITextPosition))]
@@ -43,7 +43,7 @@ impl TextPosition {
 	}
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 文字の範囲。
 	// SAFETY: UITextRange が求める isEmpty、start、end を上書きしている。Drop はない。
 	#[unsafe(super(UITextRange))]
@@ -61,12 +61,14 @@ define_class!(
 		/// 始まりの位置を返す。
 		#[unsafe(method_id(start))]
 		fn start(&self) -> Retained<UITextPosition> {
+			on_panic!(TextPosition::create(0, self.mtm()));
 			TextPosition::create(self.ivars().start, self.mtm())
 		}
 
 		/// 終わりの位置を返す。
 		#[unsafe(method_id(end))]
 		fn end(&self) -> Retained<UITextPosition> {
+			on_panic!(TextPosition::create(0, self.mtm()));
 			TextPosition::create(self.ivars().end, self.mtm())
 		}
 	}
@@ -99,7 +101,7 @@ pub struct SelectionRectIvars {
 	last: bool,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// UIKit に渡す選択範囲の矩形。
 	// SAFETY: UITextSelectionRect が求めるメソッドをすべて上書きしている。Drop はない。
 	#[unsafe(super(UITextSelectionRect))]
@@ -117,6 +119,7 @@ define_class!(
 		/// 書字方向を返す。向きの判定は OS に任せる。
 		#[unsafe(method(writingDirection))]
 		fn writing_direction(&self) -> NSWritingDirection {
+			on_panic!(NSWritingDirection::Natural);
 			NSWritingDirection::Natural
 		}
 

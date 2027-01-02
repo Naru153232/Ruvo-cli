@@ -1,19 +1,18 @@
 // 仕様書12章の、候補から選ぶ部品。選んだ値はアプリが持ち、一覧の開閉だけを部品が持つ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { withParts } from "ruvo/jsx-runtime";
-import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
-import { useViewport } from "ruvo/app";
-import { place } from "ruvo/context-menu";
+import { Platform } from "ruvo/environment";
+import { useMenu } from "ruvo/context-menu";
 import { CALENDAR_PARTS, DateDisplay, LIST_PARTS, POPUP_PARTS } from "ruvo/date-display";
 import type { CalendarPart, ListPart, PickerDisplay, PopupPart } from "ruvo/date-display";
+import { useAnchor } from "ruvo/menu-layout";
 import { dayText, isDay } from "ruvo/month-grid";
 import { nativeControl } from "ruvo/native-control";
 import { hasDialog, hasTimeSteps, openDialog } from "ruvo/native-dialog";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child,
-	ClickEvent,
 	Component,
 	ElementProps,
 	Style,
@@ -21,8 +20,7 @@ import type {
 } from "ruvo/jsx-runtime";
 import { builtinLabel, systemLocale } from "ruvo/locale";
 import { styleText } from "ruvo/props";
-import { useEffect, useRef, useState } from "ruvo/state";
-import { useLingeringValue } from "ruvo/timer";
+import { useEffect, useRef } from "ruvo/state";
 
 type ViewProps = ElementProps["view"];
 
@@ -100,9 +98,6 @@ function view(name: string, props: ViewProps): VNode {
 	return jsx("view", { ...rest, class: names });
 }
 
-/** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
-const CLOSING = 150;
-
 /** 押すと一覧を画面に重ねて開き、1つを選ぶ。 */
 export const Select: Component<SelectProps> = (props) => {
 	const {
@@ -119,34 +114,8 @@ export const Select: Component<SelectProps> = (props) => {
 		disabled,
 		...rest
 	} = props;
-	// 一覧を開いた場所。閉じている間は `null`。
-	const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-	const { width, height } = useViewport();
-	const open = at !== null;
-	const close = () => {
-		setAt(null);
-		onClose?.();
-	};
+	const { anchor, attach, measure, cancel } = useAnchor();
 	const selected = options.find((option) => option.value === value);
-	/** 開いている OS のメニューを閉じる関数。 */
-	const shut = useRef<(() => void) | null>(null);
-
-	// 部品が消えたら、OS のメニューも残さない。
-	useEffect(() => () => shut.current?.(), []);
-	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
-	useEffect(() => {
-		if (!disabled) {
-			return;
-		}
-
-		if (shut.current) {
-			shut.current();
-			shut.current = null;
-			onClose?.();
-		} else if (open) {
-			close();
-		}
-	}, [disabled]);
 
 	/** 選んだ値を知らせる。 */
 	const choose = (next: string): void => {
@@ -154,29 +123,45 @@ export const Select: Component<SelectProps> = (props) => {
 		onValueChange?.(next);
 	};
 
-	/** 今の値に印を付けて、OS のメニューを開く。 */
-	const openNative = (x: number, y: number): void => {
-		// 表示した行の値を保持し、応答が来るまでの並べ替えと区別する。
-		const values = options.map((option) => option.disabled ? undefined : option.value);
+	// 開閉、配置、OS のメニューは ContextMenu の dropdown と共通にし、行の見た目だけを変える。
+	const { drop, close, dismiss, isOpen, menu } = useMenu({
+		items: options.map((option) => ({
+			label: option.label,
+			disabled: option.disabled,
+			checked: option.value === value,
+			onPress: () => choose(option.value),
+		})),
+		onOpen,
+		onClose,
+		// OS のメニューは行ごとのスタイルを表せない。
+		native: itemStyle === undefined ? native : false,
+	}, anchor, {
+		panelClass: "ruvo-select-list",
+		row: (item, index, press) => {
+			const option = options[index]!;
 
-		shut.current = openDialog({
-			kind: "menu",
-			at: [x, y],
-			cancelable: true,
-			buttons: options.map((option) => ({
-				label: option.label, disabled: option.disabled, checked: option.value === value,
-			})),
-		}, ({ button }) => {
-			const chosen = button === null ? undefined : values[button];
+			return jsx(
+				"button",
+				{
+					class: item.checked ? "ruvo-select-option ruvo-checked" : "ruvo-select-option",
+					"aria-selected": item.checked,
+					disabled: option.disabled,
+					style: itemStyle,
+					onPress: press,
+					children: option.label,
+				},
+				option.value,
+			);
+		},
+	});
 
-			shut.current = null;
-			onClose?.();
-
-			if (chosen !== undefined) {
-				choose(chosen);
-			}
-		});
-	};
+	// 無効になったら閉じる。もう一度使えるようになっても、勝手に開かない。
+	useEffect(() => {
+		if (disabled) {
+			cancel();
+			dismiss();
+		}
+	}, [disabled]);
 
 	// OS の選択欄は、行ごとのスタイルと使えない行を表せない。
 	const system = display === "menu" && itemStyle === undefined
@@ -197,76 +182,28 @@ export const Select: Component<SelectProps> = (props) => {
 
 	const trigger = jsx("button", {
 		...system?.props,
+		ref: attach,
 		class: system ? "ruvo-select-trigger ruvo-native-size" : "ruvo-select-trigger",
 		style: system ? styleText(system.size) : undefined,
 		"aria-label": props["aria-label"],
 		// `aria-label` があると表示の文字は読まれないので、選んだ値を別に伝える。
 		"aria-valuetext": selected?.label,
-		"aria-expanded": open,
+		"aria-expanded": isOpen,
 		disabled,
-		onPress: (event: ClickEvent) => {
-			// OS のメニューが開く前の2度目の押下で、重ねて開かない。
-			if (shut.current) {
-				return;
+		onPress: () => {
+			// OS のメニューが開いている間の押下は、`useMenu` が重ねて開かない。
+			if (!close()) {
+				measure(drop);
 			}
-
-			if (open) {
-				close();
-				return;
-			}
-
-			if (native !== false && itemStyle === undefined && hasDialog("menu")) {
-				openNative(event.x, event.y);
-			} else {
-				setAt({ x: event.x, y: event.y });
-			}
-
-			onOpen?.();
 		},
 		children: selected?.label ?? placeholder ?? "",
 	});
 
-	/** 候補の1行。 */
-	const row = (option: Option): VNode =>
-		jsx(
-			"button",
-			{
-				class: option.value === value ? "ruvo-select-option ruvo-checked" : "ruvo-select-option",
-				"aria-selected": option.value === value,
-				disabled: option.disabled,
-				style: itemStyle,
-				onPress: (event: ClickEvent) => {
-					event.stopPropagation();
-					close();
-					choose(option.value);
-				},
-				children: option.label,
-			},
-			option.value,
-		);
-
-	const shown = useLingeringValue(disabled ? null : at, CLOSING);
-	const closing = !open || disabled === true;
-
-	const list = shown
-		? jsx("view", {
-			class: closing
-				? "ruvo-overlay ruvo-menu-overlay ruvo-leaving"
-				: "ruvo-overlay ruvo-menu-overlay",
-			...modalEvents(closing, close),
-			children: jsx("view", {
-				class: "ruvo-panel ruvo-menu-panel ruvo-select-list",
-				style: place(shown, width, height),
-				onPress: (event: ClickEvent) => event.stopPropagation(),
-				children: options.map(row),
-			}),
-		})
-		: null;
-
 	// 候補を選ぶと一覧が消えるので、フォーカスを開くボタンへ戻してもらう。
 	const scope: Record<string, unknown> = { ruvoFocusScope: true };
 
-	return view("ruvo-select", { ...rest, ...scope, children: [trigger, list] });
+	// 無効化で閉じる面も残す。外すと終了の通知が届かず、再び有効にしたときに一瞬現れる。
+	return view("ruvo-select", { ...rest, ...scope, children: [trigger, menu] });
 };
 
 /** `Tabs` の非推奨の警告を出したか。一度だけ知らせる。 */
@@ -583,7 +520,10 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 		// 範囲が逆のときは OS に渡せないので、Ruvo が描く。
 		if (isDay(from) && isDay(to) && from <= to) {
 			return jsx(MomentField, {
-				...rest, kind: "date", value, initial: dayText(new Date())!, min: from, max: to,
+				...rest, kind: "date", value, initial: dayText(new Date())!,
+				// 手動の一覧だけに使う便宜上の年数で OS の候補を制限しない。
+				min: lowest !== undefined || minYear !== undefined ? from : undefined,
+				max: highest !== undefined || maxYear !== undefined ? to : undefined,
 				hint: "YYYY-MM-DD", disabled, change,
 			});
 		}
@@ -604,6 +544,21 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 	return view("ruvo-picker", { ...rest, children });
 };
 
+/** iOS では開く欄を Ruvo が描き、選択画面だけを UIKit に任せられる。 */
+export function keepPickerDialog(props: VNode["props"], parts: readonly string[]): boolean {
+	if (Platform.os !== "ios" || props.display !== undefined) {
+		return false;
+	}
+
+	if (!hasDialog("date") && !hasDialog("time")) {
+		return false;
+	}
+
+	// 既定の表示には輪の帯がない。候補の一覧などを装飾したときは従来どおり Ruvo が描く。
+	return parts.every((name) =>
+		name === "ruvo-select-trigger" || name === "ruvo-wheel-band");
+}
+
 withParts(Select, {
 	trigger: "ruvo-select-trigger",
 	overlay: "ruvo-menu-overlay",
@@ -611,5 +566,7 @@ withParts(Select, {
 	option: "ruvo-select-option",
 }, true);
 withParts(Tabs, { list: "ruvo-tab-list", tab: "ruvo-tab", panel: "ruvo-tab-panel" });
-withParts(TimePicker, { ...POPUP_PARTS, ...LIST_PARTS }, true);
-withParts(DatePicker, { ...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS }, true);
+withParts(TimePicker, { ...POPUP_PARTS, ...LIST_PARTS }, true, keepPickerDialog);
+withParts(DatePicker, {
+	...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS,
+}, true, keepPickerDialog);

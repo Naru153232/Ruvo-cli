@@ -6,17 +6,22 @@ use ruvo_platform::{
 
 use super::options;
 use crate::css::style::Overflow;
+use crate::css::value::time_var;
 use crate::engine::Engine;
 use crate::hit::scroll_range;
 use crate::paint::Painter;
 use crate::tree::Node;
 
-/// 動きが止まってから、消え始めるまでの時間。
+/// 動きが止まってから、消え始めるまでの時間。アプリは [`DELAY_VAR`] で変える。
 const SHOWN: Time = 800.0;
 /// 消え始める時刻の刻み。動かしている間に、時刻の依頼を何度も出し直さないようにする。
 const STEP: Time = 100.0;
-/// 消え始めてから、見えなくなるまでの時間。
+/// 消え始めてから、見えなくなるまでの時間。アプリは [`FADE_VAR`] で変える。
 const FADE: Time = 250.0;
+/// [`SHOWN`] を変える独自プロパティ。
+const DELAY_VAR: &str = "--ruvo-scrollbar-fade-delay";
+/// [`FADE`] を変える独自プロパティ。0 なら、薄くせずに消す。
+const FADE_VAR: &str = "--ruvo-scrollbar-fade-duration";
 /// つまみの太さ。
 const THICKNESS: f32 = 4.0;
 /// 枠との間隔。
@@ -36,6 +41,8 @@ pub struct Bar {
 	/// 消え始める時刻。
 	fades: Time,
 	fading: bool,
+	/// 見えなくなるまでの時間。
+	fade: Time,
 	/// 今の濃さ。
 	alpha: f32,
 }
@@ -73,10 +80,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		let time = |name: &str, usual: Time| {
+			self.tree
+				.get(id)
+				.and_then(|node| time_var(&node.style.text.vars, name))
+				.map_or(usual, Time::from)
+		};
 		let bar = Bar {
 			target: id,
-			fades: ((self.platform.now() + SHOWN) / STEP).ceil() * STEP,
+			fades: ((self.platform.now() + time(DELAY_VAR, SHOWN)) / STEP).ceil() * STEP,
 			fading: false,
+			fade: time(FADE_VAR, FADE),
 			alpha: 1.0,
 		};
 		let bars = &mut self.input.scrolling.bars;
@@ -85,6 +99,32 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Some(old) => *old = bar,
 			None => bars.push(bar),
 		}
+	}
+
+	/// `page` のスクロールバーを、今の位置の四角形にする。
+	pub(crate) fn layer_bars(&mut self, id: NodeId, inner: Rect) -> Vec<(Rect, Color)> {
+		let now = self.platform.now();
+		let mut painter = self.painter(now, Vec::new());
+		let tree = painter.tree;
+
+		if let Some(node) = tree.get(id) {
+			painter.scrollbars(id, node, inner);
+		}
+
+		(painter.commands.into_iter())
+			.filter_map(|command| match command {
+				Command::Fill {
+					shape,
+					brush: Brush::Solid(color),
+				} => Some((shape.rect, color)),
+				_ => None,
+			})
+			.collect()
+	}
+
+	/// `id` 以外のスクロールバーが出ているかを返す。
+	pub(crate) fn has_other_bars(&self, id: NodeId) -> bool {
+		self.input.scrolling.bars.iter().any(|bar| bar.target != id)
 	}
 
 	/// 時刻になったスクロールバーを消し始める。
@@ -100,7 +140,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.input.scrolling.bars.retain_mut(|bar| {
 			if bar.fading {
-				bar.alpha = 1.0 - ((now - bar.fades) / FADE).clamp(0.0, 1.0) as f32;
+				bar.alpha = match bar.fade > 0.0 {
+					true => 1.0 - ((now - bar.fades) / bar.fade).clamp(0.0, 1.0) as f32,
+					false => 0.0,
+				};
 			}
 
 			bar.alpha > 0.0 && tree.get(bar.target).is_some()
@@ -194,6 +237,7 @@ impl Painter<'_> {
 		}
 
 		color.a *= alpha;
+		self.controls.indicator(self.commands.len());
 		self.commands.push(Command::Fill {
 			shape: RoundedRect::even(rect, THICKNESS / 2.0),
 			brush: Brush::Solid(color),

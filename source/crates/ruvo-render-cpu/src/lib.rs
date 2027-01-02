@@ -8,27 +8,32 @@ mod damage;
 mod effects;
 mod filters;
 mod images;
+mod layer;
+mod pictures;
 mod project;
 mod shadow;
 mod shapes;
 mod workspace;
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
-use ruvo_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene};
+use ruvo_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene, ScrollLayer};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
 use vello_cpu::{
 	Glyph, Image, ImageSource, PixelMetadata, Pixmap, PixmapMut, RasterizerSettings, RenderContext,
-	Resources, TargetInit,
+	RenderSettings, Resources, TargetInit,
 };
 
 pub use bounds::Area;
 pub use images::{DecodedImage, ImageBatch};
+pub use pictures::Decoder;
 
 use bounds::Fonts;
 use damage::{Mark, Side, Survey};
+use pictures::Pictures;
 use shapes::{
 	affine, brush_paint, clip_outline, clip_path, color, fit_image, path, quad_path, rect,
 	shadow_path, stroke, vector_path,
@@ -79,10 +84,17 @@ pub struct CpuRenderer {
 	context: RenderContext,
 	resources: Resources,
 	target: Vec<u8>,
+	/// 使える画素。ファイルから展開し直せる画像は、画面外の分を手放すことがある。
 	images: HashMap<ImageId, Arc<Pixmap>>,
+	/// 展開し直せる画像のファイルと、見せる大きさ。
+	pictures: Pictures,
 	fonts: Fonts,
 	/// 変わった部分だけを描き直すか。
 	partial: bool,
+	/// 次の描画で使う、スクロール中の面。
+	pending: Option<Rc<ScrollLayer>>,
+	/// スクロール中の面のために描いた画素。
+	layers: Option<layer::Cache>,
 	/// 部分再描画が無効なら、常に `None`。
 	shown: Option<Shown>,
 	/// 最後に描いてから、中身が変わった画像。
@@ -91,6 +103,30 @@ pub struct CpuRenderer {
 	/// 背景から読み取った領域。1枚の中での処理回数と画素数を試験する。
 	#[cfg(test)]
 	backdrops: Vec<Area>,
+}
+
+/// 画面を塗るときに使う芯の数の上限。増やしすぎると、電池の消費とメモリが増える。
+const MAX_THREADS: usize = 4;
+
+/// 画面全体を塗る描画面。呼び出し元の分を残して、残りの芯で分けて塗る。
+fn screen_context(size: (u16, u16)) -> RenderContext {
+	let cores = std::thread::available_parallelism().map_or(1, usize::from);
+	let settings = RenderSettings {
+		num_threads: cores.saturating_sub(1).min(MAX_THREADS) as u16,
+		..RenderSettings::default()
+	};
+
+	RenderContext::new_with(size.0, size.1, settings)
+}
+
+/// 効果の作業領域や仮の描画面。何度も作るので、スレッドは持たせない。
+pub(crate) fn single_context(size: (u16, u16)) -> RenderContext {
+	let settings = RenderSettings {
+		num_threads: 0,
+		..RenderSettings::default()
+	};
+
+	RenderContext::new_with(size.0, size.1, settings)
 }
 
 impl Default for CpuRenderer {
@@ -104,12 +140,15 @@ impl CpuRenderer {
 	/// 何も描いていない状態で始める。大きさは描くときに決まる。
 	pub fn new() -> Self {
 		Self {
-			context: RenderContext::new(1, 1),
+			context: single_context((1, 1)),
 			resources: Resources::new(),
 			target: Vec::new(),
 			images: HashMap::new(),
+			pictures: Pictures::default(),
 			fonts: Fonts::default(),
 			partial: false,
+			pending: None,
+			layers: None,
 			shown: None,
 			replaced: HashSet::new(),
 			redrawn: Vec::new(),
@@ -142,20 +181,16 @@ impl CpuRenderer {
 			return false;
 		}
 
-		let pixmap = match self.same_image(width, height, &pixels) {
+		let image = match self.same_image(width, height, &pixels) {
 			Some(known) => known,
-			None => {
-				let metadata = PixelMetadata {
-					may_have_transparency: (pixels.as_chunks::<4>().0.iter())
-						.any(|pixel| pixel[3] < 255),
-					alpha_type: ImageAlphaType::AlphaPremultiplied,
-				};
-
-				Arc::new(Pixmap::from_parts(pixels, width, height, metadata))
-			}
+			None => match pixmap(width, height, pixels) {
+				Some(image) => Arc::new(image),
+				None => return false,
+			},
 		};
 
-		self.images.insert(id, pixmap);
+		self.pictures.forget(id);
+		self.images.insert(id, image);
 		self.replaced.insert(id);
 		true
 	}
@@ -174,18 +209,22 @@ impl CpuRenderer {
 
 	/// 画像を手放す。
 	pub fn remove_image(&mut self, id: ImageId) {
+		self.pictures.forget(id);
 		self.images.remove(&id);
 		self.replaced.insert(id);
 	}
 
-	/// 作り直せるキャッシュを捨てる。
+	/// 作り直せるキャッシュを捨てる。見えていない画像も、展開し直せるものは手放す。
 	pub fn trim(&mut self) {
+		self.trim_images();
 		self.resources = Resources::new();
-		self.context = RenderContext::new(1, 1);
+		self.context = single_context((1, 1));
 		self.fonts = Fonts::default();
 		// 表示中の画像はホストが管理する。ここには前の画面の大きな領域を残さない。
 		self.target = Vec::new();
 		self.shown = None;
+		self.pending = None;
+		self.layers = None;
 	}
 
 	/// 論理寸法と倍率を画素数に変換する。面を準備するホストも同じ丸め方を使う。
@@ -205,7 +244,15 @@ impl CpuRenderer {
 			return false;
 		}
 
+		if let Some(layer) = self.pending.take() {
+			self.compose(scene, &layer, size, pixels);
+			return true;
+		}
+
 		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
+
+		self.fit_images(scene, &survey.areas);
+
 		let kept = match self.shown.as_mut().map(|shown| &mut shown.pixels) {
 			Some(pixels @ Kept::Host(_)) => std::mem::replace(pixels, Kept::Nowhere),
 			_ => Kept::Nowhere,
@@ -244,7 +291,25 @@ impl CpuRenderer {
 	/// 再利用する内部バッファに描く。部分再描画が有効なら、変わった部分だけを描き直す。
 	pub fn draw(&mut self, scene: &Scene) -> Frame<'_> {
 		let size = Self::dimensions(scene);
+
+		if let Some(layer) = self.pending.take() {
+			let mut pixels = std::mem::take(&mut self.target);
+
+			pixels.resize(byte_count(size), 0);
+			self.compose(scene, &layer, size, &mut pixels);
+			self.target = pixels;
+
+			return Frame {
+				pixels: &self.target,
+				width: size.0.into(),
+				height: size.1.into(),
+			};
+		}
+
 		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
+
+		self.fit_images(scene, &survey.areas);
+
 		let is_inside = |shown: &Shown| matches!(shown.pixels, Kept::Inside);
 		let areas = match self.shown.as_ref().is_some_and(is_inside) {
 			true => self.changes(scene, &survey, size),
@@ -370,7 +435,7 @@ impl CpuRenderer {
 	/// 範囲は、色を順に計算する命令の左右の端を含む。[`damage::compare`] が決める。
 	fn prepare(&mut self, scene: &Scene, survey: &Survey, area: Area, size: (u16, u16)) {
 		if (self.context.width(), self.context.height()) != size {
-			self.context = RenderContext::new(size.0, size.1);
+			self.context = screen_context(size);
 		}
 
 		self.context.reset();
@@ -634,6 +699,20 @@ impl CpuRenderer {
 		// 字形のない文字は空白になるだけなので、画面全体は止めない。
 		let _ = builder.fill_glyphs(glyphs);
 	}
+}
+
+/// 画素を描画で使う形にする。大きさが合わなければ `None`。
+fn pixmap(width: u16, height: u16, pixels: Vec<u8>) -> Option<Pixmap> {
+	if pixels.len() != byte_count((width, height)) {
+		return None;
+	}
+
+	let metadata = PixelMetadata {
+		may_have_transparency: (pixels.as_chunks::<PIXEL>().0.iter()).any(|pixel| pixel[3] < 255),
+		alpha_type: ImageAlphaType::AlphaPremultiplied,
+	};
+
+	Some(Pixmap::from_parts(pixels, width, height, metadata))
 }
 
 /// 塗り方を選ぶ。描いた後に、塗り方だけに掛けた変形を戻すこと。

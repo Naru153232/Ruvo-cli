@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	أنماط ا
 On a short landscape screen, reduce the vertical sizes.	في الشاشة الأفقية القصيرة، تُصغَّر الأحجام الرأسية.
 On a short screen, make the mascot and the spacing smaller.	في الشاشة القصيرة، تُصغَّر التميمة والمسافات.
 App settings. Every item is optional.	إعدادات التطبيق. كل العناصر اختيارية.
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	معرّف التطبيق لأنظمة iOS وAndroid وWindows وmacOS. غيّره إلى نطاقك الخاص قبل النشر.
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	التوقيع للتوزيع. من دونه تُوقَّع نسخ الاختبار المحلية فقط. تُمرَّر كلمات المرور عبر متغيرات البيئة.
+Values read from either list are bundled with the app. Never add secrets or tokens.	تُضمَّن في التطبيق القيم التي يقرؤها الكود من القائمتين. لا تضف أسرارًا أو رموز وصول.
+List public names starting with RUVO_PUBLIC_.	أدرج أسماء الإعدادات العامة التي تبدأ بالبادئة RUVO_PUBLIC_.
+Only for existing public names without this prefix.	للأسماء العامة الموجودة مسبقًا من دون هذه البادئة فقط.
+Use your own reversed domain in each app ID before publishing.	قبل النشر، ابدأ معرّف التطبيق لكل منصة باسم نطاقك بترتيب معكوس.
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	اضبط التوقيع لكل منصة. مرّر كلمات المرور عبر متغيرات بيئة البناء وأبقها خارج القائمتين.
 The first file to run. It shows the screen written in App.tsx.	أول ملف يتم تشغيله. يعرض الشاشة المكتوبة في App.tsx.
 The first file to run. Without it, src/App.tsx is used.	أول ملف يتم تشغيله. إذا لم يُحدَّد يُستخدم src/App.tsx.

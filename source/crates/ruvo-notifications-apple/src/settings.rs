@@ -8,6 +8,7 @@ use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchTime};
 use objc2::MainThreadMarker;
 use objc2_user_notifications::UNNotificationSettings;
+use ruvo_host_apple::{callback, callback_or};
 
 use super::{Job, Reply, center, state};
 use ruvo_platform::DeviceError;
@@ -27,7 +28,7 @@ impl Lookup {
 	/// 結果と期限切れは同じ入口を使い、ロックを外してからアプリに応答する。
 	fn finish(&self, mtm: MainThreadMarker, result: Reply) {
 		if let Some(job) = self.take() {
-			job.apply(mtm, result);
+			job.run_or_fail(mtm, |job, mtm| job.apply(mtm, result));
 		}
 	}
 
@@ -44,17 +45,26 @@ impl Lookup {
 
 		let pending = Arc::downgrade(self);
 		let block = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
-			// SAFETY: OS は設定をこのコールバック中保持する。呼び出されたスレッドで同期的に
-			// 列挙値だけを読み、参照やポインタをメインキューには持ち出さない。
-			let status = state(unsafe { settings.as_ref() }.authorizationStatus());
-			let pending = pending.clone();
+			// 設定を読めなくても、失敗を返して依頼を終える。
+			let status = callback_or(
+				// SAFETY: OS は設定をこのコールバック中保持する。呼び出されたスレッドで同期的に
+				// 列挙値だけを読み、参照やポインタをメインキューには持ち出さない。
+				|| state(unsafe { settings.as_ref() }.authorizationStatus()),
+				|| Err(DeviceError::Io),
+			);
 
-			DispatchQueue::main().exec_async(move || {
-				if let Some(mtm) = MainThreadMarker::new()
-					&& let Some(lookup) = pending.upgrade()
-				{
-					lookup.finish(mtm, status);
-				}
+			callback(|| {
+				let pending = pending.clone();
+
+				DispatchQueue::main().exec_async(move || {
+					callback(|| {
+						if let Some(mtm) = MainThreadMarker::new()
+							&& let Some(lookup) = pending.upgrade()
+						{
+							lookup.finish(mtm, status);
+						}
+					});
+				});
 			});
 		});
 
@@ -70,9 +80,11 @@ pub(super) fn lookup(job: Arc<Job>, mtm: MainThreadMarker) {
 
 	if DispatchQueue::main()
 		.after(deadline, move || {
-			if let Some(mtm) = MainThreadMarker::new() {
-				expiry.finish(mtm, Err(DeviceError::Io));
-			}
+			callback(|| {
+				if let Some(mtm) = MainThreadMarker::new() {
+					expiry.finish(mtm, Err(DeviceError::Io));
+				}
+			});
 		})
 		.is_err()
 	{
@@ -82,9 +94,12 @@ pub(super) fn lookup(job: Arc<Job>, mtm: MainThreadMarker) {
 	pending.query(mtm);
 	let retry = DispatchTime::try_from(Duration::from_secs(2)).unwrap_or(DispatchTime::NOW);
 	let _ = DispatchQueue::main().after(retry, move || {
-		if let Some(mtm) = MainThreadMarker::new() {
-			pending.query(mtm);
-		}
+		// 再試行の失敗は、期限の処理が代わりに応答する。
+		callback(|| {
+			if let Some(mtm) = MainThreadMarker::new() {
+				pending.query(mtm);
+			}
+		});
 	});
 }
 

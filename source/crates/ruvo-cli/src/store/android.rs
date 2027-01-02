@@ -93,7 +93,9 @@ pub fn generated(app: &str) -> Result<(PathBuf, String, String)> {
 pub fn password(app: &str, keystore: &Path, alias: &str, interactive: bool) -> Result<String> {
 	let saved = folder(app)?.join("keystore-password");
 	let sdk = AndroidSdk::find()?;
-	let opens = |password: &str| -> Result<bool> { keytool(&sdk, password, &["-list", "-alias", alias], keystore) };
+	let opens = |password: &str| -> Result<bool> {
+		keytool(&sdk, password, &["-list", "-alias", alias], keystore)
+	};
 
 	if let Ok(password) = fs::read_to_string(&saved)
 		&& opens(&password)?
@@ -108,7 +110,10 @@ pub fn password(app: &str, keystore: &Path, alias: &str, interactive: bool) -> R
 	eprintln!("Enter the keystore password:");
 	let password = console::Term::stderr().read_secure_line()?;
 
-	ensure!(opens(&password)?, "Cannot open the keystore with this password");
+	ensure!(
+		opens(&password)?,
+		"Cannot open the keystore with this password"
+	);
 	write_private(&saved, password.as_bytes())?;
 	Ok(password)
 }

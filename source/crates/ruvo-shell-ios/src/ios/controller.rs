@@ -17,7 +17,7 @@ use objc2::rc::Retained;
 #[cfg(any(feature = "notifications", feature = "native"))]
 use objc2::rc::Weak;
 use objc2::runtime::{AnyObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSNotification, NSObjectProtocol, NSSet, NSTimer};
 use objc2_quartz_core::CADisplayLink;
@@ -40,10 +40,18 @@ use super::text_view::TextView;
 /// [`RootController`] が持つ状態。
 pub struct Ivars {
 	/// 画面の大きさが決まるまでは空。
-	pub host: RefCell<Option<Host>>,
+	pub events: ruvo_host_apple::Events<RootController, Host>,
+	/// 描画面の上で動かすレイヤー。Engine を借りていないときだけ取り付ける。
+	pub(super) moving: RefCell<Option<super::moving::Moving>>,
 	#[cfg(feature = "development")]
 	pub link: RefCell<Option<Rc<DevLink>>>,
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
+	/// 次の画面更新を予約したか。連続する描画の間は時計を止めない。
+	pub(super) frame_requested: Cell<bool>,
+	/// 処理が途中で失敗し、全部の面を描き直す必要があるか。
+	pub(super) redraw: Cell<bool>,
+	/// 終了の処理を済ませたか。遅れて届いた通知で、もう一度起動しない。
+	pub(super) closed: Cell<bool>,
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
 	pub lifecycle: Cell<Lifecycle>,
 	/// Engine を作る前に届いたリンク。
@@ -84,7 +92,7 @@ pub struct Ivars {
 	text_view: OnceCell<Retained<TextView>>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// ウィンドウの中身を1枚の描画面として管理する。
 	// SAFETY: 上書きするメソッドでは、UIKit の求めに従い super を呼ぶ。Drop はない。
 	#[unsafe(super(UIViewController))]
@@ -133,7 +141,7 @@ define_class!(
 		#[unsafe(method(prefersStatusBarHidden))]
 		fn hides_status_bar(&self) -> bool {
 			if self.ivars().screen.get().status_bar_hidden {
-				return true.into();
+				return true;
 			}
 
 			// SAFETY: 引数がなく真偽値を返す、親クラスのメソッドを呼ぶ。
@@ -143,12 +151,14 @@ define_class!(
 		/// ステータスバーの文字の色を返す。
 		#[unsafe(method(preferredStatusBarStyle))]
 		fn status_bar_style(&self) -> UIStatusBarStyle {
+			on_panic!(UIStatusBarStyle::Default);
 			super::screen::status_bar_style(self.ivars().screen.get())
 		}
 
 		/// 回転できる向きを返す。指定がなければ、機種ごとの OS の規則に従う。
 		#[unsafe(method(supportedInterfaceOrientations))]
 		fn supported_orientations(&self) -> UIInterfaceOrientationMask {
+			on_panic!(UIInterfaceOrientationMask::All);
 			super::screen::orientations(self.ivars().screen.get()).unwrap_or_else(|| {
 				// SAFETY: 引数がなく同じ型を返す、親クラスのメソッドを呼ぶ。
 				unsafe { msg_send![super(self), supportedInterfaceOrientations] }
@@ -168,11 +178,11 @@ define_class!(
 
 			// 編集中の欄が断った命令を、欄の外の文字に使わない。
 			if (is_copy || action == sel!(selectAll:)) && self.text_view().is_editing() {
-				return false.into();
+				return false;
 			}
 
 			if is_copy {
-				return self.ivars().selection.area.get().is_some().into();
+				return self.ivars().selection.area.get().is_some();
 			}
 
 			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
@@ -219,31 +229,8 @@ define_class!(
 
 		/// 画面更新に合わせて1回描く。続きが必要なら、Engine の依頼で再び動き出す。
 		#[unsafe(method(tick:))]
-		fn tick(&self, link: &CADisplayLink) {
-			link.setPaused(true);
-			// 描いた画素と重ねた OS の部品の位置を、同じ画面の更新で反映する。
-			let _together = super::surface::together();
-			let layer = self.text_view().layer();
-			let mut nodes = None;
-			let mut top = None;
-			self.drive(|host| {
-				if !host.draw(&layer, |kind| self.prepare_transition(kind)) {
-					return;
-				}
-				top = host.glass_top();
-				#[cfg(feature = "development")]
-				if let Some(link) = self.ivars().link.borrow().as_ref() {
-					link.presented();
-				}
-				nodes = Some(host.engine.semantics());
-			});
-			if let Some(top) = top {
-				self.show_glass_top(top);
-			}
-			self.start_transition();
-			if let Some(nodes) = nodes {
-				self.text_view().sync_accessibility(nodes);
-			}
+		fn tick(&self, _link: &CADisplayLink) {
+			self.ivars().events.draw(self, Self::draw);
 		}
 
 		/// 端からの移動を、登録元の UIKit 認識器から受け取る。
@@ -416,10 +403,14 @@ impl RootController {
 	/// 作成する。Engine は画面の大きさが決まってから作る。
 	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
 		let this = Self::alloc(mtm).set_ivars(Ivars {
-			host: RefCell::new(None),
+			events: Default::default(),
+			moving: RefCell::default(),
 			#[cfg(feature = "development")]
 			link: RefCell::new(None),
 			display_link: RefCell::new(None),
+			frame_requested: Cell::new(false),
+			redraw: Cell::new(false),
+			closed: Cell::new(false),
 			wake: RefCell::new(None),
 			lifecycle: Cell::new(Lifecycle::Inactive),
 			links: RefCell::default(),
@@ -470,23 +461,19 @@ impl RootController {
 	fn keys(&self, presses: &NSSet<UIPress>, down: bool) {
 		let events = keyboard::events(presses, down, self.mtm());
 
-		let mut enter_used = None;
+		self.in_order(move |screen| {
+			screen.text_view().track_enter(&events);
+			screen.drive_now(|host| {
+				for event in events {
+					let is_enter = event.down && event.code == "Enter";
+					let used = host.engine.handle(Event::Key(event));
 
-		self.text_view().track_enter(&events);
-		self.drive(|host| {
-			for event in events {
-				let is_enter = event.down && event.code == "Enter";
-				let used = host.engine.handle(Event::Key(event));
-
-				if is_enter {
-					enter_used = Some(used);
+					if is_enter {
+						screen.text_view().ivars().enter_used.set(used);
+					}
 				}
-			}
+			});
 		});
-
-		if let Some(used) = enter_used {
-			self.text_view().ivars().enter_used.set(used);
-		}
 	}
 
 	/// アプリを開いたリンクを受け取る。Engine がなければ、作った後に [`Self::flush_links`] で渡す。
@@ -525,18 +512,20 @@ impl RootController {
 	/// 値を独立した関数から渡し、drive の型を再帰的に展開しない。
 	#[cfg(feature = "native")]
 	fn native_event(&self, module: &str, name: &str, data: &str) {
-		self.drive(|host| host.engine.native_event(module, name, data));
+		let (module, name, data) = (module.to_owned(), name.to_owned(), data.to_owned());
+
+		self.drive(move |host| host.engine.native_event(&module, &name, &data));
 	}
 
 	/// 押された通知を Engine に渡す。Engine がなければ、作った後にもう一度呼ぶ。
 	#[cfg(feature = "notifications")]
 	pub fn flush_notifications(&self) {
-		if self.ivars().host.borrow().is_none() {
+		if !self.ivars().events.ready() {
 			return;
 		}
 
 		for (id, link) in ruvo_notifications_apple::take_pressed(self.mtm()) {
-			self.drive(|host| {
+			self.drive(move |host| {
 				host.engine
 					.open_notification(id.as_deref(), link.as_deref())
 			});
@@ -545,12 +534,12 @@ impl RootController {
 
 	/// 届いているリンクを順番に Engine へ渡す。
 	pub fn flush_links(&self) {
-		if self.ivars().host.borrow().is_none() {
+		if !self.ivars().events.ready() {
 			return;
 		}
 
 		for url in self.ivars().links.take() {
-			self.drive(|host| {
+			self.drive(move |host| {
 				host.engine.open_link(&url);
 			});
 		}
@@ -596,6 +585,13 @@ impl RootController {
 	///
 	/// CADisplayLink はこのオブジェクトを保持するので、止めないと解放されない。
 	pub fn shut_down(&self) {
+		self.in_order(Self::stop);
+	}
+
+	/// 先に届いた入力と表示の反映を終えてから、タイマーと画面を解放する。
+	fn stop(&self) {
+		self.ivars().closed.set(true);
+
 		#[cfg(feature = "camera")]
 		self.abandon_camera();
 
@@ -619,6 +615,7 @@ impl RootController {
 
 		#[cfg(feature = "development")]
 		self.ivars().link.take();
-		self.ivars().host.take();
+		self.ivars().moving.take();
+		self.ivars().events.close();
 	}
 }

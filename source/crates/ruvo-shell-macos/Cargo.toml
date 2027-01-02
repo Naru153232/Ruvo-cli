@@ -9,11 +9,11 @@ publish.workspace = true
 
 [features]
 default = ["development"]
-development = ["svg", "storage", "files", "haptics", "notifications", "location", "camera", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "mac", "audio", "video", "ruvo-services-apple/development", "dep:ruvo-dev-client", "dep:dispatch2"]
+development = ["svg", "storage", "files", "haptics", "notifications", "location", "camera", "network", "websocket", "secrets", "biometrics", "share", "picker", "clipboard", "native", "mac", "audio", "video", "ruvo-services-apple/development", "dep:ruvo-dev-client"]
 packaged = []
 # SVG の素材を含むアプリだけに入れる。
 svg = ["dep:ruvo-svg"]
-camera = ["dep:objc2-av-foundation", "dep:dispatch2"]
+camera = ["dep:objc2-av-foundation"]
 notifications = ["dep:ruvo-notifications-apple"]
 location = ["dep:ruvo-location-apple"]
 network = ["services", "ruvo-services-apple/network"]
@@ -36,8 +36,8 @@ video = ["media", "ruvo-media-apple/video"]
 media = ["dep:ruvo-media-apple"]
 # 同梱版だけが使う。開発版は全アプリで共用するため含めない。
 widgets = ["dep:ruvo-widgets-apple"]
-storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
-files = ["dep:ruvo-storage", "ruvo-storage/files"]
+storage = ["ruvo-host-apple/storage"]
+files = ["ruvo-host-apple/files"]
 
 [dependencies]
 ruvo-engine.workspace = true
@@ -47,7 +47,7 @@ ruvo-protocol.workspace = true
 # AppKit との接続。macOS 以外では使わない。
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
-dispatch2 = { version = "0.3", optional = true }
+dispatch2 = "0.3"
 objc2 = "0.6"
 objc2-app-kit = "0.3"
 objc2-av-foundation = { optional = true, version = "0.3", default-features = false, features = [
@@ -69,7 +69,7 @@ objc2-foundation = "0.3"
 objc2-image-io = "0.3"
 objc2-quartz-core = "0.3"
 ruvo-dev-client = { workspace = true, optional = true }
-ruvo-js-jsc.workspace = true
+ruvo-host-apple.workspace = true
 ruvo-render-cpu.workspace = true
 ruvo-render-apple.workspace = true
 ruvo-native-apple = { workspace = true, optional = true }
@@ -80,5 +80,4 @@ ruvo-services-apple = { workspace = true, optional = true }
 ruvo-svg = { workspace = true, optional = true }
 ruvo-widgets-apple = { workspace = true, optional = true }
 ruvo-text-parley.workspace = true
-ruvo-storage = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

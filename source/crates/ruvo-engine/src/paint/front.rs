@@ -130,7 +130,7 @@ impl Painter<'_> {
 			}
 			false => Point::default(),
 		};
-		let fading = style.paint.opacity < 1.0 && self.tree.moving.contains(&id);
+		let fading = style.paint.opacity < 1.0 && self.tree.is_in_motion(id);
 
 		// 移動が 0 でも分ける。指で戻し始めた直後も、OS のタブバーより手前に保つ。
 		if (!style.paint.has_transform() && !fading) || !style.paint.filter.is_empty() {

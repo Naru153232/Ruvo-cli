@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send, sel};
 use objc2_core_foundation::CGSize;
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
@@ -29,7 +29,7 @@ struct Ivars {
 	node: Cell<Option<NodeId>>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 編集の始まりと終わり、決定のキーを受け取る。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -199,7 +199,7 @@ impl RootController {
 	/// 編集の始まりと終わりを Engine に伝える。
 	fn typing_changed(&self, node: Option<NodeId>, typing: bool) {
 		if let Some(node) = node {
-			self.drive(|host| host.engine.control_focus(node, typing));
+			self.drive(move |host| host.engine.control_focus(node, typing));
 		}
 	}
 

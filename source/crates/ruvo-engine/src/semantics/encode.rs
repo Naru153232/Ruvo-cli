@@ -8,7 +8,8 @@ use serde::Serializer;
 /// 状態は、その状態を持つ要素だけに含める。
 #[derive(serde::Serialize)]
 struct AccessibleElement<'a> {
-	id: String,
+	#[serde(serialize_with = "write_id")]
+	id: u64,
 	role: &'static str,
 	label: &'a str,
 	value: Option<&'a str>,
@@ -59,9 +60,15 @@ struct Range {
 	now: Option<f32>,
 }
 
+/// 10進の文字列として直接出力し、要素ごとに一時的な String を作らない。
+fn write_id<S: Serializer>(id: &u64, writer: S) -> Result<S::Ok, S::Error> {
+	writer.collect_str(id)
+}
+
 /// パスワードなど、共通の読み上げ一覧に存在しない情報は外へ出さない。
 pub fn encode_semantics(nodes: &[SemanticsNode]) -> serde_json::Result<String> {
-	let mut output = Vec::new();
+	// 通常の短いラベルと座標を含む1件分を見込み、長い一覧の拡張と複製を抑える。
+	let mut output = Vec::with_capacity(nodes.len() * 160 + 2);
 	let mut writer = serde_json::Serializer::new(&mut output);
 
 	writer.collect_seq(nodes.iter().map(element))?;
@@ -73,7 +80,7 @@ fn element(node: &SemanticsNode) -> AccessibleElement<'_> {
 	let (rect, state) = (node.bounds, &node.state);
 
 	AccessibleElement {
-		id: node.id.to_string(),
+		id: node.id,
 		role: role_name(node.role),
 		label: &node.label,
 		value: node.value.as_deref(),

@@ -100,11 +100,7 @@ impl UpdateSet {
 			output.push_str(", function(__import, __export, __exportStar, __importAsync) {\n");
 			// 再読み込み用のキーと識別子は、配布するコードに残さない。
 			let code = crate::release::strip(&module.code, |program| {
-				if remote_images.is_none()
-					&& !remote
-					&& !crate::resolve::is_sdk(&module.id)
-					&& (module.code.contains("Image") || module.code.contains("image"))
-				{
+				if remote_images.is_none() && !remote && !crate::resolve::is_sdk(&module.id) {
 					remote = crate::images::remote(program, self.allow_http);
 				}
 			});

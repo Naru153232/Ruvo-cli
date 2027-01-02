@@ -289,21 +289,22 @@ fn cargo_build(source: &Path, build: &Build, target_dir: &Path) -> Result<()> {
 			key::c_remaps(&build.target, &prefixes).map(|(name, value)| (name, value.into())),
 		);
 
-		let remaps: Vec<_> = prefixes
+		let extra: Vec<_> = prefixes
 			.iter()
 			.map(|(path, name)| key::remap(path, name))
+			.chain(build.wasm_link_flag().map(str::to_string))
 			.collect();
 
 		if let Some(mut flags) = user_rustflags() {
 			// 環境変数の指定があると設定は読まれないので、利用者の指定の後ろに足す。
-			flags.extend(remaps);
+			flags.extend(extra);
 			env.push(("CARGO_ENCODED_RUSTFLAGS".into(), flags.join("\x1f").into()));
 		} else {
 			// 対象ごとの設定は配列を結合するため、既存の指定を上書きしない。
 			config = format!(
 				"target.{}.rustflags={}",
 				build.target,
-				serde_json::to_string(&remaps)?
+				serde_json::to_string(&extra)?
 			);
 			args.extend(["--config", &config]);
 		}

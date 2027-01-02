@@ -5,10 +5,14 @@
 
 use std::env;
 use std::fs::{self, OpenOptions};
-use std::io;
+use std::io::{self, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -27,6 +31,63 @@ const LOCKS: [(&str, &str); 5] = [
 
 /// 利用者がコマンドで指定した道具。
 static CHOSEN: OnceLock<String> = OnceLock::new();
+
+/// 道具の表示を、失敗したときだけ出すか。
+static QUIET: AtomicBool = AtomicBool::new(false);
+
+/// 以後の実行では、成功した道具の表示を出さない。
+pub fn silence() {
+	QUIET.store(true, Ordering::Relaxed);
+}
+
+/// 道具の表示をためる間、止まって見えないように経過秒数を 1 行で出し、終わると消す。
+/// 端末でないときは何も出さない。
+pub struct Progress(Option<(Sender<()>, JoinHandle<()>)>);
+
+impl Progress {
+	/// 表示を始める。
+	pub fn start() -> Self {
+		let term = console::Term::stderr();
+
+		if !term.is_term() {
+			return Self(None);
+		}
+
+		let (stop, stopped) = mpsc::channel();
+		let message = crate::i18n::tr("Checking packages");
+		let thread = thread::spawn(move || {
+			let started = Instant::now();
+
+			// すぐ終わる処理では、行を出さない。
+			if stopped.recv_timeout(Duration::from_secs(1)) != Err(RecvTimeoutError::Timeout) {
+				return;
+			}
+
+			loop {
+				let _ = term.clear_line();
+				let _ = term.write_str(&format!("{message}… {}s", started.elapsed().as_secs()));
+
+				if stopped.recv_timeout(Duration::from_secs(1)) != Err(RecvTimeoutError::Timeout) {
+					break;
+				}
+			}
+
+			let _ = term.clear_line();
+		});
+
+		Self(Some((stop, thread)))
+	}
+}
+
+impl Drop for Progress {
+	/// 行を消してから戻る。
+	fn drop(&mut self) {
+		if let Some((stop, thread)) = self.0.take() {
+			let _ = stop.send(());
+			let _ = thread.join();
+		}
+	}
+}
 
 /// コマンドの指定を覚える。
 pub fn choose(name: String) {
@@ -169,17 +230,48 @@ pub fn run_with(root: &Path, name: &str, args: &[&str], envs: &[(&str, &str)]) -
 		command.env("YARN_NPM_PREAPPROVED_PACKAGES", "@ruvodev/*");
 	}
 
-	let status = command
+	command
 		.envs(envs.iter().copied())
 		.args(args)
-		.current_dir(root)
-		.stdout(Stdio::from(io::stderr()))
-		.status()
-		.with_context(|| {
-			format!(
-				"Cannot start {name}. Install it, or choose another tool with --package-manager"
-			)
-		})?;
+		.current_dir(root);
+
+	let cannot_start = || {
+		format!("Cannot start {name}. Install it, or choose another tool with --package-manager")
+	};
+	let status = if QUIET.load(Ordering::Relaxed) {
+		// 大量の出力をメモリに保持しない。両方の出力を同じ一時ファイルへ送る。
+		let mut log = tempfile::tempfile()?;
+		let progress = Progress::start();
+		let status = command
+			.stdin(Stdio::null())
+			.stdout(log.try_clone()?)
+			.stderr(log.try_clone()?)
+			.status();
+
+		// 行を消してから、失敗の表示を出す。
+		drop(progress);
+
+		let status = status.with_context(cannot_start)?;
+
+		if !status.success() {
+			// 最後の診断を含む 64 KiB だけを表示する。
+			let start = log.metadata()?.len().saturating_sub(64 * 1024);
+
+			if start > 0 {
+				eprintln!("Showing the last 64 KiB of {name} output");
+			}
+
+			log.seek(SeekFrom::Start(start))?;
+			io::copy(&mut log, &mut io::stderr().lock())?;
+		}
+
+		status
+	} else {
+		command
+			.stdout(Stdio::from(io::stderr()))
+			.status()
+			.with_context(cannot_start)?
+	};
 
 	ensure!(status.success(), "{name} failed. Check the messages above");
 	Ok(())

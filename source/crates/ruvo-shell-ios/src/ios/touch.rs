@@ -46,24 +46,28 @@ impl RootController {
 			});
 		}
 
-		self.drive(|host| {
-			for event in events {
-				host.engine.handle(Event::Pointer(event));
+		// Ruvo の入力欄と同じく、ほかの所を押したら編集をやめる。動かした指は 0 回と数える。
+		let is_tap = touches.iter().any(|touch| touch.tapCount() > 0);
+
+		self.in_order(move |screen| {
+			screen.drive_now(|host| {
+				for event in events {
+					host.engine.handle(Event::Pointer(event));
+				}
+			});
+
+			if phase == PointerPhase::Up {
+				screen.text_view().show_keyboard();
+
+				if is_tap {
+					screen.leave_search();
+				}
+			}
+
+			if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
+				screen.schedule_menu();
 			}
 		});
-
-		if phase == PointerPhase::Up {
-			self.text_view().show_keyboard();
-
-			// Ruvo の入力欄と同じく、ほかの所を押したら編集をやめる。動かした指は 0 回と数える。
-			if touches.iter().any(|touch| touch.tapCount() > 0) {
-				self.leave_search();
-			}
-		}
-
-		if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
-			self.schedule_menu();
-		}
 	}
 
 	/// 指の番号を返す。触れ始めを受け取っていない指は `None`。

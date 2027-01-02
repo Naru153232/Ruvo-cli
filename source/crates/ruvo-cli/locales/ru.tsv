@@ -292,6 +292,9 @@ Unsupported condition	Неподдерживаемое условие
 Replace it with a supported at-rule and condition.	Замените на поддерживаемое at-правило и условие.
 Check for missing parentheses, colons or semicolons.	Проверьте, не пропущены ли скобки, двоеточия или точки с запятой.
 Warning {}:{} {} {}	Предупреждение {}:{} {} {}
+{} is deprecated. Use {}.	Компонент {} устарел. Используйте {}.
+{} is unavailable on {}. Provide {}.	Компонент {} недоступен на платформе {}. Укажите {}.
+{} is not exported by ruvo. Try {}.	ruvo не экспортирует {}. Попробуйте {}.
 \n  Did you mean this property: {}	\n  Возможно, вы имели в виду свойство: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Как исправить: {} («CSS warnings» в docs/cli.md)
 Type check failed. {}	Проверка типов не пройдена. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Обновляет ty
 Type check TypeScript including unused declarations and missing returns	Проверяет типы TypeScript, включая неиспользуемые объявления и пропущенные return
 Show names and identifiers of available virtual devices	Показывает имена и идентификаторы доступных виртуальных устройств
 Diagnose development tools and SDKs	Диагностирует инструменты разработки и SDK
+Migrate ruvo.config.ts to platform sections	Разнести настройки ruvo.config.ts по платформам
+Updated ruvo.config.ts to use platform sections	Настройки ruvo.config.ts разделены по платформам
+Run ruvo check --fix to migrate ruvo.config.ts	Выполните ruvo check --fix для переноса настроек ruvo.config.ts
+ruvo.config.ts is read-only	Файл ruvo.config.ts доступен только для чтения
+ruvo.config.ts changed while migrating. Try again	Файл ruvo.config.ts изменён во время переноса. Повторите попытку
 Check TypeScript types, TSX and CSS, and dependencies	Проверяет типы TypeScript, TSX, CSS и зависимости
 Build an app that does not connect to the development server	Собирает приложение, не подключающееся к серверу разработки
 Output directory inside the project (default: dist/<platform>)	Каталог вывода внутри проекта (по умолчанию: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Име�
 publicEnv lists {} twice	publicEnv содержит {} дважды
 {} has no value. Set it in .env or the environment	У {} нет значения. Задайте его в .env или в окружении
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} не указано в publicEnv или secretEnv в ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Предупреждение: если код читает их через import.meta.env, любой, у кого есть приложение, может прочитать их значения: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	Предупреждение: если код читает их через import.meta.env / ruvo/env, любой, у кого есть приложение, может прочитать их значения: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Имена в secretEnv должны начинаться с A–Z, содержать только A–Z, 0–9 или _ и не начинаться с RUVO_
 secretEnv lists {} twice	{} указано в secretEnv дважды
 Import names from ruvo/env with { }	Импортируйте имена из ruvo/env через { }
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	Значение {} должн
 Restart ruvo dev to reload .env	Перезапустите ruvo dev, чтобы перечитать .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Не удалось установить ruvo {} — SDK, соответствующий этой CLI. Проверьте сеть и повторите попытку или установите опубликованную CLI командой npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	Версия SDK в исходниках Ruvo не {}
-Updated ruvo to SDK {}	ruvo обновлён до SDK {}
+No packages were updated	Ни один пакет не обновлён
 {} is not valid JSON	{} не является корректным JSON
 Could not update the lock file: {}	Не удалось обновить lock-файл: {}
 Cannot read package.json	Не удалось прочитать package.json
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	Не удаётся запустить java. Ус
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	Ошибка загрузки. Сначала создайте приложение в Play Console и дайте сервисному аккаунту право на выпуск
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Задайте и signing.ios.identity, и signing.ios.provisioningProfile, или не задавайте ни одного для автоподписи
 No answer was entered	Ничего не введено
+Checking packages	Проверка пакетов
+ruvo {} is up to date	Установлена последняя версия ruvo {}
+Using ruvo {}	Используется ruvo {}
+Install the build on a connected device and open it, without a development server	Установить сборку на подключённое устройство и открыть её без сервера разработки
+Device name or ID for --install (without a value: choose from a list)	Имя или ID устройства для --install (без значения: выбрать из списка)
+--install supports only ios and android	--install поддерживает только ios и android
+"{wanted}" is not a connected device	"{wanted}" не является подключённым устройством
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Нет подключённых устройств. Подключите кабелем, разблокируйте и включите режим разработчика (iOS) или отладку по USB (Android)
+Several devices are connected. Choose one with --device	Подключено несколько устройств. Выберите одно с помощью --device
+The device CPU {other} is not supported	Процессор устройства {other} не поддерживается
+Installing on {}	Установка на {}
+The app was installed but could not be opened. Open it on the device	Приложение установлено, но открыть его не удалось. Откройте его на устройстве
+--install requires an appId specific to the app	Для --install нужен собственный appId приложения
+Preparing development signing with Xcode	Подготовка подписи разработки в Xcode
+Xcode did not create a provisioning profile	Xcode не создал профиль provisioning
+Cannot read the code signature	Не удалось прочитать подпись кода
+Installed on the device	Установлено на устройство

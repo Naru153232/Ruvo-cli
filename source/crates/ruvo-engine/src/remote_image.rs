@@ -10,10 +10,11 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ruvo_platform::{
-	DeviceError, HTTP_URL_BYTES, HttpRequest, ImageId, JsEngine, LogLevel, Platform, ServiceReply,
-	ServiceRequest, TextSystem,
+	AssetBytes, DeviceError, HTTP_URL_BYTES, HttpRequest, ImageId, JsEngine, LogLevel, Platform,
+	ServiceReply, ServiceRequest, TextSystem,
 };
 
+use crate::assets::image_error;
 use crate::engine::{Engine, HTTP_REFUSED};
 
 /// SDK の依頼と番号が重ならないように、ここより大きい番号を使う。
@@ -35,6 +36,14 @@ struct Download {
 	users: BTreeSet<ImageId>,
 }
 
+/// 同じ URL を取り直すことがある。どの取得結果を展開したかは通信番号で区別する。
+struct CachedImage {
+	token: u64,
+	url: Rc<str>,
+	/// 表示中の画像を展開し直すために、ホストも同じ領域を参照することがある。
+	data: AssetBytes,
+}
+
 /// 取得中の URL と、取得済みの中身。
 #[derive(Default)]
 pub(crate) struct RemoteImages {
@@ -44,7 +53,9 @@ pub(crate) struct RemoteImages {
 	/// 番号順に取り出す。途中の一件を取り消しても、ほかの順序は変えない。
 	waiting: BTreeMap<u64, Rc<str>>,
 	/// 後ろほど最近使った中身。
-	cache: VecDeque<(Rc<str>, Vec<u8>)>,
+	cache: VecDeque<CachedImage>,
+	/// 展開の結果が届くまでだけ、画像番号と通信番号を対応させる。
+	decoding: BTreeMap<ImageId, u64>,
 	size: usize,
 }
 
@@ -54,32 +65,50 @@ impl RemoteImages {
 		token > FIRST_TOKEN
 	}
 
-	/// 残した中身を最後に移し、コピーせずに貸し出す。
-	fn cached(&mut self, url: &str) -> Option<&[u8]> {
-		let index = self.cache.iter().rposition(|(other, _)| &**other == url)?;
+	/// 残した中身を最後に移し、コピーせずに共有する。
+	fn cached(&mut self, url: &str, id: ImageId) -> Option<AssetBytes> {
+		let index = self.cache.iter().rposition(|image| &*image.url == url)?;
 		let entry = self.cache.remove(index)?;
 
+		self.decoding.insert(id, entry.token);
+		let data = entry.data.clone();
+
 		self.cache.push_back(entry);
-		Some(&self.cache.back()?.1)
+		Some(data)
 	}
 
 	/// 未取得だった中身を残し、上限を超えた分は古い順に捨てる。
-	fn keep(&mut self, url: Rc<str>, data: Vec<u8>) {
+	fn keep(&mut self, token: u64, url: Rc<str>, data: AssetBytes) {
 		self.size += data.len();
-		self.cache.push_back((url, data));
+		self.cache.push_back(CachedImage { token, url, data });
 
 		while self.size > CACHE_BYTES || self.cache.len() > CACHE_ENTRIES {
-			let Some((_, old)) = self.cache.pop_front() else {
+			let Some(old) = self.cache.pop_front() else {
 				break;
 			};
 
-			self.size -= old.len();
+			self.size -= old.data.len();
+		}
+	}
+
+	/// 非同期の展開に失敗したら、そのとき使った世代だけを捨てて再取得できるようにする。
+	pub(crate) fn decoded(&mut self, id: ImageId, success: bool) {
+		let Some(token) = self.decoding.remove(&id) else {
+			return;
+		};
+
+		if !success
+			&& let Some(index) = self.cache.iter().position(|image| image.token == token)
+			&& let Some(old) = self.cache.remove(index)
+		{
+			self.size -= old.data.len();
 		}
 	}
 
 	/// 残した中身をすべて捨てる。表示中の画像の画素はホストが持つので、画面は変わらない。
 	pub(crate) fn forget(&mut self) {
 		self.cache = VecDeque::new();
+		self.decoding.clear();
 		self.size = 0;
 	}
 
@@ -105,6 +134,8 @@ impl RemoteImages {
 
 	/// 最後の利用者が消えたら待機を取り消し、通信中ならホストに中止を頼む。
 	pub(crate) fn release(&mut self, platform: &mut impl Platform, url: &str, id: ImageId) {
+		self.decoding.remove(&id);
+
 		let Some(download) = self.pending.get_mut(url) else {
 			return;
 		};
@@ -142,7 +173,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return self.image_result(id, None);
 		}
 
-		let Some(data) = self.remote_images.cached(url) else {
+		let Some(data) = self.remote_images.cached(url, id) else {
 			if !self.remote_images.want(url, id) {
 				self.remote_image_failed(url, "Too many pending downloads");
 				return self.image_result(id, None);
@@ -151,7 +182,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return self.start_remote_images();
 		};
 
-		if !self.platform.load_image_data(id, data) {
+		if !self.platform.load_image_asset(id, &data) {
+			self.remote_images.decoded(id, false);
 			self.remote_image_failed(url, "This format is not supported");
 			self.image_result(id, None);
 		}
@@ -199,6 +231,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		match result {
 			Ok(ServiceReply::Image(data)) => {
+				let data = AssetBytes::from(data);
 				let users = self.waiting_images(&url);
 
 				if users.is_empty() {
@@ -207,8 +240,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				let mut failed = false;
 
-				for id in users {
-					if !self.platform.load_image_data(id, &data) {
+				for &id in &users {
+					if !self.platform.load_image_asset(id, &data) {
 						failed = true;
 						self.image_result(id, None);
 					}
@@ -217,7 +250,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				if failed {
 					self.remote_image_failed(&url, "This format is not supported");
 				} else {
-					self.remote_images.keep(url, data);
+					self.remote_images
+						.decoding
+						.extend(users.into_iter().map(|id| (id, token)));
+					self.remote_images.keep(token, url, data);
 				}
 			}
 			_ => self.fail_waiting_images(&url, "Cannot download"),
@@ -244,63 +280,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 失敗を記録する。URL には秘密の値が含まれることがあるので、問い合わせの部分は出さない。
 	fn remote_image_failed(&mut self, url: &str, reason: &str) {
-		let shown = url.split('?').next().unwrap_or_default();
-		let message = format!("Cannot load the image: {shown}: {reason}");
-
-		self.log(LogLevel::Error, &message);
+		self.log(LogLevel::Error, &image_error(url, reason));
 	}
 }
 
 #[cfg(test)]
-mod tests {
-	use super::*;
-
-	/// 新規の URL を断る状態でも、待ち行列を増やさず共有できる。
-	#[test]
-	fn limit_waiting_urls_but_allow_sharing() {
-		let mut images = RemoteImages::default();
-
-		for index in 0..WAITING_LIMIT {
-			assert!(images.want(&index.to_string(), index as u64));
-		}
-
-		assert!(!images.want("extra", u64::MAX));
-		assert!(images.want("0", u64::MAX));
-		assert_eq!(images.pending["0"].users.len(), 2);
-		assert_eq!(images.waiting.len(), WAITING_LIMIT);
-		assert_eq!(images.pending.len(), WAITING_LIMIT);
-	}
-
-	/// 小さな画像にも件数の上限があり、最近使ったものが優先して残る。
-	#[test]
-	fn limit_cached_urls() {
-		let mut images = RemoteImages::default();
-
-		for index in 0..CACHE_ENTRIES {
-			images.keep(index.to_string().into(), vec![1]);
-		}
-
-		assert_eq!(images.cached("0"), Some([1].as_slice()));
-		images.keep("extra".into(), vec![2]);
-		assert_eq!(images.cache.len(), CACHE_ENTRIES);
-		assert_eq!(images.size, CACHE_ENTRIES);
-		assert_eq!(images.cached("0"), Some([1].as_slice()));
-		assert!(images.cached("1").is_none());
-	}
-
-	/// 残した中身は上限まで持ち、捨てると合計の大きさも 0 に戻る。
-	#[test]
-	fn kept_data_is_bounded_and_can_be_forgotten() {
-		let mut images = RemoteImages::default();
-
-		images.keep("a".into(), vec![0; CACHE_BYTES / 2]);
-		images.keep("b".into(), vec![0; CACHE_BYTES / 2]);
-		images.keep("c".into(), vec![0; CACHE_BYTES / 2]);
-		assert_eq!(images.size, CACHE_BYTES);
-		assert!(images.cached("a").is_none());
-
-		images.forget();
-		assert_eq!(images.size, 0);
-		assert!(images.cached("c").is_none());
-	}
-}
+mod tests;

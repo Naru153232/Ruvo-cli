@@ -8,7 +8,8 @@ publish.workspace = true
 
 [dependencies]
 ruvo-platform.workspace = true
-vello_cpu = "0.5"
+# 画面全体を複数の芯で塗り、スクロール中の1枚を速くする。
+vello_cpu = { version = "0.5", features = ["multithreading"] }
 # vello_cpuが公開していない、合成太字と可変フォントの型に使う。
 glifo = "0.6"
 # 描き直す範囲を決めるときに、字形が収まる大きさをフォントから読む。

@@ -3,6 +3,7 @@
 //! 座標は論理ピクセル。描画側は [`Scene::scale`] を掛けて物理ピクセルにする。
 //! `Push*` は対応する `Pop*` まで効き、必ず対になる。
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::filter::Filter;
@@ -16,6 +17,25 @@ pub struct Scene {
 	/// 最初に描画面全体を塗る色。
 	pub background: Color,
 	pub commands: Vec<Command>,
+}
+
+/// 主な画面をスクロールしている間、前に描いた画素を使い回すための面。
+///
+/// 画面全体の命令は前のままにし、`rect` の中だけを、先に描いた中身をずらして置き換える。
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScrollLayer {
+	/// 下に敷く画面の番号。変わったら描き直す。
+	pub base: u64,
+	/// 中身の番号。変わったら描き直す。
+	pub key: u64,
+	/// 画面の中で中身を見せる枠。
+	pub rect: Rect,
+	/// 中身の上端から、枠に見せる位置までの距離。
+	pub shift: f32,
+	/// 上下に余分を付けた中身。背景は不透明。
+	pub content: Rc<Scene>,
+	/// 最後に重ねるスクロールバー。
+	pub bars: Vec<(Rect, Color)>,
 }
 
 /// 画面の大きさに近い要素が、平行移動か濃さの変化で動いている間の、手前の面。
@@ -108,7 +128,7 @@ pub enum Command {
 	PopFilter,
 	/// ここから対応する [`Command::PopMask`] までを1枚にまとめ、別に描いた命令の不透明度を掛けて
 	/// 重ねる。命令が何も塗らない部分は見えなくなる。
-	PushMask(Arc<Vec<Command>>),
+	PushMask(Rc<Vec<Command>>),
 	PopMask,
 	/// ここまでに描いた内容のうち、`shape` の中に効果をかける。
 	Backdrop {

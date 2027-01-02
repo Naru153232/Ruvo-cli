@@ -18,10 +18,7 @@ use objc2_foundation::NSString;
 use objc2_ui_kit::UIPasteboard;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
-use ruvo_platform::{ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
-use ruvo_protocol::EngineMessage;
-#[cfg(feature = "camera")]
-use ruvo_render_cpu::DecodedImage as Picture;
+use ruvo_platform::{ImageId, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
 use ruvo_render_cpu::ImageBatch;
 use ruvo_shell_ios::decoding::{Decode, Decoding};
 
@@ -47,11 +44,12 @@ pub struct Requests {
 	/// 通信、機密情報、生体認証、共有の依頼。続けて届くので、すべて残す。
 	#[cfg(feature = "services")]
 	pub services: ruvo_services_apple::Queue,
+	/// 表示中にホストが入れ替わっても、古い依頼を次の画面で始めない。
+	#[cfg(feature = "native")]
+	pub native: std::rc::Weak<ruvo_native_apple::NativeCalls>,
 	/// 新しい撮影の依頼と、許可待ちの撮影の中止。
 	#[cfg(feature = "camera")]
-	pub capture: Option<u64>,
-	#[cfg(feature = "camera")]
-	pub capture_cancelled: Option<u64>,
+	pub capture: ruvo_platform::PendingCapture,
 	/// 処理中に UIKit から再入しないよう、後で触覚を再生する。
 	#[cfg(feature = "haptics")]
 	pub impact: Option<ruvo_platform::Impact>,
@@ -84,7 +82,7 @@ pub struct IosPlatform {
 	/// 別のスレッドからの結果を受け取るまで、複数の画面更新にまたがって保持する。
 	pub(super) decoding: Decoding,
 	#[cfg(any(feature = "storage", feature = "files"))]
-	storage: Option<ruvo_storage::FileStorage>,
+	storage: Option<ruvo_host_apple::FileStorage>,
 	haptics: bool,
 	started: Instant,
 	#[cfg(feature = "widgets")]
@@ -94,26 +92,6 @@ pub struct IosPlatform {
 	media: ruvo_media_apple::Players,
 	#[cfg(feature = "development")]
 	link: Option<Rc<DevLink>>,
-}
-
-/// OS が管理するアプリ用保存先を選び、開発時のプロジェクトと同梱版を分ける。
-#[cfg(any(feature = "storage", feature = "files"))]
-fn storage() -> Option<ruvo_storage::FileStorage> {
-	let base = std::path::PathBuf::from(objc2_foundation::NSHomeDirectory().to_string())
-		.join("Library/Application Support");
-
-	#[cfg(feature = "development")]
-	{
-		let scope = std::env::var(ruvo_protocol::STORAGE_SCOPE_ENV).ok()?;
-
-		ruvo_storage::FileStorage::for_project(base, &scope)
-	}
-	#[cfg(not(feature = "development"))]
-	{
-		let id = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
-
-		ruvo_storage::FileStorage::new(base, &format!("app-{id}"))
-	}
 }
 
 impl IosPlatform {
@@ -136,7 +114,7 @@ impl IosPlatform {
 			decoding: Decoding::default(),
 			haptics,
 			#[cfg(any(feature = "storage", feature = "files"))]
-			storage: storage(),
+			storage: super::build_mode::storage(),
 			#[cfg(feature = "widgets")]
 			widgets: ruvo_widgets_apple::Widgets::new(),
 			requests,
@@ -149,6 +127,10 @@ impl IosPlatform {
 }
 
 impl Platform for IosPlatform {
+	ruvo_platform::impl_queued_requests!(requests, link);
+	ruvo_platform::impl_stderr_log!(link);
+	ruvo_host_apple::platform_requests!(requests);
+
 	/// このアプリ用のストレージを返す。実際のファイルは初回の操作時に作る。
 	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage(&mut self) -> Option<&mut dyn ruvo_platform::StorageBackend> {
@@ -160,24 +142,8 @@ impl Platform for IosPlatform {
 		"ios"
 	}
 
-	/// ウィジェットを持つ同梱版で、OS も対応するか。
 	#[cfg(feature = "widgets")]
-	fn supports_widgets(&self) -> bool {
-		self.widgets.is_some()
-	}
-
-	/// 表示データを保存して、描き直しを頼む。Engine を呼び返さないので、その場で終える。
-	#[cfg(feature = "widgets")]
-	fn update_widget(
-		&mut self,
-		name: &str,
-		content: &str,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.widgets
-			.as_ref()
-			.ok_or(ruvo_platform::DeviceError::Unavailable)?
-			.update(name, content)
-	}
+	ruvo_widgets_apple::platform_widgets!(widgets);
 
 	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
 	fn scroll_style(&self) -> ScrollStyle {
@@ -221,46 +187,6 @@ impl Platform for IosPlatform {
 		self.requests.borrow_mut().screen = Some(options);
 	}
 
-	/// 次の画面更新で描くよう記録する。
-	fn request_frame(&mut self) {
-		self.requests.borrow_mut().frame = true;
-	}
-
-	/// 起こす時刻を記録する。
-	fn wake_at(&mut self, time: Option<Time>) {
-		self.requests.borrow_mut().wake = Some(time);
-	}
-
-	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
-	#[cfg(feature = "development")]
-	fn send(&mut self, message: EngineMessage) {
-		message.update_diagnostic(&mut self.requests.borrow_mut().update);
-
-		if let Some(link) = &self.link {
-			link.send(&message);
-		}
-	}
-
-	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
-	#[cfg(not(feature = "development"))]
-	fn send(&mut self, _: EngineMessage) {}
-
-	/// 標準エラー出力に書く。`ruvo dev` につないでいる間は、同じ内容を CLI が端末の名前を
-	/// 付けて表示するので書かない。
-	fn log(&mut self, level: LogLevel, message: &str) {
-		#[cfg(feature = "development")]
-		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
-			return;
-		}
-
-		eprintln!("[{}] {message}", level.name());
-	}
-
-	/// 編集中の欄の変化を記録する。
-	fn set_text_input(&mut self, input: Option<TextInput>) {
-		self.requests.borrow_mut().text_input = Some(input);
-	}
-
 	/// IME 以外が文字を変えたことを記録する。
 	fn text_input_changed(&mut self) {
 		self.requests.borrow_mut().text_changed = true;
@@ -274,30 +200,8 @@ impl Platform for IosPlatform {
 		text.map(|text| text.to_string())
 	}
 
-	/// 通知センターを利用できるバンドルかを調べる。許可確認は行わない。
 	#[cfg(feature = "notifications")]
-	fn supports_notifications(&self) -> bool {
-		ruvo_notifications_apple::available()
-	}
-
-	/// OS からの再入を避けるため、ほかの画面操作と同じように一度預かる。
-	#[cfg(feature = "notifications")]
-	fn start_notification(
-		&mut self,
-		request: ruvo_platform::NotificationRequest,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().notification = Some(request);
-		Ok(())
-	}
-
-	/// OS に届く前の中止。処理開始後も所有者の消滅を確認する。
-	#[cfg(feature = "notifications")]
-	fn cancel_notification(&mut self, token: u64) {
-		self.requests
-			.borrow_mut()
-			.notification
-			.take_if(|request| request.token == token);
-	}
+	ruvo_notifications_apple::platform_notifications!(requests);
 
 	/// 組み込んだ機能のうち、この端末とアプリの設定で使えるものを返す。
 	#[cfg(feature = "services")]
@@ -305,25 +209,8 @@ impl Platform for IosPlatform {
 		ruvo_services_apple::service_support!()
 	}
 
-	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
 	#[cfg(feature = "services")]
-	fn start_service(
-		&mut self,
-		token: u64,
-		request: ruvo_platform::ServiceRequest,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().services.push(token, request);
-		Ok(())
-	}
-
-	/// 預かったままの依頼を捨て、始めた処理も止める。
-	#[cfg(feature = "services")]
-	fn cancel_service(&mut self, token: u64) {
-		self.requests.borrow_mut().services.cancel(token);
-
-		#[cfg(feature = "native")]
-		ruvo_native_apple::cancel(token);
-	}
+	ruvo_services_apple::platform_services!(requests);
 
 	/// 撮影画面か写真選択を開けるかを返す。許可は求めない。
 	#[cfg(feature = "camera")]
@@ -331,82 +218,12 @@ impl Platform for IosPlatform {
 		super::camera::source().is_some()
 	}
 
-	/// 撮影画面は Engine の処理が終わってから開く。
-	#[cfg(feature = "camera")]
-	fn start_capture(&mut self, token: u64) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().capture = Some(token);
-		Ok(())
-	}
-
-	/// まだ開いていなければ依頼を取り下げ、許可待ちの撮影も止める。
-	#[cfg(feature = "camera")]
-	fn cancel_capture(&mut self, token: u64) {
-		let mut requests = self.requests.borrow_mut();
-
-		if requests.capture.take_if(|item| *item == token).is_none() {
-			requests.capture_cancelled = Some(token);
-		}
-	}
-
-	/// 撮影した一枚を、同梱画像と同じ経路で描画側へ渡す。
-	#[cfg(feature = "camera")]
-	fn load_camera_image(&mut self, id: ImageId, frame: &ruvo_platform::CameraFrame) {
-		let picture = Picture {
-			width: frame.width(),
-			height: frame.height(),
-			pixels: frame.pixels().to_vec(),
-			natural: ruvo_platform::Size {
-				width: frame.width().into(),
-				height: frame.height().into(),
-			},
-		};
-
-		self.requests.borrow_mut().images.push(id, Ok(picture));
-	}
-
-	/// 組み込んだ再生機能を返す。背面での再生は宣言していないので、Engine が止める。
 	#[cfg(feature = "media")]
-	fn media_support(&self) -> ruvo_platform::MediaSupport {
-		ruvo_platform::MediaSupport {
-			audio: cfg!(feature = "audio"),
-			video: cfg!(feature = "video"),
-			background: false,
-		}
-	}
-
-	/// 準備を始める。AVPlayer は Engine を呼び返さないので、処理の途中でも扱える。
-	#[cfg(feature = "media")]
-	fn open_media(
-		&mut self,
-		id: u64,
-		_kind: ruvo_platform::MediaKind,
-		source: ruvo_platform::MediaSource,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.media.open(id, source)
-	}
-
-	/// 開いた再生に指示する。
-	#[cfg(feature = "media")]
-	fn control_media(&mut self, id: u64, command: ruvo_platform::MediaCommand) {
-		self.media.control(id, command);
-	}
+	ruvo_media_apple::platform_media!(media, background = false);
 
 	/// OS の警告、操作の一覧、メニューのうち、使える種類を返す。
 	fn dialog_support(&self) -> ruvo_platform::DialogSupport {
 		super::dialog::supported()
-	}
-
-	/// 表示を開く依頼を、Engine の処理が終わるまで預かる。
-	fn open_dialog(&mut self, request: ruvo_platform::DialogRequest) {
-		self.requests.borrow_mut().dialogs.push(request);
-	}
-
-	/// 開いた表示を閉じる。まだ預かっているだけなら、依頼を捨てる。
-	fn close_dialog(&mut self, id: u32) {
-		let mut requests = self.requests.borrow_mut();
-
-		requests.dialogs.retain(|request| request.id != id);
-		requests.closed_dialogs.push(id);
 	}
 
 	/// UIKit の部品で見せられる種類を返す。

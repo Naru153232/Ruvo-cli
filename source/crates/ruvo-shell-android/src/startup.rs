@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread::{Builder, JoinHandle};
 
 use ruvo_engine::read_resources;
-use ruvo_js_quickjs::{PreparedEngine, QuickJsEngine};
+use ruvo_js_quickjs::{Limits, PreparedEngine, QuickJsEngine};
 use ruvo_platform::{JsEngine, ScriptError};
 use ruvo_protocol::Resources;
 use ruvo_text_parley::SystemFonts;
@@ -38,8 +38,17 @@ pub struct Parts {
 impl Parts {
 	/// 呼び出したスレッドで、すべてを順に用意する。
 	pub fn read(script: &str, resources: &[u8]) -> Result<Self, ScriptError> {
+		Self::read_with_limits(script, resources, Limits::packaged())
+	}
+
+	/// 別スレッドでの準備ができなくても、同じ端末向けの上限を使う。
+	pub(crate) fn read_with_limits(
+		script: &str,
+		resources: &[u8],
+		limits: Limits,
+	) -> Result<Self, ScriptError> {
 		let resources = read_resources(resources)?;
-		let mut js = QuickJsEngine::new()?;
+		let mut js = QuickJsEngine::with_limits(limits)?;
 
 		js.eval(SCRIPT, script)?;
 		Ok(Self {
@@ -52,10 +61,15 @@ impl Parts {
 
 /// 準備を始める。始められないか素材が壊れていれば何も残さず、[`Parts::read`] に理由を任せる。
 pub fn begin(script: String, resources: &[u8]) {
+	begin_with_limits(script, resources, Limits::packaged());
+}
+
+/// 配布版の事前評価の時点から、端末に合わせた上限を適用する。
+pub(crate) fn begin_with_limits(script: String, resources: &[u8], limits: Limits) {
 	let fonts = Builder::new()
 		.name("ruvo-fonts".to_owned())
 		.spawn(SystemFonts::load);
-	let js = ruvo_js_quickjs::prepare(SCRIPT, script);
+	let js = ruvo_js_quickjs::prepare_with_limits(SCRIPT, script, limits);
 	let resources = read_resources(resources);
 
 	if let (Ok(fonts), Ok(js), Ok(resources)) = (fonts, js, resources) {

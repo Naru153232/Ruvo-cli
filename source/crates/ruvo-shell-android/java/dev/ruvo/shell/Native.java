@@ -76,7 +76,7 @@ final class Native {
 	 *
 	 * この関数だけは、UI スレッド以外から呼んでよい。失敗しても伝えず、次の createApp が読み直す。
 	 */
-	static native void prepareApp(byte[] script, byte[] resources);
+	static native void prepareApp(byte[] script, byte[] resources, int memoryClass);
 
 	/** APK に同梱したアプリを起動する。開発用 JNI にはこの入口を含めない。 */
 	static native long createApp(
@@ -190,8 +190,11 @@ final class Native {
 	/** 警告かメニューへの答えを伝える。選ばずに閉じたら button は -1。 */
 	static native void dialogAnswer(long id, long dialog, int button, String text);
 
-	/** 描いて表示する。 */
+	/** OS が求める画面を描き直す。 */
 	static native void draw(long id);
+
+	/** 予約された画面を進め、部品と読み上げ情報を更新するか返す。 */
+	static native boolean drawFrame(long id);
 
 	/** onTrimMemory の値を伝える。 */
 	static native void trimMemory(long id, int level);

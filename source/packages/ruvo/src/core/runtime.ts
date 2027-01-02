@@ -14,6 +14,8 @@ export type Engine = {
 		locale?: string | null;
 		storage: boolean;
 		files?: boolean;
+		/** 自身と子孫の CSS の動きが終わったときに通知を受け取れる。 */
+		motionEnd?: boolean;
 		clipboardWrite?: boolean;
 		haptics?: boolean;
 		notifications?: boolean;
@@ -66,6 +68,8 @@ export type Engine = {
 	viewport?: Partial<Viewport>;
 	/** requestAnimationFrame で受け取る時刻と同じ起点の現在時刻。 */
 	frameTime?(): number;
+	/** 次の Engine 描画で、配置を決める直前に1回実行する。戻り値で取り消せる。 */
+	beforeFrame?(callback: (time: number) => void): () => void;
 	/** 開発時だけ、モジュール直下で作成された購読と状態を記録する。 */
 	onDispose?(cleanup: () => void): void;
 	useStateKey?(key: string): void;
@@ -130,6 +134,8 @@ export type EffectCell = {
 	ran: boolean;
 	deps: unknown[] | undefined;
 	cleanup: Cleanup;
+	/** 最後に確定した開始処理の印。入れ子の描画で別の処理が始まるか、外れたら無効にする。 */
+	owner?: symbol;
 	/** 依存配列のない useEffect が、次の再実行で呼ぶ最新の関数。 */
 	latest?: () => Cleanup;
 	/** useLayoutEffect の入れ物か。後片付けも、ほかの effect より先に行う。 */
@@ -168,6 +174,8 @@ export type Runtime = {
 	tree: Instance | null;
 	/** ルートの部品が要素一つを返さない間、全体を囲む要素の番号。 */
 	wrapper?: number | null;
+	/** 最後に番号で探した要素。スクロール中に毎回ツリー全体をたどらない。 */
+	found?: Extract<Instance, { kind: "host" }> | null;
 	/** コンポーネントの外側で読んだ状態を受け持つ範囲。 */
 	scope: Scope;
 	dirty: boolean;

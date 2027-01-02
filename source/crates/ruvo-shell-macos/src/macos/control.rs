@@ -963,7 +963,7 @@ impl HostView {
 			return;
 		};
 
-		self.drive(|host| {
+		self.drive(move |host| {
 			for event in events {
 				host.engine.control_event(node, event);
 			}

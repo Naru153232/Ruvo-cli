@@ -8,14 +8,16 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+mod platform;
 mod settings;
 
 use block2::{DynBlock, RcBlock};
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool, ProtocolObject};
-use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message, msg_send, sel};
 use objc2_foundation::{
 	NSArray, NSBundle, NSDictionary, NSError, NSNumber, NSObject, NSObjectProtocol, NSString,
 };
@@ -25,6 +27,7 @@ use objc2_user_notifications::{
 	UNNotificationRequest, UNNotificationResponse, UNTimeIntervalNotificationTrigger,
 	UNUserNotificationCenter as Center, UNUserNotificationCenterDelegate,
 };
+use ruvo_host_apple::{callback, callback_or, guarded_class};
 use ruvo_platform::{
 	DeviceError, Notice, NotificationAction, NotificationOutcome, NotificationRequest,
 };
@@ -44,7 +47,7 @@ pub type Pressed = (Option<String>, Option<String>);
 /// OS からのエラー本文や利用者の情報は JS に渡さない。
 type Reply = Result<NotificationOutcome, DeviceError>;
 
-define_class!(
+guarded_class!(
 	/// 表示中のアプリでもユーザーの設定に沿ったバナーと履歴への掲載を求める。
 	// SAFETY: NSObject の初期化と解放をそのまま使う。保持する状態がなく、OS の任意の
 	// コールバックスレッドで呼ばれても UI オブジェクトに触れない。
@@ -78,31 +81,41 @@ define_class!(
 			response: &UNNotificationResponse,
 			finish: &DynBlock<dyn Fn()>,
 		) {
-			// 閉じる操作などは、アプリを開く操作ではない。
-			// SAFETY: OS が定義する定数で、アプリの実行中は有効。
-			let open = response
-				.actionIdentifier()
-				.isEqualToString(unsafe { UNNotificationDefaultActionIdentifier });
+			// 読み取りに失敗しても、下の完了ブロックは呼んで OS を待たせない。
+			callback(|| {
+				// 閉じる操作などは、アプリを開く操作ではない。
+				// SAFETY: OS が定義する定数で、アプリの実行中は有効。
+				let open = response
+					.actionIdentifier()
+					.isEqualToString(unsafe { UNNotificationDefaultActionIdentifier });
 
-			if open {
-				let pressed = read_pressed(&response.notification().request());
+				if open {
+					let pressed = read_pressed(&response.notification().request());
 
-				DispatchQueue::main().exec_async(move || {
-					if MainThreadMarker::new().is_some() {
-						PRESSED.with(|queue| queue.borrow_mut().push(pressed));
-						WAKE.with(|wake| {
-							if let Some(wake) = wake.borrow().as_ref() {
-								wake();
-							}
-						});
-					}
-				});
-			}
+					DispatchQueue::main().exec_async(move || {
+						callback(move || deliver(pressed));
+					});
+				}
+			});
 
 			finish.call(());
 		}
 	}
 );
+
+/// 押された通知をメインスレッドで預かり、ホストに知らせる。
+fn deliver(pressed: Pressed) {
+	if MainThreadMarker::new().is_none() {
+		return;
+	}
+
+	PRESSED.with(|queue| queue.borrow_mut().push(pressed));
+	WAKE.with(|wake| {
+		if let Some(wake) = wake.borrow().as_ref() {
+			wake();
+		}
+	});
+}
 
 /// 通知の識別子と、付けておいたリンクを取り出す。共通の枠の即時通知は識別子なし。
 fn read_pressed(request: &UNNotificationRequest) -> Pressed {
@@ -201,27 +214,53 @@ impl Job {
 		let job = self.clone();
 
 		DispatchQueue::main().exec_async(move || {
-			if let Some(mtm) = MainThreadMarker::new()
-				&& job.request.owner.upgrade().is_some()
-			{
-				apply(&job, mtm);
-			}
+			callback(move || {
+				if let Some(mtm) = MainThreadMarker::new()
+					&& job.request.owner.upgrade().is_some()
+				{
+					job.run_or_fail(mtm, apply);
+				}
+			});
 		});
+	}
+
+	/// 処理が途中で panic しても、呼び出し元には失敗を返して待たせない。
+	/// 応答の後で失敗した場合の二度目の応答は、届け先の側で捨てる。
+	fn run_or_fail(
+		self: &Arc<Self>,
+		mtm: MainThreadMarker,
+		apply: impl FnOnce(&Arc<Job>, MainThreadMarker),
+	) {
+		let completed = callback(|| {
+			apply(self, mtm);
+			true
+		});
+
+		if !completed {
+			callback(|| (self.reply)(mtm, Err(DeviceError::Io)));
+		}
+	}
+
+	/// OS の応答ブロックの本体。結果を読めなくても、失敗として呼び出し元に返す。
+	fn answer(self: &Arc<Self>, read: impl FnOnce() -> Reply) {
+		let result = callback_or(read, || Err(DeviceError::Io));
+
+		callback(|| self.on_main(move |job, mtm| (job.reply)(mtm, result)));
 	}
 
 	/// 許可を明示的に求めた場合だけ、音を除いた表示とバッジの権限を申請する。
 	fn ask(self: &Arc<Self>, mtm: MainThreadMarker) {
 		let job = self.clone();
 		let block = RcBlock::new(move |answer: Bool, error: *mut NSError| {
-			let result = if !error.is_null() {
-				Err(DeviceError::Io)
-			} else if answer.as_bool() {
-				Ok(NotificationOutcome::Granted)
-			} else {
-				Ok(NotificationOutcome::Denied)
-			};
-
-			job.on_main(move |job, mtm| (job.reply)(mtm, result));
+			job.answer(|| {
+				if !error.is_null() {
+					Err(DeviceError::Io)
+				} else if answer.as_bool() {
+					Ok(NotificationOutcome::Granted)
+				} else {
+					Ok(NotificationOutcome::Denied)
+				}
+			});
 		});
 
 		center(mtm).requestAuthorizationWithOptions_completionHandler(
@@ -314,13 +353,13 @@ impl Job {
 
 		let job = self.clone();
 		let block = RcBlock::new(move |error: *mut NSError| {
-			let result = if error.is_null() {
-				Ok(NotificationOutcome::Posted)
-			} else {
-				Err(DeviceError::Io)
-			};
-
-			job.on_main(move |job, mtm| (job.reply)(mtm, result));
+			job.answer(|| {
+				if error.is_null() {
+					Ok(NotificationOutcome::Posted)
+				} else {
+					Err(DeviceError::Io)
+				}
+			});
 		});
 
 		center.setBadgeCount_withCompletionHandler(count as isize, Some(&block));
@@ -330,13 +369,13 @@ impl Job {
 	fn add(self: &Arc<Self>, mtm: MainThreadMarker, request: &UNNotificationRequest) {
 		let job = self.clone();
 		let block = RcBlock::new(move |error: *mut NSError| {
-			let result = if error.is_null() {
-				Ok(NotificationOutcome::Posted)
-			} else {
-				Err(DeviceError::Io)
-			};
-
-			job.on_main(move |job, mtm| (job.reply)(mtm, result));
+			job.answer(|| {
+				if error.is_null() {
+					Ok(NotificationOutcome::Posted)
+				} else {
+					Err(DeviceError::Io)
+				}
+			});
 		});
 
 		center(mtm).addNotificationRequest_withCompletionHandler(request, Some(&block));
@@ -396,10 +435,16 @@ pub fn start<T: MainThreadOnly + Message + 'static>(
 	));
 	let screen = weak.clone();
 	let token = request.token;
+	let answered = AtomicBool::new(false);
 	let job = Arc::new(Job {
 		request,
 		active: Box::new(move |mtm| screen.get(mtm).load().is_some_and(|view| active(&view))),
 		reply: Box::new(move |mtm, result| {
+			// 失敗からの応答が重なっても、画面には一度だけ返す。
+			if answered.swap(true, Ordering::Relaxed) {
+				return;
+			}
+
 			if let Some(view) = weak.get(mtm).load() {
 				finish(&view, token, result);
 			}

@@ -479,6 +479,11 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
 		"ログが多すぎるため、一部を省略しました",
 	),
 	(
+		"js.memory_limit",
+		"JavaScript exceeded its memory limit",
+		"JavaScript がメモリの上限を超えました",
+	),
+	(
 		"js.module_not_found",
 		"Module not found: {}",
 		"モジュールが見つかりません: {}",
@@ -489,9 +494,24 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
 		"__ruvoHost.{} は関数ではありません",
 	),
 	(
+		"js.null_exception",
+		"JavaScript threw null. It may have reached its memory limit",
+		"JavaScript が null を投げました。メモリの上限を超えた可能性があります",
+	),
+	(
 		"js.require_unresolved",
 		"require({}) cannot be resolved. Pass a string literal to require",
 		"require({}) を解決できません。require には文字列をそのまま書いてください",
+	),
+	(
+		"js.stopped",
+		"JavaScript stopped. Reload the app",
+		"JavaScript が停止しました。アプリを再読み込みしてください",
+	),
+	(
+		"js.timeout",
+		"JavaScript took too long and was interrupted",
+		"JavaScript の処理が長すぎるため中断しました",
 	),
 	(
 		"js.timer_function",

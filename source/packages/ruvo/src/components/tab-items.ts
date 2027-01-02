@@ -1,10 +1,13 @@
 // タブの部品 (Tab、BottomTab) が共有する、項目の読み取りと選択中の内容の表示。
+import { useViewport } from "ruvo/app";
 import { message } from "ruvo/messages";
 import { Fragment, jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, VNode } from "ruvo/jsx-runtime";
+import { host } from "ruvo/operation";
 import { screenClassName, screenPreset } from "ruvo/routes";
-import type { ScreenAnimation } from "ruvo/routes";
-import { useRef, useState } from "ruvo/state";
+import type { ScreenAnimation, TabRouter } from "ruvo/routes";
+import { useLayoutEffect, useRef, useState } from "ruvo/state";
+import { useMotionEnd } from "ruvo/timer";
 
 /**
  * タブを切り替えた時の、内容の出し方。`shift` は選んだ側から少し寄りながら現れる。
@@ -157,6 +160,17 @@ export function useTabSelection(
 	return { selected, select };
 }
 
+/** 上下のタブバーで開始パスを共有する。子の Router が起動時のリンクを読む前に登録する。 */
+export function useRouterTabs(target: TabRouter | undefined, paths: readonly string[]): void {
+	const [registered] = useState<string[]>(() => []);
+
+	registered.splice(0, registered.length, ...paths);
+
+	const forget = target?.declare(registered);
+
+	useLayoutEffect(() => forget, [target]);
+}
+
 /** 内容を出す動きの、クラスと `style`。`forward` は後ろの項目を選んだとき。 */
 function paneMotion(motion: TabAnimationProps, forward: boolean) {
 	const { animation = "none", animationDuration: duration } = motion;
@@ -204,38 +218,63 @@ function paneMotion(motion: TabAnimationProps, forward: boolean) {
 /**
  * 項目の内容。開いたことのある内容は隠して残し、状態を保つ。
  * 切り替えるまでは動かさないので、最初の内容はそのまま表示する。
+ *
+ * 直前の内容には、動きが終わるまで `ruvo-tab-leaving` を付ける。default.css では隠すので、
+ * アプリの CSS が表示と動きを指定したときだけ退場が見える。
+ * 動きの終わりを通知できないホストと、動きを減らす設定では付けない。
  */
 export function useTabPanes(
 	entries: readonly TabEntry[], selected: string, motion: TabAnimationProps = {},
 ): Child {
 	const [visited] = useState<Set<string>>(() => new Set());
-	const shown = useRef({ name: selected, switched: false, forward: true });
+	const shown = useRef({
+		name: selected, switched: false, forward: true, from: null as string | null, serial: 0,
+	});
 	const before = shown.current;
+	const [ended, setEnded] = useState(0);
+	const { reducedMotion } = useViewport();
+	const exits = !reducedMotion && host()?.hostInfo?.motionEnd === true;
 
 	if (before.name !== selected) {
 		const index = (name: string): number => entries.findIndex((entry) => entry.name === name);
 
 		shown.current = {
 			name: selected, switched: true, forward: index(selected) > index(before.name),
+			from: exits ? before.name : null, serial: before.serial + 1,
 		};
 	}
+
+	const { from, serial } = shown.current;
+	const gone = exits && serial > ended ? from : null;
+	// 番号を待つ単位にして、続けて切り替えたときの古い終了通知を無視する。
+	const exit = useMotionEnd(gone === null ? null : serial, 0, () => setEnded(serial));
 
 	visited.add(selected);
 
 	return entries.filter((entry) => visited.has(entry.name)).map((entry) => {
 		const current = entry.name === selected;
+		const leaving = !current && entry.name === gone;
 		const { name, style, keyframes } = current && shown.current.switched
 			? paneMotion({
 				animation: entry.animation ?? motion.animation,
 				animationDuration: entry.animationDuration ?? motion.animationDuration,
 			}, shown.current.forward)
 			: { name: "", keyframes: undefined, style: {} };
+		let classes = name ? `ruvo-tab-pane ${name}` : "ruvo-tab-pane";
+
+		if (leaving) {
+			classes = "ruvo-tab-pane ruvo-tab-leaving";
+		}
 
 		return jsx("view", {
 			ruvoKeyframes: keyframes,
-			class: name ? `ruvo-tab-pane ${name}` : "ruvo-tab-pane",
+			...(leaving && exit),
+			class: classes,
 			role: "tabpanel",
-			style: current ? style : { display: "none" },
+			style: current ? style : leaving ? {} : { display: "none" },
+			// 退場中の内容は、操作も読み上げも受けない。
+			pointerEvents: leaving ? "none" : undefined,
+			"aria-hidden": leaving ? true : undefined,
 			children: entry.component ? jsx(entry.component, {}) : entry.content,
 		}, entry.name);
 	});

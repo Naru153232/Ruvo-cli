@@ -11,9 +11,14 @@ publish.workspace = true
 ruvo-platform.workspace = true
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
+# OS から呼ばれる入口で panic を止める共通の境界を使う。
+ruvo-host-apple.workspace = true
 dispatch2 = "0.3"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
 	"std", "NSBundle", "NSString",
 ] }
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

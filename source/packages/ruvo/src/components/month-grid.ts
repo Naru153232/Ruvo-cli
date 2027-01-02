@@ -2,7 +2,7 @@
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementHandle, ElementProps, KeyEvent, VNode } from "ruvo/jsx-runtime";
 import { builtinLabel, systemLocale } from "ruvo/locale";
-import { useEffect, useRef, useState } from "ruvo/state";
+import { useEffect, useMemo, useRef, useState } from "ruvo/state";
 
 type ViewProps = ElementProps["view"];
 
@@ -123,27 +123,56 @@ export function firstWeekday(locale: string | undefined = systemLocale()): numbe
 	return /^(en|ja|ko|pt|he|hi|th|id)$/.test(language) ? 0 : 1;
 }
 
+/** 同じ形の日付を続けて書く。Intl のない環境では代わりの文字を返す。 */
+function formatter(
+	locale: string | undefined, options: Intl.DateTimeFormatOptions,
+): (day: string, fallback: string) => string {
+	if (typeof Intl === "undefined" || !Intl.DateTimeFormat) {
+		return (_, fallback) => fallback;
+	}
+
+	const format = new Intl.DateTimeFormat(locale, {
+		...options, calendar: "gregory", timeZone: "UTC",
+	});
+
+	return (day) => format.format(new Date(`${day}T00:00:00Z`));
+}
+
 /** 言語に合わせて日付を書く。Intl のない環境では `fallback` を返す。 */
 export function formatDay(
 	day: string, options: Intl.DateTimeFormatOptions, fallback: string,
 ): string {
-	if (typeof Intl === "undefined" || !Intl.DateTimeFormat) {
-		return fallback;
-	}
-
-	return new Intl.DateTimeFormat(systemLocale(), {
-		...options, calendar: "gregory", timeZone: "UTC",
-	}).format(new Date(`${day}T00:00:00Z`));
+	return formatter(systemLocale(), options)(day, fallback);
 }
 
-/** 曜日の名前を、週の始まりから並べる。 */
-function weekdays(start: number): string[] {
-	// 2023-01-01 は日曜日。
-	return Array.from({ length: 7 }, (_, index) => {
+type Labels = {
+	lead: number;
+	title: string;
+	weekdays: string[];
+	days: { day: string; label: string }[];
+};
+
+/** 書式はセルごとに作らず、同じ月の見出し・曜日・日でそれぞれ共有する。 */
+function monthLabels(year: number, month: number, locale: string | undefined): Labels {
+	const start = firstWeekday(locale);
+	const first = format(year, month, 1);
+	const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() - start + 7) % 7;
+	const title = formatter(locale, { year: "numeric", month: "long" });
+	const short = formatter(locale, { weekday: "short" });
+	const full = formatter(locale, { dateStyle: "full" });
+	const weekdays = Array.from({ length: 7 }, (_, index) => {
 		const weekday = (start + index) % 7;
 
-		return formatDay(`2023-01-0${weekday + 1}`, { weekday: "short" }, String(weekday || 7));
+		// 2023-01-01 は日曜日。
+		return short(`2023-01-0${weekday + 1}`, String(weekday || 7));
 	});
+	const days = Array.from({ length: monthLength(year, month) }, (_, index) => {
+		const day = format(year, month, index + 1);
+
+		return { day, label: full(day, day) };
+	});
+
+	return { lead, title: title(first, first.slice(0, 7)), weekdays, days };
 }
 
 /** 前の月と次の月のボタンを持つ、1か月の暦。 */
@@ -177,9 +206,11 @@ export const MonthGrid: Component<MonthGridProps> = (props) => {
 	}, [cursor]);
 
 	const [year, month] = parts(cursor);
-	const start = firstWeekday();
-	const lead = (new Date(`${format(year, month, 1)}T00:00:00Z`).getUTCDay() - start + 7) % 7;
-	const length = monthLength(year, month);
+	const locale = systemLocale();
+	// 今の月だけを覚える。日を選んだり、親を描き直したりしても読み上げを作り直さない。
+	const labels = useMemo(() => monthLabels(year, month, locale), [year, month, locale]);
+	const { lead, title, weekdays } = labels;
+	const length = labels.days.length;
 	const move = (next: string): void => setCursor(clamp(next, min, max));
 	const blocked = (day: string): boolean =>
 		(min !== undefined && day < min) || (max !== undefined && day > max);
@@ -202,7 +233,7 @@ export const MonthGrid: Component<MonthGridProps> = (props) => {
 			return jsx("view", { class: "ruvo-calendar-blank" }, index);
 		}
 
-		const day = format(year, month, number);
+		const { day, label } = labels.days[number - 1]!;
 		const checked = selected.includes(day);
 		const names = ["ruvo-calendar-day", checked && "ruvo-checked", day === today && "ruvo-today"];
 
@@ -216,7 +247,7 @@ export const MonthGrid: Component<MonthGridProps> = (props) => {
 				}
 			},
 			tabIndex: day === cursor ? 0 : -1,
-			"aria-label": formatDay(day, { dateStyle: "full" }, day),
+			"aria-label": label,
 			"aria-pressed": checked,
 			disabled: disabled || blocked(day),
 			onPress: () => {
@@ -259,10 +290,6 @@ export const MonthGrid: Component<MonthGridProps> = (props) => {
 		}
 	};
 
-	const title = formatDay(
-		cursor, { year: "numeric", month: "long" }, cursor.slice(0, 7),
-	);
-
 	return jsx("view", {
 		role: "grid",
 		"aria-label": title,
@@ -281,7 +308,7 @@ export const MonthGrid: Component<MonthGridProps> = (props) => {
 			jsx("view", {
 				class: "ruvo-calendar-week",
 				"aria-hidden": true,
-				children: weekdays(start).map((name, index) =>
+				children: weekdays.map((name, index) =>
 					jsx("text", { class: "ruvo-calendar-weekday", children: name }, index)),
 			}),
 			...weeks,

@@ -26,6 +26,7 @@ mod picture;
 mod pointer;
 #[cfg(feature = "native")]
 mod power;
+mod pressure;
 mod requests;
 mod settings;
 mod startup;

@@ -54,9 +54,10 @@ pub struct Screen {
 	pub(super) clock: Clock,
 	/// 描いた画素。確保し直さないように使い回す。
 	pub(super) pixels: Vec<u8>,
-	/// 最後に描いた画面の幅と高さ。動画だけが進んだときに、同じ画素を使う。
-	#[cfg(feature = "video")]
+	/// 最後に描いた画面の幅と高さ。画面が前と同じか、動画だけが進んだときに、同じ画素を使う。
 	pub(super) painted: (u32, u32),
+	/// `pixels` に、接続の状況などを重ねていないアプリの画面だけが残っているか。
+	pub(super) intact: bool,
 	/// 動画を重ねた画素。
 	#[cfg(feature = "video")]
 	pub(super) composed: Vec<u8>,
@@ -126,8 +127,8 @@ impl Screen {
 			status: Status::default(),
 			clock: Clock::new(event_loop.is_wayland(), rate),
 			pixels: Vec::new(),
-			#[cfg(feature = "video")]
 			painted: (0, 0),
+			intact: false,
 			#[cfg(feature = "video")]
 			composed: Vec::new(),
 			#[cfg(feature = "video")]

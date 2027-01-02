@@ -67,11 +67,59 @@ impl AttributeOperator {
 	}
 }
 
-/// 祖先か兄弟の条件に使うクラスと属性の名前。ここにない名前は、変わっても他の要素に影響しない。
+/// 祖先か兄弟の条件に使うクラス、属性と状態。ここにないものは、他の要素の照合に影響しない。
 #[derive(Debug, Default)]
 pub struct OuterNames {
 	pub classes: HashSet<String>,
 	pub attributes: HashSet<String>,
+	pub states: HashSet<State>,
+	/// マウスが要素や子孫に出入りしたとき、照合結果が変わりうる要素。
+	pub hover: Targets,
+	/// 要素や子孫を押したときと離したとき、照合結果が変わりうる要素。
+	pub active: Targets,
+}
+
+/// 同じ複合セレクターに書かれた必須条件を1つだけ覚える。
+#[derive(Debug, Default)]
+pub struct Targets {
+	all: bool,
+	classes: HashSet<Rc<str>>,
+	tags: HashSet<Rc<str>>,
+}
+
+impl Targets {
+	/// 条件を絞れないセレクターが1つでもあれば、その状態ではすべてを対象にする。
+	fn add(&mut self, compound: &Compound) {
+		if self.all {
+			return;
+		}
+
+		for simple in compound {
+			if let Simple::Class(class) = simple {
+				self.classes.insert(class.clone());
+				return;
+			}
+		}
+
+		for simple in compound {
+			if let Simple::Tag(tag) = simple {
+				self.tags.insert(tag.clone());
+				return;
+			}
+		}
+
+		self.all = true;
+	}
+
+	/// この状態に依存するセレクターが1つでもあれば真。
+	pub fn any(&self) -> bool {
+		self.all || !self.classes.is_empty() || !self.tags.is_empty()
+	}
+
+	/// どれかの条件に合う可能性があるかを返す。
+	pub fn includes(&self, tag: &str, classes: &[Box<str>]) -> bool {
+		self.all || self.tags.contains(tag) || classes.iter().any(|c| self.classes.contains(&**c))
+	}
 }
 
 /// id、クラス、タグの数。左から順に比べる。
@@ -110,7 +158,7 @@ enum Simple {
 }
 
 /// 操作によって変わる状態。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum State {
 	Hover,
 	Active,
@@ -149,6 +197,16 @@ pub trait Element: Copy {
 	fn previous(self) -> Option<Self>;
 	/// 兄弟の中で、前と後ろにある要素の数を返す。
 	fn siblings(self) -> (usize, usize);
+
+	/// `~` の左側に一致する兄弟が前にあるかを返す。照合中は同じ条件の結果を共有できる。
+	fn any_previous(
+		self,
+		_selector: &Selector,
+		_part: usize,
+		matches: impl Fn(Self) -> bool,
+	) -> bool {
+		std::iter::successors(self.previous(), |element| element.previous()).any(matches)
+	}
 }
 
 /// コンマ区切りの一覧を読む。`outer` は入れ子の外側のセレクター。
@@ -535,43 +593,48 @@ impl Selector {
 
 	/// 要素に一致するかを返す。
 	pub fn matches<E: Element>(&self, element: E) -> bool {
-		let all = |compound: &Compound, element: E| compound.iter().all(|s| s.matches(element));
-
-		all(&self.parts[0].1, element) && Self::match_rest(&self.parts[1..], element)
+		self.match_rest(0, element)
 	}
 
-	/// 残りの部分が、一致済みの `element` の祖先か兄弟に一致するかを返す。
-	fn match_rest<E: Element>(parts: &[(Combinator, Compound)], element: E) -> bool {
-		let Some(((combinator, compound), rest)) = parts.split_first() else {
+	/// 一番右は要素自身、それ以降は結合子に応じて祖先か兄弟に残りの条件を照合する。
+	fn match_rest<E: Element>(&self, part: usize, element: E) -> bool {
+		let Some((combinator, compound)) = self.parts.get(part) else {
 			return true;
 		};
-		let step = |element: E| match combinator {
-			Combinator::Descendant | Combinator::Child => element.parent(),
-			_ => element.previous(),
+		let matches = |current: E| {
+			compound.iter().all(|simple| simple.matches(current))
+				&& self.match_rest(part + 1, current)
 		};
-		let once = matches!(combinator, Combinator::Child | Combinator::NextSibling);
-		let mut candidate = step(element);
 
-		while let Some(current) = candidate {
-			if compound.iter().all(|simple| simple.matches(current))
-				&& Self::match_rest(rest, current)
-			{
-				return true;
+		match combinator {
+			Combinator::Descendant => {
+				std::iter::successors(element.parent(), |parent| parent.parent()).any(matches)
 			}
-
-			candidate = if once { None } else { step(current) };
+			Combinator::Child => element.parent().is_some_and(matches),
+			Combinator::NextSibling => element.previous().is_some_and(matches),
+			Combinator::LaterSibling => element.any_previous(self, part, matches),
+			Combinator::Subject => matches(element),
 		}
-
-		false
 	}
 
-	/// 一番右ではない要素の条件に使う名前を集める。`outer` は、全体が祖先か兄弟の条件のとき。
+	/// 一番右ではない要素の条件に使う名前と状態を集める。`outer` は、全体が祖先か兄弟の条件のとき。
 	pub fn collect_outer(&self, outer: bool, found: &mut OuterNames) {
 		for (index, (_, compound)) in self.parts.iter().enumerate() {
 			let outer = outer || index > 0;
 
 			for simple in compound {
 				match simple {
+					Simple::State(state) => {
+						match state {
+							State::Hover => found.hover.add(compound),
+							State::Active => found.active.add(compound),
+							_ => {}
+						}
+
+						if outer {
+							found.states.insert(*state);
+						}
+					}
 					Simple::Class(class) if outer => {
 						found.classes.insert(class.to_string());
 					}

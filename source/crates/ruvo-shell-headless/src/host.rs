@@ -8,8 +8,9 @@ use std::time::Instant;
 
 use ruvo_platform::{ImageId, LogLevel, Platform, Time};
 use ruvo_protocol::EngineMessage;
+use ruvo_render_cpu::ImageBatch;
 
-use crate::picture::{Pixels, read_png};
+use crate::picture::read_png;
 
 /// Engineの依頼と、その処理に使う値。
 #[derive(Default)]
@@ -20,7 +21,7 @@ pub struct Requests {
 	/// 開発サーバーにつながっていて、記録をCLIが表示するか。
 	pub is_connected: bool,
 	/// 読み込みが済んだ画像と、解放してよい画像。
-	pub images: Vec<(ImageId, Result<Pixels, String>)>,
+	pub images: ImageBatch,
 	pub released: Vec<ImageId>,
 	/// 実際の時計の代わりに使う時刻。
 	pub fixed_time: Option<Time>,
@@ -82,7 +83,10 @@ impl Platform for HeadlessPlatform {
 		let file = File::open(source).map_err(|error| error.to_string());
 		let result = file.and_then(|file| read_png(BufReader::new(file)));
 
-		self.requests.borrow_mut().images.push((id, result));
+		self.requests
+			.borrow_mut()
+			.images
+			.push(id, result.map(Into::into));
 	}
 
 	/// PNGの中身を読む。ほかの形式は断る。
@@ -91,9 +95,12 @@ impl Platform for HeadlessPlatform {
 			return false;
 		}
 
-		let result = read_png(Cursor::new(data));
+		let result = read_png(Cursor::new(data)).map(Into::into);
 
-		self.requests.borrow_mut().images.push((id, result));
+		self.requests
+			.borrow_mut()
+			.images
+			.push_shared([id], result, Some(data.into()));
 		true
 	}
 

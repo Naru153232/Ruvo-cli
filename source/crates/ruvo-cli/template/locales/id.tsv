@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	Gaya layar pe
 On a short landscape screen, reduce the vertical sizes.	Pada layar mendatar yang pendek, perkecil ukuran vertikal.
 On a short screen, make the mascot and the spacing smaller.	Pada layar yang pendek, perkecil maskot dan jaraknya.
 App settings. Every item is optional.	Pengaturan aplikasi. Semua item bersifat opsional.
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID aplikasi untuk iOS, Android, Windows, dan macOS. Ganti dengan domain Anda sendiri sebelum menerbitkan.
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Penandatanganan untuk distribusi. Tanpa ini, hanya build uji lokal yang ditandatangani. Kata sandi diberikan lewat variabel lingkungan.
+Values read from either list are bundled with the app. Never add secrets or tokens.	Nilai dari kedua daftar yang dibaca kode akan disertakan dalam aplikasi. Jangan masukkan rahasia atau token.
+List public names starting with RUVO_PUBLIC_.	Cantumkan nama publik yang diawali RUVO_PUBLIC_.
+Only for existing public names without this prefix.	Hanya untuk nama publik yang sudah ada tanpa awalan ini.
+Use your own reversed domain in each app ID before publishing.	Sebelum menerbitkan, awali setiap ID aplikasi dengan domain Anda dalam urutan terbalik.
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	Atur penandatanganan per platform. Berikan kata sandi lewat variabel lingkungan saat build, di luar kedua daftar.
 The first file to run. It shows the screen written in App.tsx.	File pertama yang dijalankan. Menampilkan layar yang ditulis di App.tsx.
 The first file to run. Without it, src/App.tsx is used.	File pertama yang dijalankan. Jika tidak diisi, src/App.tsx dipakai.

@@ -7,11 +7,12 @@ use std::rc::Rc;
 use ruvo_platform::{NodeId, Size, Time, Viewport};
 
 use crate::css::cascade::{Around, StyleSet, apply_one, query_size};
-use crate::css::sheet::Rule;
+use crate::css::sheet::{Keyframes, Rule};
 use crate::css::style::{ContainerType, Display, Position, Style, UserSelect};
-use crate::motion::{Frame, NodeMotion, PROPERTIES, covers};
+use crate::motion::{Next, Tracks, covers};
+use crate::paint::stacking::affects_order;
 use crate::pseudo;
-use crate::tree::{Content, ElementRef, Reach, Tree};
+use crate::tree::{Content, ElementRef, Reach, SiblingIndex, Tree};
 
 /// 根から数えて、表示する要素の深さの上限。配置、描画、当たり判定は子を再帰でたどるので、
 /// スタックの小さいスレッド(1 MiB)でもあふれない深さにする。
@@ -30,6 +31,7 @@ pub struct Restyler<'a> {
 /// 他の要素の宣言は変わらない。継承による変化は、計算した結果が変わった要素から子へ伝わる。
 pub fn mark_matching(tree: &mut Tree, rules: &[Rule]) {
 	let mut found = Vec::new();
+	let index = &SiblingIndex::default();
 
 	for (id, node) in &tree.nodes {
 		// 擬似要素は、もとの要素と一緒に計算し直す。
@@ -37,7 +39,11 @@ pub fn mark_matching(tree: &mut Tree, rules: &[Rule]) {
 			continue;
 		}
 
-		let element = ElementRef { tree, id: *id };
+		let element = ElementRef {
+			tree,
+			id: *id,
+			index,
+		};
 		let mut selectors = rules.iter().flat_map(|rule| rule.selectors.iter());
 
 		if selectors.any(|selector| selector.matches(element)) {
@@ -85,6 +91,11 @@ pub fn mark_resized_containers(tree: &mut Tree) -> bool {
 impl Restyler<'_> {
 	/// 印の付いた要素と、影響を受ける子孫を計算し直す。
 	pub fn run(&mut self) {
+		if self.tree.restyle.is_empty() {
+			self.recolor();
+			return;
+		}
+
 		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
 		let root = self.tree.root;
 		let mut marked: Vec<_> = marked
@@ -99,9 +110,10 @@ impl Restyler<'_> {
 		// 子は親の値を継承するので、根に近いものから、範囲の広いものを先に計算する。
 		marked.sort_unstable();
 		let mut done = HashMap::new();
+		let index = &SiblingIndex::default();
 
 		for (depth, Reverse(reach), id) in marked {
-			self.subtree((id, reach), depth, &mut done);
+			self.subtree((id, reach), depth, &mut done, index);
 		}
 
 		self.recolor();
@@ -132,35 +144,49 @@ impl Restyler<'_> {
 		}
 	}
 
-	/// 動いている要素を、いまの時刻まで進める。まだ続くものがあるかを返す。
-	pub fn advance(&mut self) -> bool {
-		let mut running = false;
-
-		for id in self.tree.moving.clone() {
-			let Some(node) = self.tree.get_mut(id) else {
-				continue;
-			};
-			let (shown, continues) = node.motion.sample(&node.base, self.now);
-			let inherited = node.style.text != shown.text;
-			let resized = node.style.text.font.size != shown.text.font.size;
-			let children = if inherited {
-				node.children.clone()
-			} else {
-				Vec::new()
-			};
-			let reach = self.reach_below(id, resized);
-
-			self.show(id, shown);
-			(self.tree.restyle).extend(children.into_iter().map(|child| (child, reach)));
-
-			if !continues {
-				self.tree.moving.remove(&id);
-			}
-
-			running |= continues;
+	/// 1回の描画で配置が繰り返されても、継続中の動きは同じ時刻に一度だけ進める。
+	/// 途中でスタイルが変わった要素は `element` が新しい指定でその場で計算する。
+	pub fn advance(&mut self) {
+		if self.tree.motion_time.replace(self.now) == Some(self.now) || self.tree.moving.is_empty()
+		{
+			return;
 		}
 
-		running
+		let mut moving = std::mem::take(&mut self.tree.moving);
+
+		moving.retain(|&id| {
+			let mut changes = self.tree.motion_events.changes(id);
+			let Some(node) = self.tree.get_mut(id) else {
+				return false;
+			};
+			let (shown, next) = node.motion.sample(&node.base, self.now, &mut changes);
+			let changed = !Rc::ptr_eq(&node.style, &shown);
+			let inherited = changed && node.style.text != shown.text;
+			let resized = node.style.text.font.size != shown.text.font.size;
+
+			self.tree.motion_events.queue(id, changes);
+
+			// `steps()` の途中などで値が変わらなければ、配置や重なり順にも触れない。
+			if changed {
+				self.show(id, shown);
+			}
+
+			if inherited {
+				let reach = self.reach_below(id, resized);
+				let children = &self.tree.nodes[&id].children;
+
+				self.tree
+					.restyle
+					.extend(children.iter().map(|child| (*child, reach)));
+			}
+
+			if next != Next::Frame {
+				self.tree.schedule_motion(id, next);
+			}
+
+			next == Next::Frame
+		});
+		self.tree.moving = moving;
 	}
 
 	/// 値が変わった要素の子を、どの範囲まで計算し直すかを返す。`resized` は文字の大きさの変化。
@@ -180,6 +206,7 @@ impl Restyler<'_> {
 		(id, reach): (NodeId, Reach),
 		depth: usize,
 		done: &mut HashMap<NodeId, Reach>,
+		index: &SiblingIndex,
 	) {
 		let mut stack = vec![(id, reach, depth)];
 
@@ -196,10 +223,10 @@ impl Restyler<'_> {
 			let old = node.style.clone();
 
 			done.insert(id, reach);
-			self.element(id, depth, None);
+			self.element(id, depth, None, index);
 
 			if (self.styles.has_generated || self.tree.has_generated) && !pseudo::is_generated(id) {
-				self.generate(id, depth, done);
+				self.generate(id, depth, done, index);
 			}
 
 			let node = &self.tree.nodes[&id];
@@ -232,13 +259,20 @@ impl Restyler<'_> {
 	}
 
 	/// 要素の `::before` と `::after` の箱を、作るか直すか消す。
-	fn generate(&mut self, host: NodeId, depth: usize, done: &mut HashMap<NodeId, Reach>) {
+	fn generate(
+		&mut self,
+		host: NodeId,
+		depth: usize,
+		done: &mut HashMap<NodeId, Reach>,
+		index: &SiblingIndex,
+	) {
 		for which in 0..2 {
 			let node = &self.tree.nodes[&host];
 			let data = node.element().filter(|data| pseudo::allows(data));
 			let found = data.and_then(|_| {
 				let element = ElementRef {
 					tree: self.tree,
+					index,
 					id: host,
 				};
 
@@ -252,6 +286,14 @@ impl Restyler<'_> {
 			});
 			let child = pseudo::id(host, which);
 			let Some((text, mut style)) = found else {
+				// 元の要素は残るので、消える擬似要素の動きは取り消しを通知する。
+				let mut changes = self.tree.motion_events.changes(child);
+
+				if let Some(node) = self.tree.get_mut(child) {
+					node.motion.cancel(self.now, &mut changes);
+					self.tree.motion_events.queue(child, changes);
+				}
+
 				self.tree.drop_generated(child);
 				continue;
 			};
@@ -259,7 +301,7 @@ impl Restyler<'_> {
 			// ブラウザと同じように、足した文字は選択もコピーもしない。
 			style.text.select = UserSelect::None;
 			self.tree.set_generated(host, which, &text);
-			self.element(child, depth + 1, Some(style));
+			self.element(child, depth + 1, Some(style), index);
 			done.insert(child, Reach::Subtree);
 		}
 	}
@@ -310,7 +352,7 @@ impl Restyler<'_> {
 
 	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
 	/// 擬似要素は、もとの要素のルールで作った `computed` を使う。
-	fn element(&mut self, id: NodeId, depth: usize, computed: Option<Style>) {
+	fn element(&mut self, id: NodeId, depth: usize, computed: Option<Style>, index: &SiblingIndex) {
 		let too_deep = depth > MAX_DEPTH;
 
 		if too_deep {
@@ -326,6 +368,7 @@ impl Restyler<'_> {
 		let data = node.element().expect("文字列は渡されない");
 		let element = ElementRef {
 			tree: self.tree,
+			index,
 			id,
 		};
 		let query = query_size(element, self.viewport);
@@ -334,6 +377,7 @@ impl Restyler<'_> {
 			None if pseudo::is_generated(id) => {
 				let host = ElementRef {
 					tree: self.tree,
+					index,
 					id: pseudo::origin(id),
 				};
 				let which = usize::from(&*data.tag == "::after");
@@ -350,7 +394,7 @@ impl Restyler<'_> {
 			None => self.styles.compute(
 				element,
 				&data.hints,
-				&data.inline,
+				data.inline.as_deref().unwrap_or_default(),
 				&parent,
 				root_size,
 				self.viewport,
@@ -367,7 +411,9 @@ impl Restyler<'_> {
 		let moves = animates || node.motion.is_active() || !new.motion.transitions.is_empty();
 		// 見えない要素は動かさない。見せたときは、新しい値から始める。
 		let hidden = moves && self.is_hidden(id, &new);
-		let stops = hidden && node.motion.is_active();
+		let reduced = self.viewport.reduced_motion;
+		// 動きの軽減に切り替わったときは、進行中の遷移もその場で終える。
+		let stops = (hidden || reduced) && node.motion.is_active();
 
 		if node.styled && !animates && !stops && *node.base == new {
 			return;
@@ -379,16 +425,20 @@ impl Restyler<'_> {
 		let (old, shown, styled) = (node.base.clone(), node.style.clone(), node.styled);
 		let mut motion =
 			std::mem::take(&mut self.tree.nodes.get_mut(&id).expect("確認済み").motion);
-		let still = hidden || self.viewport.reduced_motion;
+		let mut changes = self.tree.motion_events.changes(id);
 
 		if hidden {
-			motion = NodeMotion::default();
+			motion.cancel(self.now, &mut changes);
 		}
 
 		let was_shown = old.layout.display != Display::None && !(moves && self.is_revealed(id));
 
-		if styled && !still && was_shown {
-			motion.start_transitions(&old, &new, &shown, self.now);
+		if styled && !hidden && was_shown {
+			motion.start_transitions(&old, &new, &shown, self.now, &mut changes);
+		}
+
+		if reduced {
+			motion.finish_transitions(self.now);
 		}
 
 		// `@container` の計算し直しは、初めて見せる値を決める途中なので、遷移させない。
@@ -396,22 +446,25 @@ impl Restyler<'_> {
 			self.tree.revealed.insert(id);
 		}
 
-		let animations = if still {
+		let animations = if hidden {
 			&[][..]
 		} else {
 			&new.motion.animations[..]
 		};
 
-		motion.set_animations(animations, self.now, |name| {
-			self.frames(id, name, &new, &parent, root_size, query)
-		});
-		let (shown, continues) = motion.sample(&new, self.now);
+		motion.set_animations(animations, self.now, reduced, &mut changes, |name, needed| {
+			let keyframes = self.keyframes(id, name)?;
 
-		// 終わったアニメーションは、`forwards` の結果を保つために `motion` には残る。
-		match continues {
-			true => self.tree.moving.insert(id),
-			false => self.tree.moving.remove(&id),
-		};
+			Some(match needed {
+				true => self.frames(keyframes, &new, &parent, root_size, query),
+				false => Tracks::default(),
+			})
+		});
+		let (shown, next) = motion.sample(&new, self.now, &mut changes);
+
+		self.tree.motion_events.queue(id, changes);
+		// 終わったアニメーションも、終了の通知を繰り返さないよう `motion` には残る。
+		self.tree.schedule_motion(id, next);
 		let node = self.tree.nodes.get_mut(&id).expect("確認済み");
 
 		(node.motion, node.base, node.styled) = (motion, new, true);
@@ -425,20 +478,24 @@ impl Restyler<'_> {
 		Some(self.tree.nodes[&root].style.text.font.size)
 	}
 
-	/// 名前の一致するキーフレームを、この要素での値にする。
+	/// 名前の一致するキーフレームを探す。
+	fn keyframes(&self, id: NodeId, name: &str) -> Option<&Keyframes> {
+		// TS で作った画面の動きは要素が持ち、アプリの CSS より優先する。
+		let own = (self.tree.nodes[&id].element())
+			.and_then(|element| element.keyframes.iter().find(|item| &*item.name == name));
+
+		own.or_else(|| self.styles.keyframes(name))
+	}
+
+	/// キーフレームを、この要素での値にする。
 	fn frames(
 		&self,
-		id: NodeId,
-		name: &str,
+		keyframes: &Keyframes,
 		base: &Style,
 		parent: &Style,
 		root_size: Option<f32>,
 		query: Size,
-	) -> Option<Vec<Frame>> {
-		// TS で作った画面の動きは要素が持ち、アプリの CSS より優先する。
-		let own = (self.tree.nodes[&id].element())
-			.and_then(|element| element.keyframes.iter().find(|item| &*item.name == name));
-		let keyframes = own.or_else(|| self.styles.keyframes(name))?;
+	) -> Tracks {
 		let around = Around {
 			parent,
 			root_font_size: root_size,
@@ -446,7 +503,9 @@ impl Restyler<'_> {
 			query,
 			origins: None,
 		};
-		let frames = keyframes.frames.iter().map(|(at, declarations)| {
+		let mut tracks = Tracks::default();
+
+		for (at, declarations) in &keyframes.frames {
 			let mut style = base.clone();
 
 			for declaration in declarations.iter() {
@@ -457,24 +516,47 @@ impl Restyler<'_> {
 				declarations.iter().any(|d| covers(&d.name, property))
 					&& !(base.motion.important.iter()).any(|name| covers(name, property))
 			};
-			let properties = (0..PROPERTIES.len())
-				.filter(|index| written(PROPERTIES[*index].name))
-				.collect();
+			tracks.record(*at, &style, written);
+		}
 
-			Frame {
-				at: *at,
-				style,
-				properties,
-			}
-		});
-
-		Some(frames.collect())
+		tracks
 	}
 
 	/// 見せるスタイルを入れ替え、配置に影響する違いがあれば印を付ける。
-	fn show(&mut self, id: NodeId, shown: Rc<Style>) {
+	pub(crate) fn show(&mut self, id: NodeId, shown: Rc<Style>) {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
+
+		// 位置や色だけの動きでは、毎フレーム全体の重なり順を調べ直さない。
+		if affects_order(&old, &shown) {
+			self.tree.layer_order.clear();
+		}
+
+		// 色や不透明度だけの変化では、配置済みのスクロール範囲は変わらない。
+		self.tree.needs_overflow |= crate::overflow::changes(&old, &shown);
+
+		// 子のない装飾の回転や色だけの動きは、ほかの要素の読み上げ位置を変えない。
+		if self.tree.visual_only {
+			// 親の遠近や視点だけが変わっても、奥行きのある子の投影が変わる。
+			let (before, after) = (&old.paint, &shown.paint);
+			let moved = before.has_transform()
+				|| after.has_transform()
+				// 不透明度が変わると、空間の共有と平面への合成が切り替わりうる。
+				|| before.keeps_depth != after.keeps_depth
+				|| before.keeps_depth && (before.opacity >= 1.0) != (after.opacity >= 1.0)
+				|| before.perspective != after.perspective
+				|| after.perspective.is_some()
+					&& before.perspective_origin != after.perspective_origin;
+			let decoration = node.children.is_empty()
+				&& node
+					.element()
+					.and_then(crate::semantics::shown_role)
+					.is_none();
+
+			self.tree.visual_only = old.text.hidden == shown.text.hidden && (!moved || decoration);
+		}
+
+		self.tree.check_row(id, Some(&old.paint));
 
 		if old.paint.backgrounds != shown.paint.backgrounds || old.paint.mask != shown.paint.mask {
 			let mut urls = old

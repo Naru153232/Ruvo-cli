@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	สไตล�
 On a short landscape screen, reduce the vertical sizes.	บนหน้าจอแนวนอนที่เตี้ย ให้ลดขนาดแนวตั้ง
 On a short screen, make the mascot and the spacing smaller.	บนหน้าจอที่เตี้ย ให้ย่อมาสคอตและระยะห่าง
 App settings. Every item is optional.	การตั้งค่าแอป ทุกรายการไม่จำเป็นต้องระบุ
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID ของแอปสำหรับ iOS, Android, Windows และ macOS ให้เปลี่ยนเป็นโดเมนของคุณเองก่อนเผยแพร่
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	การเซ็นสำหรับแจกจ่าย หากไม่ระบุ จะเซ็นเฉพาะบิลด์ทดสอบในเครื่อง รหัสผ่านให้ส่งผ่านตัวแปรสภาพแวดล้อม
+Values read from either list are bundled with the app. Never add secrets or tokens.	ค่าที่โค้ดอ่านจากทั้งสองรายการจะรวมอยู่ในแอป ห้ามเพิ่มข้อมูลลับหรือโทเคน
+List public names starting with RUVO_PUBLIC_.	ระบุชื่อที่เปิดเผยได้และขึ้นต้นด้วย RUVO_PUBLIC_
+Only for existing public names without this prefix.	ใช้เฉพาะชื่อที่เปิดเผยได้ที่มีอยู่เดิมและไม่มีคำนำหน้านี้
+Use your own reversed domain in each app ID before publishing.	ก่อนเผยแพร่ ให้เริ่ม ID ของแต่ละแอปด้วยชื่อโดเมนของคุณเรียงย้อนลำดับ
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	ตั้งค่าการลงนามแยกตามแพลตฟอร์ม ส่งรหัสผ่านผ่านตัวแปรสภาพแวดล้อมตอนสร้างแอป โดยไม่ใส่ในสองรายการนี้
 The first file to run. It shows the screen written in App.tsx.	ไฟล์แรกที่ทำงาน แสดงหน้าจอที่เขียนไว้ใน App.tsx
 The first file to run. Without it, src/App.tsx is used.	ไฟล์แรกที่ทำงาน หากไม่ระบุจะใช้ src/App.tsx

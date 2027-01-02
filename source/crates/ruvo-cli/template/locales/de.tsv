@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	Stile des ers
 On a short landscape screen, reduce the vertical sizes.	Auf einem niedrigen Querformat-Bildschirm werden die vertikalen Maße verkleinert.
 On a short screen, make the mascot and the spacing smaller.	Auf einem niedrigen Bildschirm werden Maskottchen und Abstände verkleinert.
 App settings. Every item is optional.	App-Einstellungen. Alle Einträge sind optional.
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	App-ID für iOS, Android, Windows und macOS. Passe sie vor der Veröffentlichung an deine eigene Domain an.
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Signierung für die Verteilung. Ohne sie werden nur lokale Test-Builds signiert. Passwörter werden über Umgebungsvariablen übergeben.
+Values read from either list are bundled with the app. Never add secrets or tokens.	Werte aus beiden Listen, die der Code liest, werden mit der App ausgeliefert. Keine Geheimnisse oder Tokens eintragen.
+List public names starting with RUVO_PUBLIC_.	Öffentliche Namen eintragen, die mit RUVO_PUBLIC_ beginnen.
+Only for existing public names without this prefix.	Nur für bestehende öffentliche Namen ohne dieses Präfix.
+Use your own reversed domain in each app ID before publishing.	Vor der Veröffentlichung jede App-ID mit der eigenen Domain in umgekehrter Reihenfolge beginnen.
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	Signatur je Plattform einrichten. Passwörter beim Build über Umgebungsvariablen außerhalb beider Listen übergeben.
 The first file to run. It shows the screen written in App.tsx.	Die erste Datei, die ausgeführt wird. Sie zeigt den in App.tsx geschriebenen Bildschirm.
 The first file to run. Without it, src/App.tsx is used.	Die erste Datei, die ausgeführt wird. Ohne Angabe wird src/App.tsx verwendet.

@@ -174,7 +174,7 @@ impl Layouter<'_> {
 			return false;
 		}
 
-		if let Some(known) = self.tree.nodes[&id].layout.cache.holds_float {
+		if let Some(known) = self.sizes(id).holds_float {
 			return known;
 		}
 
@@ -187,7 +187,7 @@ impl Layouter<'_> {
 			layout.is_float() || (!self.is_flow_root(child) && self.holds_float(child))
 		});
 
-		self.node(id).layout.cache.holds_float = Some(found);
+		self.sizes(id).holds_float = Some(found);
 		found
 	}
 
@@ -503,7 +503,9 @@ impl Layouter<'_> {
 			self.mirror(id, edges, constraint.width);
 		}
 
-		self.node(id).layout.cache.current = None;
+		if let Some((key, previous)) = self.sizes(id).current.take() {
+			self.remember(id, key, previous);
+		}
 		output
 	}
 

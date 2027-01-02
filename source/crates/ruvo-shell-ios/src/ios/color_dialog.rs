@@ -4,7 +4,7 @@
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
 	UIAdaptivePresentationControllerDelegate, UIColorPickerViewController,
@@ -16,6 +16,7 @@ use super::control::{hex, parse_color};
 use super::controller::RootController;
 
 /// 開いている画面。代理は弱く参照されるので、一緒に持つ。
+#[derive(Clone)]
 pub struct ColorScreen {
 	pub screen: Retained<UIColorPickerViewController>,
 	_delegate: Retained<ColorDelegate>,
@@ -29,7 +30,7 @@ struct Target {
 	button: usize,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 閉じたことを受け取る。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]

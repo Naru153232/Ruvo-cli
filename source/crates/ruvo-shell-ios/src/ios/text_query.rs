@@ -22,24 +22,31 @@ use ruvo_platform::{
 	Event, InputHints, KeyEvent, Modifiers, Point, Rect, TextInput, TextInputKind,
 };
 
+use super::controller::RootController;
 use super::host::{Host, IosEngine};
 use super::text_types::SelectionRect;
 use super::text_view::{TextView, is_backward};
 
 impl TextView {
 	/// Engine に処理をさせる。画面が破棄された後は何もしない。
-	pub fn edit(&self, action: impl FnOnce(&mut IosEngine)) {
+	pub fn edit(&self, action: impl FnOnce(&mut IosEngine) + 'static) {
 		if let Some(controller) = self.ivars().controller.load() {
-			controller.drive(|host| action(&mut host.engine));
+			controller.drive(move |host| action(&mut host.engine));
 		}
 	}
 
-	/// Engine から値を読む。
+	/// 状態の読み取りや後処理を含む編集を、届いた順に行う。
+	fn in_order(&self, action: impl FnOnce(&RootController) + 'static) {
+		if let Some(controller) = self.ivars().controller.load() {
+			controller.in_order(action);
+		}
+	}
+
+	/// Engine から値を読む。UIKit は答えを待っているので、反映の途中でもその場で読む。
 	fn read<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
 		let controller = self.ivars().controller.load()?;
-		let mut host = controller.ivars().host.borrow_mut();
 
-		host.as_mut().map(action)
+		controller.ivars().events.with_host(&controller, action)
 	}
 
 	/// 編集中の文字と選択範囲を返す。
@@ -76,7 +83,9 @@ impl TextView {
 
 		// 物理キーの Tab は、Engine が欄の移動に使う。
 		if text != "\t" {
-			self.edit(|engine| engine.replace_text(None, text));
+			let text = text.to_owned();
+
+			self.edit(move |engine| engine.replace_text(None, &text));
 		}
 	}
 
@@ -85,23 +94,28 @@ impl TextView {
 	/// 画面のキーボードの改行キーは文字としてしか届かないので、アプリが送信などに使えるよう、
 	/// 先にキーとして渡す。物理キーなら既に渡してある。どちらも、アプリが使えば改行しない。
 	fn insert_newline(&self) {
-		let is_physical = self.ivars().enter_down.get();
-		let used = self.ivars().enter_used.get();
+		self.in_order(|screen| {
+			// 物理キーの知らせが待っていることがあるので、順番が来てから読む。
+			let state = screen.text_view().ivars();
+			let (is_physical, used) = (state.enter_down.get(), state.enter_used.get());
 
-		self.edit(|engine| {
-			if is_physical {
-				if !used {
+			screen.drive_now(|host| {
+				let engine = &mut host.engine;
+
+				if is_physical {
+					if !used {
+						engine.edit(EditCommand::InsertNewline);
+					}
+
+					return;
+				}
+
+				if !engine.handle(Event::Key(enter(true))) {
 					engine.edit(EditCommand::InsertNewline);
 				}
 
-				return;
-			}
-
-			if !engine.handle(Event::Key(enter(true))) {
-				engine.edit(EditCommand::InsertNewline);
-			}
-
-			engine.handle(Event::Key(enter(false)));
+				engine.handle(Event::Key(enter(false)));
+			});
 		});
 	}
 
@@ -117,10 +131,12 @@ impl TextView {
 
 	/// 編集の命令を行い、IME にも変更を伝える。
 	pub fn command(&self, command: EditCommand) {
-		self.edit(|engine| {
-			engine.edit(command);
+		self.in_order(move |screen| {
+			screen.drive_now(|host| {
+				host.engine.edit(command);
+			});
+			screen.text_view().notify_changed();
 		});
-		self.notify_changed();
 	}
 
 	/// 編集中の欄があるかを返す。
@@ -165,20 +181,23 @@ impl TextView {
 
 	/// 選択範囲か、キャレットの直前の1文字を消す。
 	pub fn delete_previous(&self) {
-		let Some(state) = self.state() else {
-			return;
-		};
-		let mut range = state.selection;
+		self.in_order(|screen| {
+			// 先に届いた入力を反映した後の範囲を使う。
+			if let Some(range) = screen.text_view().range_to_delete() {
+				screen.drive_now(|host| host.engine.replace_text(Some(range), ""));
+			}
+		});
+	}
+
+	/// 削除のキーで消す範囲を返す。文書の先頭では `None`。
+	fn range_to_delete(&self) -> Option<Range<usize>> {
+		let mut range = self.state()?.selection;
 
 		if range.is_empty() {
-			let Some(start) = self.step(range.start, true) else {
-				return;
-			};
-
-			range.start = start;
+			range.start = self.step(range.start, true)?;
 		}
 
-		self.edit(|engine| engine.replace_text(Some(range), ""));
+		Some(range)
 	}
 
 	/// その位置から始まる、見た目の1文字の範囲を返す。末尾では `None`。
@@ -333,42 +352,49 @@ impl TextView {
 
 	/// 直前の画面を操作できるよう、説明をセーフエリアの上端だけに表示する。`None` で消す。
 	pub fn set_status(&self, message: Option<&str>) {
-		let mut status = self.ivars().status.borrow_mut();
 		let Some(message) = message else {
-			if let Some(label) = status.take() {
+			let shown = self.ivars().status.take();
+
+			if let Some(label) = shown {
 				label.removeFromSuperview();
-				drop(status);
 				self.refresh_accessibility();
 			}
 
 			return;
 		};
-		let label = status.get_or_insert_with(|| {
-			let label = UILabel::new(self.mtm());
-
-			label.setFrame(self.status_frame());
-			label.setAutoresizingMask(
-				UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleBottomMargin,
-			);
-			label.setNumberOfLines(5);
-			label.setTextAlignment(NSTextAlignment::Center);
-			// SAFETY: 有効な色を渡している。ラベルが参照を保持する。
-			unsafe { label.setTextColor(Some(&UIColor::labelColor())) };
-			label.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
-			// 後から足す OS の部品や動かす層より手前に出す。ラベルは操作を受けないので、下の部品は押せる。
-			label.layer().setZPosition(super::moving::FRONT_Z * 2.0);
-			self.addSubview(&label);
-			label
-		});
+		// ビューの操作で UIKit が呼び返しても重ならないよう、借用を終えてから直す。
+		let shown = self.ivars().status.borrow().clone();
+		let label = shown.unwrap_or_else(|| self.create_status());
 
 		label.setText(Some(&NSString::from_str(message)));
-		drop(status);
 		self.refresh_accessibility();
+	}
+
+	/// 説明のラベルを作り、控えてから画面に足す。
+	fn create_status(&self) -> Retained<UILabel> {
+		let label = UILabel::new(self.mtm());
+
+		label.setFrame(self.status_frame());
+		label.setAutoresizingMask(
+			UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleBottomMargin,
+		);
+		label.setNumberOfLines(5);
+		label.setTextAlignment(NSTextAlignment::Center);
+		// SAFETY: 有効な色を渡している。ラベルが参照を保持する。
+		unsafe { label.setTextColor(Some(&UIColor::labelColor())) };
+		label.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
+		// 後から足す OS の部品や動かす層より手前に出す。ラベルは操作を受けないので、下の部品は押せる。
+		label.layer().setZPosition(super::moving::FRONT_Z * 2.0);
+		self.ivars().status.replace(Some(label.clone()));
+		self.addSubview(&label);
+		label
 	}
 
 	/// 回転時にノッチやセンサーの下へ説明を移す。
 	pub fn layout_status(&self) {
-		if let Some(label) = self.ivars().status.borrow().as_ref() {
+		let shown = self.ivars().status.borrow().clone();
+
+		if let Some(label) = shown {
 			label.setFrame(self.status_frame());
 		}
 	}

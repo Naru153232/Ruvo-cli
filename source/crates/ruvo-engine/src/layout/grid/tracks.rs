@@ -154,7 +154,7 @@ fn share(extra: f32, slots: &[(f32, f32)]) -> (Vec<f32>, f32) {
 	// 上限に早く届くものから順に決めると、残りを1回ずつ分け直すだけで済む。
 	let ratio = |index: usize| slots[index].0 / slots[index].1;
 
-	order.sort_by(|a, b| ratio(*a).total_cmp(&ratio(*b)));
+	crate::sort::by(&mut order, |a, b| ratio(*a).total_cmp(&ratio(*b)));
 	// 引き算で求めると、極端に違う重みで0になりうる。後ろから足して、残りの重みを正しく保つ。
 	let mut weights: Vec<f64> = order.iter().map(|index| slots[*index].1.into()).collect();
 
@@ -227,7 +227,7 @@ fn grow_for_content(tracks: &mut [Track], needs: &mut [Need], gap: f32) {
 		false => (false, need.span.len),
 	};
 
-	needs.sort_by_key(|need| key(tracks, need));
+	crate::sort::by_key(needs, |need| key(tracks, need));
 	let mut start = 0;
 
 	while start < needs.len() {
@@ -493,7 +493,7 @@ fn flex_unit(tracks: &[Track], size: f32) -> f64 {
 		_ => 0.0,
 	};
 
-	flexible.sort_by(|a, b| ratio(b).total_cmp(&ratio(a)));
+	crate::sort::by(&mut flexible, |a, b| ratio(b).total_cmp(&ratio(a)));
 	let mut factors: f64 = (flexible.iter())
 		.map(|(_, factor)| f64::from(*factor))
 		.sum();

@@ -508,7 +508,7 @@ impl Sheet {
 			}
 		}
 
-		frames.sort_by(|a, b| a.0.total_cmp(&b.0));
+		crate::sort::by(&mut frames, |a, b| a.0.total_cmp(&b.0));
 		Keyframes {
 			name: name.into(),
 			layer: scope.layer.clone(),

@@ -5,7 +5,7 @@ import { openMedia, supportsMedia } from "ruvo/media";
 import type { MediaChange, MediaPlayer, OpenedMedia } from "ruvo/media";
 import type { DeviceError } from "ruvo/operation";
 import { styleText } from "ruvo/props";
-import { useEffect, useState } from "ruvo/state";
+import { publish, useEffect, useState } from "ruvo/state";
 
 export type { MediaPlayer, MediaStatus } from "ruvo/media";
 
@@ -110,28 +110,40 @@ export const Video: Component<VideoProps> = (props) => {
 	const [box] = useState(() => ({ opened: null as OpenedMedia | null, handlers: {} as Handlers, paused: undefined as boolean | undefined }));
 	const [, redraw] = useState(0);
 
-	box.handlers = { onPlay, onPause, onEnded, onError, onLoad, onProgress };
+	publish(() => { box.handlers = { onPlay, onPause, onEnded, onError, onLoad, onProgress }; });
 	useEffect(() => {
 		onLoadStart?.();
 		const opened = openMedia("video", src, { loop, muted, volume, rate });
-		const stop = opened.listen((change) => notify(opened, box.handlers, change));
+		let stop: (() => void) | undefined;
 
-		box.opened = opened;
-		box.paused = paused;
-		redraw((count) => count + 1);
+		/** 初期化に失敗しても、この再生と購読だけを閉じる。 */
+		function close(): void {
+			if (box.opened === opened) {
+				box.opened = null;
+			}
 
-		if (opened.player.error) {
-			box.handlers.onError?.(opened.player.error);
-		} else if (paused === false || (autoPlay && paused !== true)) {
-			opened.player.play();
+			stop?.();
+			opened.player.dispose();
 		}
 
-		onReady?.(opened.player);
-		return () => {
-			stop();
-			opened.player.dispose();
-			box.opened = null;
-		};
+		try {
+			stop = opened.listen((change) => notify(opened, box.handlers, change));
+			box.opened = opened;
+			box.paused = paused;
+			redraw((count) => count + 1);
+
+			if (opened.player.error) {
+				box.handlers.onError?.(opened.player.error);
+			} else if (paused === false || (autoPlay && paused !== true)) {
+				opened.player.play();
+			}
+
+			onReady?.(opened.player);
+			return close;
+		} catch (error) {
+			close();
+			throw error;
+		}
 	}, [src]);
 	useEffect(() => {
 		const player = box.opened?.player;

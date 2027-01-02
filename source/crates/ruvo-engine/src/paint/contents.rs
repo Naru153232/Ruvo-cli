@@ -2,6 +2,7 @@
 
 use ruvo_platform::{NodeId, Point, Rect};
 
+use super::rows::Window;
 use super::stacking::Layer;
 use super::{Frame, Painter, Step, fixed_origin, visible};
 use crate::css::style::Display;
@@ -15,7 +16,7 @@ impl Painter<'_> {
 		let style = &node.style;
 		let layers = match self.stacking.is_context(id) {
 			true => self.stacking.layers(id),
-			false => Vec::new(),
+			false => Default::default(),
 		};
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let mut steps = Vec::new();
@@ -95,7 +96,13 @@ impl Painter<'_> {
 			}
 		}
 
-		for child in self.stacking.in_flow(id) {
+		let bounds = clip.or((self.displaced == 0).then_some(self.bounds));
+
+		for &child in self
+			.stacking
+			.in_flow(id, Window::Paint(origin.y, bounds))
+			.iter()
+		{
 			self.child(child, origin, clip);
 		}
 	}
@@ -141,14 +148,13 @@ impl Painter<'_> {
 		let may_show = |clip, keeps_surfaces| {
 			visible::may_show(self.tree, &self.stacking, id, at, clip, keeps_surfaces)
 		};
-		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
 
 		if clip.is_some_and(|clip| !may_show(clip, false)) {
 			return;
 		}
 
 		// 親が切り抜かない要素にも、画面の外は描かない。外側のスクロールの中の子孫がこれに当たる。
-		if self.displaced == 0 && !may_show(screen, true) {
+		if self.displaced == 0 && !may_show(self.bounds, true) {
 			return;
 		}
 

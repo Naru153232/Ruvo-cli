@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	İlk ekranın
 On a short landscape screen, reduce the vertical sizes.	Alçak yatay ekranda dikey boyutları küçültür.
 On a short screen, make the mascot and the spacing smaller.	Kısa ekranda maskotu ve boşlukları küçültür.
 App settings. Every item is optional.	Uygulama ayarları. Her öğe isteğe bağlıdır.
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	iOS, Android, Windows ve macOS için uygulama kimliği. Yayımlamadan önce kendi alan adınıza göre değiştirin.
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Dağıtım için imzalama. Belirtilmezse yalnızca yerel test derlemeleri imzalanır. Parolalar ortam değişkenleriyle verilir.
+Values read from either list are bundled with the app. Never add secrets or tokens.	Kodun her iki listeden okuduğu değerler uygulamaya eklenir. Gizli bilgi veya erişim belirteci eklemeyin.
+List public names starting with RUVO_PUBLIC_.	RUVO_PUBLIC_ ile başlayan herkese açık adları listeleyin.
+Only for existing public names without this prefix.	Yalnızca bu ön eki taşımayan mevcut herkese açık adlar içindir.
+Use your own reversed domain in each app ID before publishing.	Yayımlamadan önce her uygulama kimliğinin başına kendi alan adınızı ters sırayla yazın.
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	İmzalamayı her platform için ayarlayın. Parolaları iki listeye de eklemeden derleme sırasında ortam değişkenleriyle iletin.
 The first file to run. It shows the screen written in App.tsx.	İlk çalıştırılan dosya. App.tsx içinde yazılan ekranı gösterir.
 The first file to run. Without it, src/App.tsx is used.	İlk çalıştırılan dosya. Belirtilmezse src/App.tsx kullanılır.

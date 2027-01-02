@@ -41,15 +41,15 @@ pub fn shown(cuts: &[Cut], offset: usize) -> usize {
 pub struct Arranged {
 	pub layout: Layout<Color>,
 	pub inserts: Inserts,
-	/// 書式の番号ごとの、直接囲む文中の要素。
-	pub owners: Vec<Option<usize>>,
-	/// 書式の番号ごとの飾り線。
-	pub lines: Vec<Vec<Decoration>>,
+	/// 書式の番号ごとの、直接囲む文中の要素。文中の要素がない段落では空。
+	pub owners: Box<[Option<usize>]>,
+	/// 書式の番号ごとの飾り線。最後に線がある書式まで持つ。
+	pub lines: Box<[Box<[Decoration]>]>,
 	/// 影のある書式だけの、番号と影。番号の順に並べる。
-	pub shadows: Vec<(usize, Vec<TextShadow>)>,
+	pub shadows: Box<[(usize, Box<[TextShadow]>)]>,
 	/// 影のある段落が、絵文字を含みうるか。
 	pub colored: bool,
-	pub boxes: Vec<InlineBox>,
+	pub boxes: Box<[InlineBox]>,
 }
 
 impl Arranged {
@@ -158,7 +158,7 @@ impl Arranged {
 pub struct ParleyLayout {
 	arranged: Arranged,
 	/// 省略した所を、前から順に持つ。配置した文字列は、その分だけ元の文字列と違う。
-	cuts: Vec<Cut>,
+	cuts: Box<[Cut]>,
 	/// 行の間に空きがあるときの、最後の行の下端。
 	pub bottom: Option<f32>,
 }
@@ -168,7 +168,7 @@ impl ParleyLayout {
 	pub fn new(arranged: Arranged, cuts: Vec<Cut>) -> Self {
 		Self {
 			arranged,
-			cuts,
+			cuts: cuts.into_boxed_slice(),
 			bottom: None,
 		}
 	}
@@ -325,8 +325,10 @@ impl TextLayout for ParleyLayout {
 				if let PositionedLayoutItem::GlyphRun(run) = item {
 					let style = usize::from(run.style_index());
 
+					let lines = self.arranged.lines.get(style).map_or(&[][..], Box::as_ref);
+
 					caster.follow(self.arranged.shadows_of(style), commands);
-					draw_run(&run, &self.arranged.lines[style], origin, commands);
+					draw_run(&run, lines, origin, commands);
 				}
 			}
 		}

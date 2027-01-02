@@ -10,7 +10,7 @@ use std::collections::hash_map::Entry;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_app_kit::{NSColor, NSView, NSWindowOrderingMode};
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGImage;
@@ -259,7 +259,7 @@ impl HostView {
 
 		// 知らせた先でアプリが入力先を移すことがあるので、先に覚える。
 		self.ivars().typing_control.set(now);
-		self.drive(|host| {
+		self.drive(move |host| {
 			if let Some(node) = before {
 				host.engine.control_focus(node, false);
 			}
@@ -328,7 +328,7 @@ impl HostView {
 	}
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// まとまりの中身。画面と同じく、左上を原点にする。
 	// SAFETY: 上書きするメソッドは NSView の約束を守る。Drop はない。
 	#[unsafe(super(NSView))]

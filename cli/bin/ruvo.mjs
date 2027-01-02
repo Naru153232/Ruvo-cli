@@ -3,16 +3,17 @@
 // 公開した package は node_modules に入り型を除去できないため、ここだけ JavaScript で書く。
 
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { localInstaller, localLauncher, physicalPath } from "./project.mjs";
 
 /** 先頭が `#!` のファイル（この起動役や npm の代理スクリプト）を本体と取り違えないようにする。 */
 function isNative(path) {
 	try {
-		const real = realpathSync(path);
+		const real = physicalPath(path);
 
 		if (!statSync(real).isFile()) {
 			return false;
@@ -45,7 +46,9 @@ function packagedBinary() {
 }
 
 /** グローバルの置き場所の形から分かる、この起動役を入れた道具。 */
-function globalInstaller(path) {
+function globalInstaller(file) {
+	const path = process.platform === "win32" ? file.replaceAll("\\", "/").toLowerCase() : file;
+
 	if (path.includes("/install/global/node_modules/")) {
 		return "bun";
 	}
@@ -54,13 +57,21 @@ function globalInstaller(path) {
 		return "pnpm";
 	}
 
-	return path.includes("/yarn/global/") ? "yarn" : undefined;
+	if (path.includes("/yarn/global/") ||
+		(process.platform === "win32" && path.includes("/yarn/data/global/node_modules/"))) {
+		return "yarn";
+	}
+
+	return undefined;
 }
 
 /** 本体に、導入元の道具と、同じ版のソースのパッケージを伝える。 */
 function environment(binary) {
-	const tool = globalInstaller(fileURLToPath(import.meta.url).replaceAll("\\", "/"));
+	const tool = globalInstaller(fileURLToPath(import.meta.url));
 	const base = { ...process.env };
+
+	// 再照会を止める印は起動役で消費し、アプリやその子には渡さない。
+	delete base.RUVO_CLI_RESTARTED;
 
 	if (tool) {
 		base.RUVO_CLI_INSTALLER = tool;
@@ -84,10 +95,38 @@ function environment(binary) {
 	}
 }
 
-/** `RUVO_BIN`、npm で入れた本体、PATH の順で探す。 */
+/**
+ * クローンから入れた開発版の本体。`scripts/install.ts` などが残す番号があり、版に `(dev` が
+ * 付くものに限る。
+ */
+function developmentBinary() {
+	const home = process.env.RUVO_HOME || join(homedir(), ".ruvo");
+
+	if (!existsSync(join(home, "dev-build"))) {
+		return undefined;
+	}
+
+	const name = process.platform === "win32" ? "ruvo.exe" : "ruvo";
+	const root = process.env.CARGO_INSTALL_ROOT || process.env.CARGO_HOME || join(homedir(), ".cargo");
+	const path = join(root, "bin", name);
+
+	if (!isNative(path)) {
+		return undefined;
+	}
+
+	const result = spawnSync(path, ["version"], { encoding: "utf8", env: { ...process.env, RUVO_NO_UPDATE: "1", RUVO_NO_CONSOLIDATE: "1" } });
+
+	return result.status === 0 && result.stdout.includes("(dev") ? path : undefined;
+}
+
+/** `RUVO_BIN`、開発版、npm で入れた本体、PATH の順で探す。 */
 function findBinary() {
 	if (process.env.RUVO_BIN) {
 		return process.env.RUVO_BIN;
+	}
+
+	if (development) {
+		return development;
 	}
 
 	const packaged = packagedBinary();
@@ -117,7 +156,32 @@ function explain() {
 }
 
 /** 実行の前に新しい版を調べるコマンド。 */
-const UPDATING = ["dev", "build", "check", "lint", "test", "setup"];
+const UPDATING = ["dev", "build", "check", "lint", "test", "setup", "update"];
+
+/** 本体のグローバル引数に合わせてコマンドを読む。ヘルプと版の表示は更新しない。 */
+function updateCommand(args) {
+	if (args.some((arg) => arg === "--help" || arg === "--version" || /^-[y]*[hV]/.test(arg))) {
+		return undefined;
+	}
+
+	for (let index = 0; index < args.length; index++) {
+		const arg = args[index];
+
+		if (arg === "--source" || arg === "--package-manager") {
+			index++;
+			continue;
+		}
+
+		if (arg === "-y" || arg === "--yes" || /^--(source|package-manager)=/.test(arg)) {
+			continue;
+		}
+
+		// 未知のオプションや構文エラーは、更新前に本体の引数検査へ任せる。
+		return arg.startsWith("-") ? undefined : arg;
+	}
+
+	return undefined;
+}
 
 /** CLI の表示言語が日本語かを調べる。指定、保存した選択、端末の言語の順。 */
 function japanese() {
@@ -159,9 +223,14 @@ async function latestVersion() {
 
 	try {
 		const response = await fetch(`${registry}@ruvodev%2fcli/latest`, { signal: AbortSignal.timeout(1500) });
+
+		if (!response.ok) {
+			return undefined;
+		}
+
 		const { version } = await response.json();
 
-		return /^\d+\.\d+\.\d+$/.test(version) ? version : undefined;
+		return typeof version === "string" && /^\d+\.\d+\.\d+$/.test(version) ? version : undefined;
 	} catch {
 		return undefined;
 	}
@@ -170,35 +239,40 @@ async function latestVersion() {
 // Windows の npm などは .cmd なのでシェルを通す。引数は固定の文字列と、数字と点だけの版。
 const shell = process.platform === "win32";
 
-/** この起動役を入れた道具。グローバルに入れたものでなければ undefined。 */
-function installer() {
+/** この起動役を管理しているプロジェクトかグローバルの導入方法を返す。 */
+function installer(args, current, latest) {
 	let self;
 
 	try {
-		self = realpathSync(fileURLToPath(import.meta.url));
+		self = physicalPath(fileURLToPath(import.meta.url));
 	} catch {
 		return undefined;
 	}
 
-	const path = self.replaceAll("\\", "/");
+	const local = localInstaller(args, self, current, latest);
 
-	if (path.includes("/install/global/node_modules/")) {
-		return { command: "bun", add: ["add", "-g"] };
+	if (local === null) {
+		return undefined;
 	}
 
-	if (path.includes("/pnpm/global/")) {
-		return { command: "pnpm", add: ["add", "-g"] };
+	if (local) {
+		// 宣言を先に書き換えた利用者の、未導入の新しい版を引き下げない。
+		const requested = local.spec.replace(/^[~^]/, "");
+
+		return /^\d/.test(requested) && newer(requested, latest) ? undefined : local;
 	}
 
-	if (path.includes("/yarn/global/")) {
-		return { command: "yarn", add: ["global", "add"] };
+	const command = globalInstaller(self);
+
+	if (command) {
+		return { command, add: command === "yarn" ? ["global", "add"] : ["add", "-g"] };
 	}
 
 	const npm = shell ? "npm.cmd" : "npm";
 	const result = spawnSync(npm, ["root", "-g"], { encoding: "utf8", shell });
 
 	try {
-		if (result.status === 0 && self.startsWith(realpathSync(result.stdout.trim()) + sep)) {
+		if (result.status === 0 && self.startsWith(physicalPath(result.stdout.trim()) + sep)) {
 			return { command: "npm", add: ["install", "-g", "--fetch-retries=0"] };
 		}
 	} catch {
@@ -208,19 +282,40 @@ function installer() {
 	return undefined;
 }
 
-/** 道具を使って CLI を指定の版にする。成功したら true。 */
-function install(tool, version) {
-	console.error(japanese() ? `ruvo を ${version} に更新しています (${tool.command})` : `Updating ruvo to ${version} with ${tool.command}`);
+/** CLI を更新し、成功したら更新後の起動役のパスを返す。失敗時は手元の版を使う。 */
+function install(tool, version, quiet = false) {
+	if (!quiet) {
+		console.error(japanese() ? `ruvo を ${version} に更新しています (${tool.command})` : `Updating ruvo to ${version} with ${tool.command}`);
+	}
 
 	// bun は .exe、ほかは Windows では .cmd。
 	const command = shell && tool.command !== "bun" ? `${tool.command}.cmd` : tool.command;
-	const result = spawnSync(command, [...tool.add, `@ruvodev/cli@${version}`], { stdio: ["ignore", 2, 2], shell });
+	const stdio = quiet ? ["ignore", "pipe", "pipe"] : ["ignore", 2, 2];
+	const env = tool.cwd ? {
+		...process.env, npm_config_global: "false", npm_config_ignore_scripts: "true",
+		YARN_ENABLE_SCRIPTS: "false", RUVO_CLI_RESTARTED: "1",
+	} : process.env;
+	const target = tool.target ?? `@ruvodev/cli@${version}`;
+	// cmd.exe が版の範囲の ^ をエスケープ文字として消費しないようにする。
+	const spec = shell && target.includes("^") ? `"${target}"` : target;
+	const result = spawnSync(command, [...tool.add, spec], {
+		cwd: tool.cwd, stdio, shell, env,
+	});
 
 	if (result.status === 0) {
-		return true;
+		// pnpm などで更新前の実体が消えても、アプリから張り直されたリンクを使う。
+		const script = tool.cwd ? localLauncher(tool.cwd, version) : fileURLToPath(import.meta.url);
+
+		if (script) {
+			return script;
+		}
 	}
 
-	const manual = `${tool.command} ${tool.add.join(" ")} @ruvodev/cli@${version}`;
+	if (quiet) {
+		process.stderr.write(`${result.stdout ?? ""}${result.stderr ?? ""}`);
+	}
+
+	const manual = `${tool.command} ${tool.add.join(" ")} ${spec}`;
 
 	console.error(
 		japanese()
@@ -239,7 +334,7 @@ function consolidate() {
 }
 
 /** `ruvo upgrade`。本体を起動する前に行うので、実行中のファイルは置き換えない。 */
-async function upgrade() {
+async function upgrade(args) {
 	const current = createRequire(import.meta.url)("../package.json").version;
 	const latest = await latestVersion();
 
@@ -248,39 +343,43 @@ async function upgrade() {
 		return 1;
 	}
 
-	if (newer(latest, current)) {
-		const tool = installer();
-
-		if (!tool) {
-			console.error(
-				japanese()
-					? "グローバルに入れた ruvo ではありません。プロジェクトの依存にある @ruvodev/cli を更新してください。"
-					: "This ruvo is not installed globally. Update @ruvodev/cli in your project.",
-			);
-			return 1;
-		}
-
-		if (!install(tool, latest)) {
-			return 1;
-		}
-	} else {
+	if (!newer(latest, current)) {
 		console.error(japanese() ? `ruvo ${current} は最新です` : `ruvo ${current} is up to date`);
+		return 0;
 	}
 
-	consolidate();
+	const tool = installer(args, current, latest);
+
+	if (!tool) {
+		console.error(
+			japanese()
+				? "グローバルに入れた ruvo ではありません。プロジェクトの依存にある @ruvodev/cli を更新してください。"
+				: "This ruvo is not installed globally. Update @ruvodev/cli in your project.",
+		);
+		return 1;
+	}
+
+	if (!install(tool, latest)) {
+		return 1;
+	}
+
+	// ローカルの依存を更新しても、PATH 上の別の CLI は整理しない。
+	if (!tool.cwd) {
+		consolidate();
+	}
 	return 0;
 }
 
 /**
- * npm に新しい CLI があれば入れる。入れたら true。
+ * npm に新しい CLI があれば入れ、新しい起動役のパスを返す。
  * 本体を起動する前に行うので、実行中のファイルは置き換えない。
  */
-async function update(args) {
+async function update(args, command) {
 	const skip =
-		!UPDATING.includes(args.find((argument) => !argument.startsWith("-"))) ||
+		!UPDATING.includes(command) ||
 		args.includes("--json") ||
 		args.includes("--frozen") ||
-		["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_BIN", "RUVO_SOURCE"].some((name) => process.env[name]) ||
+		["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_BIN", "RUVO_SOURCE", "RUVO_CLI_RESTARTED"].some((name) => process.env[name] !== undefined) ||
 		!packagedBinary();
 
 	if (skip) {
@@ -294,7 +393,7 @@ async function update(args) {
 		return false;
 	}
 
-	const tool = installer();
+	const tool = installer(args, current, latest);
 
 	if (!tool) {
 		console.error(
@@ -305,17 +404,28 @@ async function update(args) {
 		return false;
 	}
 
-	return install(tool, latest);
+	// `ruvo update` は、版が変わったものだけを表示する。
+	const quiet = command === "update";
+	const installed = install(tool, latest, quiet);
+
+	if (installed && quiet) {
+		console.log(`ruvo CLI ${current} → ${latest}`);
+	}
+
+	return installed;
 }
 
 const args = process.argv.slice(2);
+const command = updateCommand(args);
+// 開発版があれば、npm の版より常に優先し、npm の版への更新もしない。
+const development = process.env.RUVO_BIN ? undefined : developmentBinary();
 
 // npm などで入れた本体の更新は、本体を起動せずにここで行う。
-if (args.find((argument) => !argument.startsWith("-")) === "upgrade" && !args.some((a) => a === "--help" || a === "-h") && packagedBinary()) {
-	process.exit(await upgrade());
+if (command === "upgrade" && !development && packagedBinary()) {
+	process.exit(await upgrade(args));
 }
 
-const updated = await update(args);
+const updated = development ? false : await update(args, command);
 const binary = updated ? undefined : findBinary();
 
 if (!updated && !binary) {
@@ -325,9 +435,9 @@ if (!updated && !binary) {
 
 // 更新した後は、新しい版の起動役から起動し直す。
 const child = updated
-	? spawn(process.execPath, [fileURLToPath(import.meta.url), ...args], {
+	? spawn(process.execPath, [updated, ...args], {
 			stdio: "inherit",
-			env: { ...process.env, RUVO_NO_UPDATE: "1" },
+			env: { ...process.env, RUVO_CLI_RESTARTED: "1" },
 		})
 	: spawn(binary, args, { stdio: "inherit", env: environment(binary) });
 

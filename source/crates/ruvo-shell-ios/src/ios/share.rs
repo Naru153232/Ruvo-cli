@@ -3,7 +3,7 @@
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool};
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSError, NSObject, NSObjectProtocol, NSString, NSURL};
 use objc2_ui_kit::{
@@ -25,7 +25,7 @@ struct Item {
 	title: Retained<NSString>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 共有先に、内容と題名を分けて渡す。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -41,6 +41,7 @@ define_class!(
 		/// 共有先を並べるための仮の値。実際と同じ値を使う。
 		#[unsafe(method_id(activityViewControllerPlaceholderItem:))]
 		fn placeholder(&self, _screen: &UIActivityViewController) -> Retained<AnyObject> {
+			on_panic!(NSString::new().into());
 			self.ivars().value.clone()
 		}
 
@@ -90,15 +91,17 @@ impl RootController {
 			      completed: Bool,
 			      _items: *mut NSArray,
 			      error: *mut NSError| {
-				if let Some(controller) = controller.load() {
-					controller.close_share(if completed.as_bool() {
-						Ok(ServiceReply::Done)
-					} else if error.is_null() {
-						Err(DeviceError::Cancelled)
-					} else {
-						Err(DeviceError::Io)
-					});
-				}
+				ruvo_host_apple::callback(|| {
+					if let Some(controller) = controller.load() {
+						controller.close_share(if completed.as_bool() {
+							Ok(ServiceReply::Done)
+						} else if error.is_null() {
+							Err(DeviceError::Cancelled)
+						} else {
+							Err(DeviceError::Io)
+						});
+					}
+				});
 			},
 		);
 

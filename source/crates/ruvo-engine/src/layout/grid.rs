@@ -272,7 +272,7 @@ impl Layouter<'_> {
 			});
 		}
 
-		children.sort_by_key(|child| child.style.layout.order);
+		crate::sort::by_key(&mut children, |child| child.style.layout.order);
 		children
 	}
 

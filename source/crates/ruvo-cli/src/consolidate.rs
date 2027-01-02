@@ -1,8 +1,8 @@
 //! PATH に複数ある `ruvo` を、新しく入れたもの1つにまとめる。
 //!
 //! 主な機能
-//! - cargo、npm、bun、pnpm、yarn で入れたものを見分け、一番後に入れたもの（同じ時刻なら
-//!   版が新しいもの）を残し、ほかは入れた道具で削除する。ソースから入れ直した版が公開版より
+//! - cargo、npm、bun、pnpm、yarn で入れたものを見分け、開発版があればそれを、なければ
+//!   一番後に入れたもの（同じ時刻なら版が新しいもの）を残し、ほかは入れた道具で削除する。ソースから入れ直した版が公開版より
 //!   古くても、入れたものが残る
 //! - 動いているものを削除したときは、残したもので同じコマンドを実行し直す
 //! - 入れ方が分からないものと、プロジェクトの依存にあるものは削除しない
@@ -59,7 +59,8 @@ fn words(words: &[&str]) -> Vec<OsString> {
 	words.iter().map(OsString::from).collect()
 }
 
-fn cargo_home() -> Option<PathBuf> {
+/// Cargo の本体を入れる既定のルート。
+pub(crate) fn cargo_home() -> Option<PathBuf> {
 	env::var_os("CARGO_HOME")
 		.map(PathBuf::from)
 		.or_else(|| env::home_dir().map(|home| home.join(".cargo")))
@@ -218,15 +219,18 @@ fn other(entry: &Path) -> Command {
 	command
 }
 
-/// 入れた時刻と版。起動できないものは `None` にして、残す側にも削除する側にもしない。
-fn version_of(entry: &Path) -> Option<(SystemTime, Version)> {
+/// 開発版か、入れた時刻、版。起動できないものは `None` にして、残す側にも削除する側にもしない。
+fn version_of(entry: &Path) -> Option<(bool, SystemTime, Version)> {
 	let output = other(entry)
 		.arg("version")
 		.env("RUVO_NO_UPDATE", "1")
 		.output()
 		.ok()
 		.filter(|output| output.status.success())?;
-	let version = parse_version(&String::from_utf8_lossy(&output.stdout))?;
+	let printed = String::from_utf8_lossy(&output.stdout);
+	let version = parse_version(&printed)?;
+	// クローンから入れたものは `0.1.0 (dev.3 1a2b3c4)` のように表示する。
+	let development = printed.contains("(dev");
 	// npm の中身の時刻は固定で、入れ直しでリンクが残る道具もあるので、PATH に置いた名前と
 	// 実体の新しい方を使う。
 	let installed = [entry.symlink_metadata(), entry.metadata()]
@@ -235,7 +239,7 @@ fn version_of(entry: &Path) -> Option<(SystemTime, Version)> {
 		.max()
 		.unwrap_or(SystemTime::UNIX_EPOCH);
 
-	Some((installed, version))
+	Some((development, installed, version))
 }
 
 fn text(version: Version) -> String {
@@ -317,7 +321,7 @@ pub fn run(upgraded: bool) {
 	let mut replaced = false;
 	let mut removed = false;
 
-	for &((_, version), entry, managed) in &installs {
+	for &((_, _, version), entry, managed) in &installs {
 		if entry == kept_entry {
 			continue;
 		}
@@ -342,7 +346,7 @@ pub fn run(upgraded: bool) {
 				"Removed ruvo {} at {}. Using ruvo {} at {}",
 				text(version),
 				entry.display(),
-				text(kept.1),
+				text(kept.2),
 				kept_entry.display()
 			);
 		} else {

@@ -35,6 +35,18 @@ fn main() {
 	files(Path::new("src"), &mut inputs);
 	inputs.push(PathBuf::from("Cargo.toml"));
 	inputs.push(PathBuf::from("../../Cargo.lock"));
+	// SDK の公開名を変えると、同じアプリの import の振り分けも変わる。
+	let sdk = Path::new("../../packages/ruvo/src");
+
+	for path in [
+		"index.ts",
+		"core/core.ts",
+		"device/device.ts",
+		"compat/react-native.ts",
+	] {
+		inputs.push(sdk.join(path));
+	}
+
 	inputs.sort();
 
 	let mut hash = 0xcbf2_9ce4_8422_2325_u64;

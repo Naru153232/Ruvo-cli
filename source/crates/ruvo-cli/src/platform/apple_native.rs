@@ -35,7 +35,11 @@ const MODULES: [(&str, &[&str], &str); 14] = [
 	),
 	("purchases", &["Purchases.swift"], "PurchasesModule"),
 	("review", &["Review.swift"], "ReviewModule"),
-	("system", &["System.swift"], "SystemModule"),
+	(
+		"system",
+		&["System.swift", "SystemShared.swift"],
+		"SystemModule",
+	),
 	("background", &["Background.swift"], "BackgroundModule"),
 	("push", &["Push.swift"], "PushModule"),
 	("webView", &["WebView.swift"], "WebViewModule"),
@@ -114,19 +118,19 @@ fn swift_files(names: &[&str], macos: bool) -> Vec<&'static str> {
 	let modules = MODULES
 		.iter()
 		.filter(|(name, _, _)| names.contains(name))
-		.flat_map(|(name, list, _)| list.iter().map(move |file| (*name, *file)));
+		.flat_map(|(_, list, _)| list.iter().copied());
 	let views = VIEWS
 		.iter()
 		.filter(|(name, _, _)| names.contains(name))
-		.map(|(name, file, _)| (*name, *file));
+		.map(|(_, file, _)| *file);
 	let mut files = Vec::new();
 
-	for (name, file) in modules.chain(views) {
-		// macOS は UIKit がないので、別の実装を使うものがある。
-		let file = match (macos, name) {
-			(true, "system") => "MacSystem.swift",
-			(true, "background") => "MacBackground.swift",
-			(true, "symbol") => "MacSymbol.swift",
+	for file in modules.chain(views) {
+		// 共通ファイルを残し、UIKit に依存する実装だけを macOS 版に入れ替える。
+		let file = match (macos, file) {
+			(true, "System.swift") => "MacSystem.swift",
+			(true, "Background.swift") => "MacBackground.swift",
+			(true, "Symbol.swift") => "MacSymbol.swift",
 			_ => file,
 		};
 
@@ -558,6 +562,23 @@ mod tests {
 		);
 	}
 
+	/// 開発版と配布版の両方で、端末情報を使うときだけ共通処理と各 OS の実装を選ぶ。
+	#[test]
+	fn system_uses_one_shared_source_and_one_platform_source() {
+		let system = used(&["ruvo/system"]);
+
+		for (macos, file) in [(false, "System.swift"), (true, "MacSystem.swift")] {
+			let release = supported(system, false, macos);
+			let development = developing(system, false, macos);
+
+			for names in [release, development] {
+				assert_eq!(swift_files(&names, macos), [file, "SystemShared.swift"]);
+			}
+
+			assert!(swift_files(&[], macos).is_empty());
+		}
+	}
+
 	/// 地図の位置の処理は、地図と位置の両方を使うときだけ入れる。
 	#[test]
 	fn map_location_needs_both_modules() {
@@ -590,24 +611,34 @@ mod tests {
 	#[test]
 	fn listed_swift_files_exist() {
 		let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvo-native-apple/swift");
-		let modules = MODULES
-			.iter()
-			.flat_map(|(name, files, kind)| files.iter().map(move |file| (name, *file, kind)));
-		let views = VIEWS.iter().map(|(name, file, kind)| (name, *file, kind));
+		let modules = MODULES.iter().map(|&(name, _, kind)| (name, kind));
+		let views = VIEWS.iter().map(|&(name, _, kind)| (name, kind));
 
-		for (name, file, kind) in modules.chain(views) {
-			let text = fs::read_to_string(folder.join(file)).unwrap();
-
-			// 複数のファイルに分けた機能では、型はどれか一つにある。
-			assert!(
-				*name == "liveActivities" || text.contains(&format!("class {kind}")),
-				"{file} {kind}"
-			);
+		for (name, kind) in modules.chain(views) {
 			assert!(
 				ruvo_compiler::NativeModules::SDK
 					.iter()
-					.any(|(_, known)| known == name)
+					.any(|(_, known)| *known == name)
 			);
+
+			for macos in [false, true] {
+				if macos && !MACOS.contains(&name) {
+					continue;
+				}
+
+				// 選ばれた全ファイルを読み、どれか一つに登録する型があることを確かめる。
+				let files = swift_files(&[name], macos);
+				let texts: Vec<_> = files
+					.iter()
+					.map(|file| fs::read_to_string(folder.join(file)).unwrap())
+					.collect();
+				let declaration = format!("class {kind}");
+
+				assert!(
+					texts.iter().any(|text| text.contains(&declaration)),
+					"{files:?} {kind}"
+				);
+			}
 		}
 	}
 }

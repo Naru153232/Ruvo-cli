@@ -65,10 +65,10 @@ impl RootController {
 			return;
 		}
 
-		if self.ivars().host.borrow().is_none() {
-			self.start(viewport);
-		} else {
+		if self.ivars().events.ready() {
 			self.send(Event::Viewport(viewport));
+		} else {
+			self.start(viewport);
 		}
 	}
 

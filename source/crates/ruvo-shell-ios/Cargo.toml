@@ -34,8 +34,8 @@ video = ["media", "ruvo-media-apple/video"]
 media = ["dep:ruvo-media-apple"]
 # 開発版にも入れる。表示する拡張機能は、ウィジェットを持つアプリの開発用アプリだけに入る。
 widgets = ["dep:ruvo-widgets-apple"]
-storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
-files = ["dep:ruvo-storage", "ruvo-storage/files"]
+storage = ["ruvo-host-apple/storage"]
+files = ["ruvo-host-apple/files"]
 haptics = ["dep:objc2-core-haptics"]
 
 [build-dependencies]
@@ -57,7 +57,7 @@ objc2-foundation = "0.3"
 objc2-quartz-core = "0.3"
 objc2-ui-kit = "0.3"
 ruvo-engine.workspace = true
-ruvo-js-jsc.workspace = true
+ruvo-host-apple.workspace = true
 ruvo-dev-client = { workspace = true, optional = true }
 base64 = { version = "0.22", optional = true }
 ruvo-render-cpu.workspace = true
@@ -70,5 +70,4 @@ ruvo-svg = { workspace = true, optional = true }
 ruvo-widgets-apple = { workspace = true, optional = true }
 ruvo-native-apple = { workspace = true, optional = true }
 ruvo-text-parley.workspace = true
-ruvo-storage = { workspace = true, optional = true }
 ruvo-protocol.workspace = true

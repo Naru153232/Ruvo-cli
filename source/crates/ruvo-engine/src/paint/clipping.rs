@@ -19,16 +19,9 @@ impl Painter<'_> {
 				None => (frame.at, frame.rect),
 				Some(Step { origin, .. }) => {
 					let place = self.tree.nodes[id].layout.rect;
-					// 間の要素は変形しないので、[`Self::node`] と同じ丸め方をする。
-					let at = self.snap_point(Point {
-						x: origin.x + place.x,
-						y: origin.y + place.y,
-					});
 
-					(
-						at,
-						self.snap(Rect::new(at.x, at.y, place.width, place.height)),
-					)
+					// 間の要素は変形しない。通常描画と同じ枠で切り抜く。
+					self.placed(place.offset(origin.x, origin.y), false)
 				}
 			};
 			let step = self.enter(*id, *holds, at, rect);

@@ -35,13 +35,18 @@ impl From<Picture> for ruvo_render_cpu::DecodedImage {
 
 /// 上限に収まる大きさを返す。どちらかが0か、画素が多すぎれば `None`。展開する前に呼ぶ。
 pub fn fit(width: u32, height: u32) -> Option<(u16, u16)> {
+	fit_within(width, height, MAX_SIDE)
+}
+
+/// 長い辺が `max` に収まる大きさを返す。断る条件は [`fit`] と同じ。
+pub fn fit_within(width: u32, height: u32, max: u16) -> Option<(u16, u16)> {
 	let pixels = u64::from(width) * u64::from(height);
 
 	if pixels == 0 || pixels > MAX_PIXELS {
 		return None;
 	}
 
-	let ratio = (f64::from(MAX_SIDE) / f64::from(width.max(height))).min(1.0);
+	let ratio = (f64::from(max) / f64::from(width.max(height))).min(1.0);
 	let side = |length: u32| (f64::from(length) * ratio).round().max(1.0) as u16;
 
 	Some((side(width), side(height)))
@@ -55,6 +60,8 @@ mod tests {
 	#[test]
 	fn limits_pictures_before_decoding() {
 		assert_eq!(fit(8192, 4096), Some((4096, 2048)));
+		assert_eq!(fit_within(8192, 4096, 1024), Some((1024, 512)));
+		assert_eq!(fit_within(100, 50, 1024), Some((100, 50)));
 		assert_eq!(fit(1_000_000, 1), Some((4096, 1)));
 		assert_eq!(fit(0, 10), None);
 		assert_eq!(fit(60_000, 60_000), None);

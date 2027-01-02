@@ -5,7 +5,7 @@
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send, sel};
 use objc2_app_kit::{
 	NSSearchField, NSSearchToolbarItem, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
 	NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarItemGroup,
@@ -55,7 +55,7 @@ struct Contents {
 	items: Vec<Item>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// AppKit に項目を渡し、操作を受け取る。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]

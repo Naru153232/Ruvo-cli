@@ -8,7 +8,7 @@ import { callNative, nativeAvailable, nativeView } from "ruvo/native";
 import { DeviceError, deviceError, host } from "ruvo/operation";
 import type { DeviceErrorCode } from "ruvo/operation";
 import { closeBlob, openBlob, PdfFrame, showsPdf } from "ruvo/pdf-view-web";
-import { useEffect, useState } from "ruvo/state";
+import { publish, useEffect, useState } from "ruvo/state";
 
 export type { DocumentSource } from "ruvo/document-data";
 
@@ -70,6 +70,7 @@ function openDocument(
 	const reading = readDocument(src);
 	const id = ++last;
 	let closed = false;
+	let storing = false;
 	let url: string | null = null;
 
 	reading.then(async ({ data }) => {
@@ -82,6 +83,7 @@ function openDocument(
 			return done({ key, document: null, url });
 		}
 
+		storing = true;
 		await callNative("pdf", "store", { document: id, data });
 
 		if (!closed) {
@@ -99,7 +101,7 @@ function openDocument(
 
 		if (url !== null) {
 			closeBlob(url);
-		} else if (!inBrowser()) {
+		} else if (storing) {
 			callNative("pdf", "release", { document: id }).catch(() => {});
 		}
 	};
@@ -116,14 +118,20 @@ export const PdfView: Component<PdfViewProps> = (props) => {
 	const [opened, setOpened] = useState<Opened | null>(null);
 	const [box] = useState(() => ({ onError }));
 
-	box.onError = onError;
+	publish(() => { box.onError = onError; });
 	useEffect(() => {
 		if (!available || remote !== null) {
 			return;
 		}
 
-		return openDocument(src, setOpened, (error) => box.onError?.(error));
-	}, [key]);
+		const close = openDocument(src, setOpened, (error) => box.onError?.(error));
+
+		return () => {
+			// 同じ配列に戻っても、解放した番号や Blob の URL を再利用しない。
+			setOpened(null);
+			close();
+		};
+	}, [key, available]);
 
 	// 前の中身を、新しい指定の間に見せない。
 	const ready = opened !== null && opened.key === key ? opened : null;

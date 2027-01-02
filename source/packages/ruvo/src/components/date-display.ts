@@ -194,6 +194,9 @@ function shown(mode: DateDisplayProps["mode"], value: string): string {
 	}).format(moment);
 }
 
+/** 面を開いている間だけ、暦や時分の候補を用意する。閉じる途中も面と一緒に残す。 */
+const CompactBody: Component<DateDisplayProps> = (props) => body(props, props.mode === "time");
+
 /** 今の値の欄を押すと、要素のそばに暦か回す一覧を開く。 */
 const Compact: Component<DateDisplayProps> = (props) => {
 	const { mode, value, disabled } = props;
@@ -213,7 +216,7 @@ const Compact: Component<DateDisplayProps> = (props) => {
 		visible: open && !disabled,
 		onClose: () => setOpen(false),
 		panelClass: "ruvo-picker-panel",
-		content: body(props, mode === "time"),
+		content: jsx(CompactBody, props),
 		children: jsx("button", {
 			class: "ruvo-select-trigger",
 			"aria-label": props["aria-label"],

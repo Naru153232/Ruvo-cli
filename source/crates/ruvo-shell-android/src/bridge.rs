@@ -201,7 +201,7 @@ simple_entries! {
 	fn control_focus(node: jlong, focused: jboolean) |host| {
 		host.control_focus(node as u64, focused)
 	};
-	/// 描いて表示する。
+	/// OS が求める画面を描き直す。
 	fn draw() |host| host.draw();
 	/// メモリの不足を伝える。
 	fn trim_memory(level: jint) |host| host.trim_memory(level);
@@ -221,6 +221,17 @@ simple_entries! {
 	fn delete_surrounding(before: jint, after: jint, code_points: jboolean) |host| {
 		host.ime(|ime, engine| ime.delete_surrounding(engine, before, after, code_points))
 	};
+}
+
+/// 予約された画面を進め、部品と読み上げ情報を更新するか返す。
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn draw_frame<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+) -> jboolean {
+	env.with_env(|_| -> Result<jboolean> { Ok(with_host(id, Host::draw_frame).unwrap_or(false)) })
+		.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// ホストを終わらせ、通信と描画面を手放す。

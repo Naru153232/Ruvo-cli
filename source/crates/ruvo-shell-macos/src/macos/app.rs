@@ -14,7 +14,7 @@ use objc2::rc::Retained;
 #[cfg(feature = "notifications")]
 use objc2::rc::Weak;
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_app_kit::{
 	NSApplication, NSApplicationDelegate, NSBackingStoreType, NSWindow, NSWindowDelegate,
 	NSWindowOcclusionState, NSWindowStyleMask,
@@ -54,7 +54,7 @@ pub fn app_name() -> String {
 		.map_or_else(|| "Ruvo".to_owned(), |name| name.to_string())
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// アプリとウィンドウの代理。ウィンドウを所有する。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]
@@ -68,6 +68,8 @@ define_class!(
 		/// 起動が終わったら、メニューとウィンドウを出す。
 		#[unsafe(method(applicationDidFinishLaunching:))]
 		fn did_finish_launching(&self, _notification: &NSNotification) {
+			// ウィンドウを出せないまま動き続けても、利用者にも開発用の CLI にも終わりが分からない。
+			on_panic!(std::process::abort());
 			menu::install(self.mtm(), &app_name());
 			// 通知から開いた場合の押下を受け取れるよう、起動の間に受け口を登録する。
 			#[cfg(feature = "notifications")]
@@ -93,6 +95,7 @@ define_class!(
 		/// ウィンドウを閉じたら終了する。開発用の CLI も、これを見て終わる。
 		#[unsafe(method(applicationShouldTerminateAfterLastWindowClosed:))]
 		fn terminates_after_last_window(&self, _app: &NSApplication) -> bool {
+			on_panic!(true);
 			// 隠しただけのウィンドウを、閉じたと数えることがある。
 			#[cfg(feature = "mac")]
 			let ends = !self.keeps_running();
@@ -187,6 +190,7 @@ define_class!(
 		#[cfg(feature = "mac")]
 		#[unsafe(method(windowShouldClose:))]
 		fn should_close(&self, window: &NSWindow) -> bool {
+			on_panic!(true);
 			let keeps =
 				(self.ivars().screen.get()).is_some_and(|screen| screen.view.keeps_running());
 
@@ -288,6 +292,12 @@ impl AppDelegate {
 		let Some(screen) = self.ivars().screen.get() else {
 			return;
 		};
+
+		// Engine ができる前に届いた分は残し、起動が終わったところで渡す。
+		if !screen.view.ivars().events.ready() {
+			return;
+		}
+
 		let pressed = ruvo_notifications_apple::take_pressed(self.mtm());
 
 		if pressed.is_empty() {
@@ -295,7 +305,7 @@ impl AppDelegate {
 		}
 
 		for (id, link) in pressed {
-			screen.view.drive(|host| {
+			screen.view.drive(move |host| {
 				host.engine
 					.open_notification(id.as_deref(), link.as_deref())
 			});
@@ -309,6 +319,12 @@ impl AppDelegate {
 		let Some(screen) = self.ivars().screen.get() else {
 			return;
 		};
+
+		// Engine ができる前に届いた分は残し、起動が終わったところで渡す。
+		if !screen.view.ivars().events.ready() {
+			return;
+		}
+
 		let links = self.ivars().links.take();
 
 		if links.is_empty() {
@@ -316,7 +332,9 @@ impl AppDelegate {
 		}
 
 		for link in links {
-			screen.view.drive(|host| host.engine.open_link(&link));
+			screen
+				.view
+				.drive(move |host| host.engine.open_link(&link));
 		}
 
 		screen.window.makeKeyAndOrderFront(None);
@@ -354,7 +372,7 @@ impl AppDelegate {
 
 		screen
 			.view
-			.drive(|host| host.engine.handle(Event::WindowFocus(focused)));
+			.drive(move |host| host.engine.handle(Event::WindowFocus(focused)));
 	}
 
 	/// Engine と通信を終わらせる。

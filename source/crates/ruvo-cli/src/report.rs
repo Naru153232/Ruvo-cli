@@ -14,7 +14,7 @@ use crate::diagnostic::code;
 #[derive(Debug)]
 pub struct TypeErrors {
 	pub output: String,
-	diagnostics: Vec<Diagnostic>,
+	pub(crate) diagnostics: Vec<Diagnostic>,
 }
 
 impl fmt::Display for TypeErrors {

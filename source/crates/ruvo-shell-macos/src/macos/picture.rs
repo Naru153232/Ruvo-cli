@@ -6,6 +6,7 @@
 
 use std::ffi::c_void;
 
+use objc2::rc::autoreleasepool;
 use objc2_core_foundation::{
 	CFData, CFNumber, CFString, CFType, CGAffineTransform, CGPoint, CGRect, CGSize,
 };
@@ -21,6 +22,11 @@ use ruvo_shell_macos::picture::{MAX_SIDE, fit_within, is_sideways, upright};
 /// ファイルの中身を展開する。読めない形式なら `None`。
 pub fn decode(data: &[u8]) -> Option<Picture> {
 	decode_within(data, MAX_SIDE)
+}
+
+/// 描画の途中で展開し直す。途中で作る大きなオブジェクトを、次の画像の前に解放する。
+pub fn decode_again(data: &[u8], max: u16) -> Option<Picture> {
+	autoreleasepool(|_| decode_within(data, max))
 }
 
 /// 長い辺が `max` に収まるように縮めて展開する。読めない形式なら `None`。

@@ -292,6 +292,9 @@ Unsupported condition	Điều kiện không được hỗ trợ
 Replace it with a supported at-rule and condition.	Thay bằng at-rule và điều kiện được hỗ trợ.
 Check for missing parentheses, colons or semicolons.	Kiểm tra dấu ngoặc, dấu hai chấm hoặc chấm phẩy bị thiếu.
 Warning {}:{} {} {}	Cảnh báo {}:{} {} {}
+{} is deprecated. Use {}.	{} không còn được khuyến nghị. Hãy dùng {}.
+{} is unavailable on {}. Provide {}.	{} không khả dụng trên {}. Hãy chỉ định {}.
+{} is not exported by ruvo. Try {}.	ruvo không xuất {}. Hãy thử {}.
 \n  Did you mean this property: {}	\n  Ý bạn là thuộc tính này: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cách sửa: {} ("CSS warnings" trong docs/cli.md)
 Type check failed. {}	Kiểm tra kiểu thất bại. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Cập nhật types/ru
 Type check TypeScript including unused declarations and missing returns	Kiểm tra kiểu TypeScript, gồm cả khai báo không dùng và return bị thiếu
 Show names and identifiers of available virtual devices	Hiện tên và mã định danh của các thiết bị ảo có sẵn
 Diagnose development tools and SDKs	Chẩn đoán công cụ phát triển và SDK
+Migrate ruvo.config.ts to platform sections	Sắp xếp ruvo.config.ts theo nền tảng
+Updated ruvo.config.ts to use platform sections	Đã sắp xếp ruvo.config.ts theo nền tảng
+Run ruvo check --fix to migrate ruvo.config.ts	Chạy ruvo check --fix để chuyển đổi ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts chỉ cho phép đọc
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts đã thay đổi trong khi chuyển đổi. Hãy thử lại
 Check TypeScript types, TSX and CSS, and dependencies	Kiểm tra kiểu TypeScript, TSX, CSS và phụ thuộc
 Build an app that does not connect to the development server	Build ứng dụng không kết nối tới máy chủ phát triển
 Output directory inside the project (default: dist/<platform>)	Thư mục đầu ra trong dự án (mặc định: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Tên tr
 publicEnv lists {} twice	publicEnv liệt kê {} hai lần
 {} has no value. Set it in .env or the environment	{} chưa có giá trị. Hãy đặt trong .env hoặc biến môi trường
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} không có trong publicEnv hoặc secretEnv của ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Cảnh báo: nếu mã đọc các giá trị này bằng import.meta.env, ai có ứng dụng đều đọc được: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	Cảnh báo: nếu mã đọc các giá trị này bằng import.meta.env / ruvo/env, ai có ứng dụng đều đọc được: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Tên trong secretEnv phải bắt đầu bằng A-Z, chỉ dùng A-Z, 0-9 hoặc _, và không bắt đầu bằng RUVO_
 secretEnv lists {} twice	secretEnv liệt kê {} hai lần
 Import names from ruvo/env with { }	Hãy import tên từ ruvo/env bằng { }
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	Giá trị của {} phải là
 Restart ruvo dev to reload .env	Khởi động lại ruvo dev để đọc lại .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Không thể cài ruvo {}, SDK khớp với CLI này. Hãy kiểm tra mạng rồi thử lại, hoặc cài CLI đã phát hành bằng npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	SDK trong mã nguồn Ruvo không phải phiên bản {}
-Updated ruvo to SDK {}	Đã cập nhật ruvo lên SDK {}
+No packages were updated	Không có gói nào được cập nhật
 {} is not valid JSON	{} không phải JSON hợp lệ
 Could not update the lock file: {}	Không thể cập nhật tệp khóa: {}
 Cannot read package.json	Không thể đọc package.json
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	Không chạy được java. Hãy cài JDK
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	Tải lên thất bại. Trước tiên hãy tạo ứng dụng trong Play Console và cấp quyền phát hành cho tài khoản dịch vụ
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Đặt cả signing.ios.identity và signing.ios.provisioningProfile, hoặc bỏ cả hai để ký tự động
 No answer was entered	Chưa nhập câu trả lời nào
+Checking packages	Đang kiểm tra gói
+ruvo {} is up to date	ruvo {} đã là phiên bản mới nhất
+Using ruvo {}	Đang dùng ruvo {}
+Install the build on a connected device and open it, without a development server	Cài bản build lên thiết bị đã kết nối và mở, không cần máy chủ phát triển
+Device name or ID for --install (without a value: choose from a list)	Tên hoặc ID thiết bị cho --install (không có giá trị: chọn từ danh sách)
+--install supports only ios and android	--install chỉ hỗ trợ ios và android
+"{wanted}" is not a connected device	"{wanted}" không phải thiết bị đang kết nối
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Không có thiết bị nào kết nối. Cắm cáp, mở khóa và bật Chế độ nhà phát triển (iOS) hoặc gỡ lỗi USB (Android)
+Several devices are connected. Choose one with --device	Có nhiều thiết bị đang kết nối. Chọn một thiết bị bằng --device
+The device CPU {other} is not supported	CPU {other} của thiết bị không được hỗ trợ
+Installing on {}	Đang cài lên {}
+The app was installed but could not be opened. Open it on the device	Đã cài ứng dụng nhưng không mở được. Hãy mở trên thiết bị
+--install requires an appId specific to the app	--install cần appId riêng của ứng dụng
+Preparing development signing with Xcode	Đang chuẩn bị chữ ký phát triển bằng Xcode
+Xcode did not create a provisioning profile	Xcode không tạo hồ sơ provisioning
+Cannot read the code signature	Không đọc được chữ ký mã
+Installed on the device	Đã cài lên thiết bị

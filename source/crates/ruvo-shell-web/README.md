@@ -14,6 +14,11 @@ cargo build --release --package ruvo-shell-web --target wasm32-unknown-unknown
 同じ場所に置いて HTTP で配信する。wasm-bindgen などの追加ツールや JS のビルドは要らない。
 wasm の Content-Type は `application/wasm` にする。
 
+`ruvo build web` の配布版では、Engine のコンパイル、画面の部品、アプリと素材の取得を
+並行して進める。配布先がサブディレクトリのときは `web.base` を設定する。
+Wasm を別途 `<link rel="preload" as="fetch">` で取得すると、ブラウザによっては
+二重に転送される。[Web の起動と配布](../../docs/decisions/web-startup.md)を参照。
+
 開発時は `ruvo dev web` を使う。接続先は起動中の CLI が同一オリジンの
 `/__ruvo/dev.json` で提供する。ページは再読み込みのたびに設定を取得し、
 接続用トークンを URL、ログ、ブラウザのストレージに残さない。
@@ -33,7 +38,7 @@ wasm の Content-Type は `application/wasm` にする。
 
 ```sh
 cargo test --package ruvo-shell-web
-node --test crates/ruvo-shell-web/tests/web/pure.test.mjs
+node --test crates/ruvo-shell-web/tests/web/*.mjs
 ```
 
 ## 制限

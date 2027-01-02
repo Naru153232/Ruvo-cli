@@ -1,4 +1,4 @@
-//! OS が長押しで開くメニューの中身を、要素の `ruvoContextMenu` 属性から答える。
+//! OS が長押しやボタンから開くメニューの中身を読み、開閉を要素に伝える。
 //!
 //! iOS のメニューは OS が長押しを受けて開き、開く前にその場で中身を尋ねる。JS を待てないので、
 //! SDK が中身を属性で先に渡しておく。選んだ項目は、閉じ終えてから要素に伝える。
@@ -22,25 +22,27 @@ pub struct ContextMenu {
 	pub rect: Rect,
 }
 
-/// SDK が渡した JSON を読む。空の文字列は、ほかの方法でメニューを出す要素の印。
-fn read(text: &str) -> Option<(String, Vec<DialogButton>)> {
-	let value: Value = serde_json::from_str(text).ok()?;
-	let items: Vec<DialogButton> = value["items"]
-		.as_array()?
-		.iter()
-		.map(|item| DialogButton {
-			label: item["label"].as_str().unwrap_or_default().to_owned(),
-			role: match item["destructive"].as_bool() {
-				Some(true) => DialogRole::Destructive,
-				_ => DialogRole::Normal,
-			},
-			disabled: item["disabled"].as_bool().unwrap_or_default(),
-			checked: item["checked"].as_bool().unwrap_or_default(),
-		})
-		.collect();
-	let title = value["title"].as_str().unwrap_or_default().to_owned();
+impl ContextMenu {
+	/// SDK が渡した JSON を読む。空の文字列は、ほかの方法でメニューを出す要素の印。
+	pub fn read_items(text: &str) -> Option<(String, Vec<DialogButton>)> {
+		let value: Value = serde_json::from_str(text).ok()?;
+		let items: Vec<DialogButton> = value["items"]
+			.as_array()?
+			.iter()
+			.map(|item| DialogButton {
+				label: item["label"].as_str().unwrap_or_default().to_owned(),
+				role: match item["destructive"].as_bool() {
+					Some(true) => DialogRole::Destructive,
+					_ => DialogRole::Normal,
+				},
+				disabled: item["disabled"].as_bool().unwrap_or_default(),
+				checked: item["checked"].as_bool().unwrap_or_default(),
+			})
+			.collect();
+		let title = value["title"].as_str().unwrap_or_default().to_owned();
 
-	(!items.is_empty()).then_some((title, items))
+		(!items.is_empty()).then_some((title, items))
+	}
 }
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
@@ -59,7 +61,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					return None;
 				}
 
-				let (title, items) = read(text)?;
+				let (title, items) = ContextMenu::read_items(text)?;
 
 				return Some(ContextMenu {
 					node: id,
@@ -112,5 +114,29 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub fn context_menu_closed(&mut self, id: NodeId, index: Option<usize>) {
 		self.deliver(id, "menuclose", json!({ "index": index }));
 		self.settle();
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// 長押しとボタンで同じ順と属性を使い、空のメニューを作らない。
+	#[test]
+	fn menu_items_keep_order_and_attributes() {
+		let text = r#"{"title":"操作","items":[
+			{"label":"一覧","checked":true},
+			{"label":"削除","disabled":true,"destructive":true}
+		]}"#;
+		let (title, items) = ContextMenu::read_items(text).unwrap();
+
+		assert_eq!(title, "操作");
+		assert_eq!(items.len(), 2);
+		assert_eq!(items[0].label, "一覧");
+		assert!(items[0].checked && !items[0].disabled);
+		assert_eq!(items[1].role, DialogRole::Destructive);
+		assert!(items[1].disabled && !items[1].checked);
+		assert!(ContextMenu::read_items(r#"{"items":[]}"#).is_none());
+		assert!(ContextMenu::read_items("[").is_none());
 	}
 }

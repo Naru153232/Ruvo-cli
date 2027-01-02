@@ -27,8 +27,10 @@ pub struct Request {
 	/// 配布しない対応表と照合用の一覧の置き場所。
 	pub symbols: Option<PathBuf>,
 	pub config: Config,
-	/// ストア向けに作るときの署名の指定。
+	/// ストア向けと iOS の実機向けに作るときの署名の指定。
 	pub release: Option<Release>,
+	/// Android の実機に入れるときの、端末の CPU。
+	pub device_abi: Option<ruvo_android_package::Abi>,
 }
 
 impl Request {
@@ -62,7 +64,7 @@ impl Request {
 			.clone()
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
 		// 素材の指定の誤りは、時間のかかる処理の前に知らせる。
-		let branding = Branding::resolve(&root, &self.config)?;
+		let branding = Branding::resolve(&root, &self.config, platform)?;
 		let desktop = DesktopSigning::resolve(platform, &self.config)?;
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
@@ -96,9 +98,10 @@ impl Request {
 				self.config.identifier(platform)
 			);
 		}
-		let driver = match &self.release {
-			Some(release) => platform.release_driver(release)?,
-			None => platform.driver(None)?,
+		let driver = match (&self.release, self.device_abi) {
+			(Some(release), _) => platform.release_driver(release)?,
+			(None, Some(abi)) => platform.device_driver(abi)?,
+			(None, None) => platform.driver(None)?,
 		};
 		let artifact = match cache::prepare(
 			home,
@@ -344,6 +347,43 @@ pub fn check_release_format(platform: Platform, format: &str) -> Result<()> {
 	Ok(())
 }
 
+/// テストで共通の配布データを渡す。借りている設定は検査が終わるまでここで保持する。
+#[cfg(test)]
+pub(crate) fn with_test_app<T>(name: &str, inspect: impl FnOnce(CompiledApp<'_>) -> T) -> T {
+	let app = CompiledApp {
+		js: String::new(),
+		minify: true,
+		debug: false,
+		notifications: false,
+		location: false,
+		camera: false,
+		network: false,
+		clipboard: false,
+		biometrics: false,
+		audio: false,
+		video: false,
+		native: Default::default(),
+		code: None,
+		info_plist: &Default::default(),
+		allow_http: false,
+		messages: &Default::default(),
+		widgets: &[],
+		uses_permissions: &[],
+		web: &Default::default(),
+		build_number: 1,
+		orientation: None,
+		meta_data: &Default::default(),
+		resources: Vec::new(),
+		name,
+		version: "1.0.0",
+		identifier: "com.example.app",
+		links: &[],
+		branding: Default::default(),
+	};
+
+	inspect(app)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -360,38 +400,9 @@ mod tests {
 	/// タイトルや属性の途中に記号があっても別の要素を作らない。
 	#[test]
 	fn name_is_plain_text() {
-		let app = CompiledApp {
-			js: String::new(),
-			minify: true,
-			debug: false,
-			notifications: false,
-			location: false,
-			camera: false,
-			network: false,
-			clipboard: false,
-			biometrics: false,
-			audio: false,
-			video: false,
-			native: Default::default(),
-			code: None,
-			info_plist: &Default::default(),
-			allow_http: false,
-			messages: &Default::default(),
-			widgets: &[],
-			uses_permissions: &[],
-			web: &Default::default(),
-			build_number: 1,
-			orientation: None,
-			meta_data: &Default::default(),
-			resources: Vec::new(),
-			name: "A & B <名前> \"' ",
-			version: "1.0.0",
-			identifier: "com.example.app",
-			links: &[],
-			branding: Default::default(),
-		};
-
-		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
+		with_test_app("A & B <名前> \"' ", |app| {
+			assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
+		});
 	}
 
 	/// 一つでもユーザーによる編集があれば、他の出力も残す。対象を絞ることもできる。

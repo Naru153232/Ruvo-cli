@@ -5,7 +5,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Component, ElementHandle, ElementProps, KeyEvent, LayoutEvent, ScrollEvent, VNode,
 } from "ruvo/jsx-runtime";
-import { ScrollView } from "ruvo/layout";
+import { ScrollView, withoutTabScroll } from "ruvo/layout";
 import { nativeControl } from "ruvo/native-control";
 import type { NativeChoice } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
@@ -76,6 +76,12 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 	};
 	const settle = (): void => {
 		stop();
+
+		// 指定済みの行への移動が完了した通知では、同じ行への移動を予約しない。
+		if (found >= 0 && top.current === index * row) {
+			return;
+		}
+
 		timer.current = clock.setTimeout(() => {
 			timer.current = undefined;
 			latest.current(Math.round(top.current / measured.current));
@@ -85,6 +91,8 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 
 	useEffect(() => stop, []);
 	useEffect(() => {
+		// 待ち時間にアプリが別の行を選んだら、古い停止位置を送り返さない。
+		stop();
 		list.current?.scrollTo({ y: index * row, animated: true });
 	}, [index, items.length, turn, row]);
 
@@ -94,6 +102,12 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		disabled: disabled === true,
 	}, (event) => {
 		if (event.value !== undefined) {
+			// OS の輪に操作が戻ったら、代替表示の保留中の選択を取り消す。
+			if (timer.current !== undefined) {
+				stop();
+				setTurn((count) => count + 1);
+			}
+
 			choose(event.value);
 		}
 	});
@@ -128,7 +142,7 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		}
 	};
 
-	return jsx("view", {
+	return withoutTabScroll(jsx("view", {
 		role: "spinbutton",
 		"aria-valuenow": index,
 		"aria-valuetext": items[found]?.label,
@@ -182,7 +196,7 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 				],
 			}),
 		],
-	});
+	}));
 };
 
 withParts(WheelPicker, {

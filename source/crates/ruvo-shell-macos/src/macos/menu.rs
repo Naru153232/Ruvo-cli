@@ -81,9 +81,8 @@ impl HostView {
 		let Some(bar) = NSApplication::sharedApplication(mtm).mainMenu() else {
 			return;
 		};
-		let mut holders = self.ivars().menus.borrow_mut();
 
-		for holder in holders.drain(..) {
+		for holder in self.ivars().menus.take() {
 			bar.removeItem(&holder);
 		}
 
@@ -100,7 +99,7 @@ impl HostView {
 				bar.insertItem_atIndex(&holder, bar.numberOfItems() - 1);
 			}
 
-			holders.push(holder);
+			self.ivars().menus.borrow_mut().push(holder);
 		}
 	}
 

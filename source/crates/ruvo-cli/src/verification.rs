@@ -7,7 +7,7 @@ use std::process::Command;
 use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
-use ruvo_compiler::{Compiler, UpdateSet};
+use ruvo_compiler::UpdateSet;
 use ruvo_protocol::ServerMessage;
 use serde_json::json;
 
@@ -268,12 +268,9 @@ impl Project {
 
 	/// 実ファイルを書き換えずに、型検査を除いた全変換と再変換を繰り返して測る。
 	pub fn benchmark(&self, source: &Path, iterations: u32, json: bool) -> Result<()> {
-		self.checked(source)?;
 		let root = self.root.canonicalize()?;
 		let file = self.entry()?;
-		let mut compiler = Compiler::new(&root, &file);
-
-		compiler.build_all()?;
+		let mut compiler = project::benchmark_compiler(&root, source, &file)?;
 		let entry = [root.join(&file)];
 		let mut reports = Vec::new();
 

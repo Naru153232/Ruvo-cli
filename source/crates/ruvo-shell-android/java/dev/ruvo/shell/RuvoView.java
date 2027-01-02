@@ -12,19 +12,11 @@
 package dev.ruvo.shell;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Vibrator;
-import android.os.VibratorManager;
 import android.util.SparseArray;
 import android.view.Choreographer;
-import android.view.HapticFeedbackConstants;
-import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
@@ -125,6 +117,7 @@ final class RuvoView extends SurfaceView
 		int TOO_LARGE = 5;
 		int CORRUPT = 6;
 		int IO = 7;
+		int INVALID = 8;
 
 		/** 依頼と結果の種類。 */
 		int HTTP = 0;
@@ -213,37 +206,20 @@ final class RuvoView extends SurfaceView
 
 	private final StatusListener listener;
 	private final ScreenListener screen;
-	private final Keyboard keyboard;
+	private final ViewInput input;
+	private final ViewFrames frames;
+	private final ViewServices services;
 	private final Notifications notifications;
 	private final Positioning positioning;
 	private final Camera camera;
 	private final Widgets widgets;
-	/** 通信、機密情報、生体認証、共有の順。使わないものは null。 */
-	private final Service[] services;
-	/** センサーと端末の状態。使わないアプリでは null。 */
-	private final Service device;
-	/** 写真の選択と保存。使わないアプリでは null。 */
-	private final Service photos;
-	/** バックグラウンドの予約。使わないアプリでは null。 */
-	private final Service background;
-	/** 連絡先とカレンダー。使わないアプリでは null。 */
-	private final Service contacts;
-	private final Service calendar;
-	/** Web のページと PDF の表示。使わない配布版では空。 */
-	private final Service[] pages;
+
 	private final Media media;
 	private final Overlays overlays;
 	private final SystemControls controls;
 	private final SystemDialogs dialogs;
-	private final Accessibility accessibility;
 	private final FoldObserver fold;
-	private final SelectionHandles selection = new SelectionHandles(this);
-
-	/** 最後に触れたのが、マウスではなく指かペンか。 */
-	private boolean touched;
 	private final Handler handler = new Handler(Looper.getMainLooper());
-	private final Runnable wake = this::onWake;
-	private final int[] output = new int[Native.OUTPUT_SIZE];
 
 	/** ホストの番号。大きさが決まるまでと、終了した後は 0。 */
 	private long host;
@@ -259,49 +235,23 @@ final class RuvoView extends SurfaceView
 
 	private int lifecycle = Native.INACTIVE;
 	private WindowInsets insets;
-	private boolean frameScheduled;
-	private boolean flushing;
-	private boolean hasSurface;
-
-	/** 描画面を作り直すために、隠している。 */
-	private boolean recreating;
-
-	/** 濁点のように次の文字と組み合わさるキーの状態。 */
-	private final DeadKeys deadKeys = new DeadKeys(KeyCharacterMap::getDeadChar);
 
 	/** 描画面と、説明やウィンドウの設定を受け持つ相手を用意する。 */
 	RuvoView(Activity context, StatusListener listener, ScreenListener screen) {
 		super(context);
 		this.listener = listener;
 		this.screen = screen;
-		keyboard = new Keyboard(this);
+		input = new ViewInput(this);
 		notifications = DeviceFeatures.notifications(this, context, handler);
 		camera = DeviceFeatures.camera(this, context, handler);
 		positioning = DeviceFeatures.location(this, context, handler);
 		widgets = DeviceFeatures.widgets(context);
-		services = new Service[] {
-			DeviceFeatures.network(this, context, handler),
-			DeviceFeatures.secrets(this, context, handler),
-			DeviceFeatures.biometrics(this, context, handler),
-			DeviceFeatures.share(this, context, handler),
-			DeviceFeatures.picker(this, context, handler),
-			DeviceFeatures.clipboardData(this, context, handler),
-			DeviceFeatures.appNative(this, context, handler),
-		};
-		device = DeviceFeatures.device(this, context, handler);
-		photos = DeviceFeatures.photos(this, context, handler);
-		background = DeviceFeatures.background(this, context, handler);
-		contacts = DeviceFeatures.contacts(this, context, handler);
-		calendar = DeviceFeatures.calendar(this, context, handler);
-		pages = java.util.stream.Stream.of(
-				DeviceFeatures.webView(this, context, handler),
-				DeviceFeatures.pdf(this, context, handler))
-				.filter(java.util.Objects::nonNull).toArray(Service[]::new);
+		services = new ViewServices(this, context, handler, () -> finished);
 		media = DeviceFeatures.media(this, context, handler);
 		overlays = media == null ? null : DeviceFeatures.overlays(this, context, media);
 		controls = new SystemControls(this);
 		dialogs = new SystemDialogs(this, handler);
-		accessibility = new Accessibility(this);
+		frames = new ViewFrames(this, handler, listener, input, controls);
 		fold = new FoldObserver(context, handler, this::updateMetrics);
 		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
 		setFocusable(true);
@@ -320,9 +270,7 @@ final class RuvoView extends SurfaceView
 	void setLifecycle(int state) {
 		lifecycle = state;
 
-		if (device != null) {
-			device.setHidden(state == Native.BACKGROUND);
-		}
+		services.setHidden(state == Native.BACKGROUND);
 
 		// ホストを作る前に呼ぶと、別のスレッドで進めている共有ライブラリの読み込みを待ってしまう。
 		if (host != 0) {
@@ -392,39 +340,10 @@ final class RuvoView extends SurfaceView
 		dialogs.closeAll();
 		fold.close();
 
-		if (photos != null) {
-			photos.close();
-		}
-
-		if (device != null) {
-			device.close();
-		}
-
-		if (background != null) {
-			background.close();
-		}
-
-		if (contacts != null) {
-			contacts.close();
-		}
-
-		if (calendar != null) {
-			calendar.close();
-		}
-
-		for (Service page : pages) {
-			page.close();
-		}
-
-		for (Service service : services) {
-			if (service != null) {
-				service.close();
-			}
-		}
-
-		selection.hide();
+		services.close();
+		input.close();
 		handler.removeCallbacksAndMessages(null);
-		Choreographer.getInstance().removeFrameCallback(this);
+		frames.cancelFrame();
 		Native.destroy(host);
 		host = 0;
 	}
@@ -458,9 +377,7 @@ final class RuvoView extends SurfaceView
 
 		Native.lifecycle(host, lifecycle);
 
-		if (hasSurface) {
-			Native.surface(host, getHolder().getSurface());
-		}
+		frames.attach();
 
 		if (pendingLink != null) {
 			Native.openLink(host, pendingLink);
@@ -476,100 +393,24 @@ final class RuvoView extends SurfaceView
 		flush();
 	}
 
-	/**
-	 * Rust 側の依頼を反映する。
-	 *
-	 * IME への通知は同期で問い合わせを返すことがある。その中で再び呼ばれたら、外側が続きを行う。
-	 */
+	/** Rust 側の依頼を反映する。IME からの再入は描画担当がまとめる。 */
 	void flush() {
-		if (host == 0 || flushing || keyboard.isBatching()) {
-			return;
+		// 入力窓口を作っている途中の問い合わせでは、描画の準備も終わっていない。
+		if (host != 0) {
+			frames.flush();
 		}
-
-		flushing = true;
-
-		try {
-			do {
-				Native.takeOutput(host, output);
-				apply(output[Native.OUT_FLAGS]);
-				// 描画の依頼は描くまで残るので、繰り返す理由にしない。
-			} while (host != 0 && (output[Native.OUT_FLAGS] & ~Native.FRAME) != 0);
-		} finally {
-			flushing = false;
-		}
-	}
-
-	/** 1回分の依頼を反映する。 */
-	private void apply(int flags) {
-		if ((flags & Native.FRAME) != 0 && !frameScheduled) {
-			frameScheduled = true;
-			Choreographer.getInstance().postFrameCallback(this);
-		}
-
-		if ((flags & Native.WAKE) != 0) {
-			handler.removeCallbacks(wake);
-			int delay = output[Native.OUT_WAKE_DELAY];
-
-			if (delay >= 0) {
-				handler.postDelayed(wake, delay);
-			}
-		}
-
-		if ((flags & Native.STATUS) != 0) {
-			listener.onStatus(Native.status(host));
-		}
-
-		if ((flags & Native.RECREATE_SURFACE) != 0) {
-			recreateSurface();
-		}
-
-		if ((flags & Native.TEXT_SELECTION) != 0) {
-			selection.update(touched);
-		}
-
-		keyboard.apply(flags, output);
-	}
-
-	/** 描画面を作り直す。隠すと OS が捨てるので、捨てられてから出し直す。 */
-	private void recreateSurface() {
-		if (hasSurface) {
-			recreating = true;
-			setVisibility(INVISIBLE);
-		}
-	}
-
-	/** 作り直すために隠した画面を出し直す。隠すと外れるフォーカスも戻す。 */
-	private void showAgain() {
-		setVisibility(VISIBLE);
-		requestFocus();
-	}
-
-	/** 頼まれていた時刻になった。 */
-	private void onWake() {
-		Native.wake(host);
-		flush();
 	}
 
 	/** 画面更新に合わせて1回描く。続きが必要なら、描いた後の依頼で再び予約される。 */
 	@Override
 	public void doFrame(long frameTimeNanos) {
-		frameScheduled = false;
-		Native.draw(host);
-		controls.apply();
-		accessibility.afterDraw();
-		flush();
+		frames.draw();
 	}
 
 	/** 描画面ができた。 */
 	@Override
 	public void surfaceCreated(SurfaceHolder holder) {
-		hasSurface = true;
-
-		if (host != 0) {
-			Native.surface(host, holder.getSurface());
-		}
-
-		flush();
+		frames.surfaceCreated(holder);
 	}
 
 	/** 描画面の大きさが変わった。画素の大きさは描くときに合わせる。 */
@@ -582,30 +423,13 @@ final class RuvoView extends SurfaceView
 	@Override
 	public void surfaceRedrawNeeded(SurfaceHolder holder) {
 		updateMetrics();
-
-		// ここで描くので、予約してある同じ内容の描画はやめる。続きが要れば flush が予約し直す。
-		if (frameScheduled) {
-			frameScheduled = false;
-			Choreographer.getInstance().removeFrameCallback(this);
-		}
-
-		Native.draw(host);
-		controls.apply();
-		accessibility.afterDraw();
-		flush();
+		frames.redrawNow();
 	}
 
 	/** 描画面がなくなる。戻った後は触れてはならないので、すぐに手放す。 */
 	@Override
 	public void surfaceDestroyed(SurfaceHolder holder) {
-		hasSurface = false;
-		Native.surface(host, null);
-		flush();
-
-		if (recreating) {
-			recreating = false;
-			handler.post(this::showAgain);
-		}
+		frames.surfaceDestroyed();
 	}
 
 	/** 大きさが変わった。 */
@@ -645,16 +469,7 @@ final class RuvoView extends SurfaceView
 	/** 指とペン、押している間のマウスの操作。 */
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		int action = event.getActionMasked();
-
-		if (action == MotionEvent.ACTION_DOWN) {
-			requestFocus();
-			touched = event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE;
-			selection.setPressing(true);
-		}
-
-		forwardTouch(event);
-		return true;
+		return input.touch(event);
 	}
 
 	/**
@@ -663,131 +478,75 @@ final class RuvoView extends SurfaceView
 	 * 部品で文字を入力していても、スクロールでは入力先を動かさない。
 	 */
 	boolean takeTouch(MotionEvent start, MotionEvent now) {
-		if (!MotionReader.takeControl(host, this, start, now)) {
-			return false;
-		}
-
-		touched = true;
-		selection.setPressing(true);
-		MotionReader.send(host, this, start);
-		forwardTouch(now);
-		return true;
+		return input.takeTouch(start, now);
 	}
 
 	/** 取り上げた指の続きを伝える。 */
 	void forwardTouch(MotionEvent event) {
-		int action = event.getActionMasked();
-
-		MotionReader.send(host, this, event);
-		flush();
-
-		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-			selection.setPressing(false);
-		}
+		input.forwardTouch(event);
 	}
 
 	/** Android に通常の View と同じ方法で、共通 Engine の要素を公開する。 */
 	@Override
 	public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
-		return accessibility;
+		return input == null ? null : input.accessibility;
 	}
 
 	/** マウスのホバー。タッチ探索を利用中は、指の下の要素を読み上げる。 */
 	@Override
 	public boolean onHoverEvent(MotionEvent event) {
-		if (accessibility != null && accessibility.explore(event)) {
-			return true;
-		}
-
-		MotionReader.send(host, this, event);
-		flush();
-		return true;
+		return input == null ? super.onHoverEvent(event) : input.hover(event);
 	}
 
 	/** マウスのボタンとホイール。 */
 	@Override
 	public boolean onGenericMotionEvent(MotionEvent event) {
-		boolean used;
-
 		switch (event.getActionMasked()) {
 			case MotionEvent.ACTION_SCROLL:
-				used = MotionReader.scroll(host, this, event);
-				break;
+				return input.scroll(event);
 			case MotionEvent.ACTION_BUTTON_PRESS:
 			case MotionEvent.ACTION_BUTTON_RELEASE:
-				MotionReader.send(host, this, event);
-				used = true;
-				break;
+				return input.mouseButton(event);
 			default:
 				return super.onGenericMotionEvent(event);
 		}
-
-		flush();
-		return used;
 	}
 
 	/** キーが押された。 */
 	@Override
 	public boolean onKeyDown(int keyCode, KeyEvent event) {
-		return key(keyCode, event, true) || super.onKeyDown(keyCode, event);
+		return input.key(keyCode, event, true) || super.onKeyDown(keyCode, event);
 	}
 
 	/** キーが離された。 */
 	@Override
 	public boolean onKeyUp(int keyCode, KeyEvent event) {
-		return key(keyCode, event, false) || super.onKeyUp(keyCode, event);
-	}
-
-	/** キーを伝え、使われたかを返す。 */
-	private boolean key(int keyCode, KeyEvent event, boolean down) {
-		int unicode = event.getUnicodeChar();
-
-		if ((unicode & KeyCharacterMap.COMBINING_ACCENT) != 0) {
-			if (down) {
-				deadKeys.press(unicode & KeyCharacterMap.COMBINING_ACCENT_MASK);
-			}
-
-			return true;
-		}
-
-		unicode = deadKeys.apply(keyCode, unicode, down);
-
-		boolean used =
-				Native.key(
-						host,
-						keyCode,
-						unicode,
-						event.getMetaState(),
-						down,
-						event.getRepeatCount());
-
-		flush();
-		return used;
+		return input.key(keyCode, event, false) || super.onKeyUp(keyCode, event);
 	}
 
 	/** 編集中の欄がある間だけ、文字の入力先になる。 */
 	@Override
 	public boolean onCheckIsTextEditor() {
-		return keyboard.isEditing();
+		return input.keyboard.isEditing();
 	}
 
 	/** IME の接続を作る。 */
 	@Override
 	public InputConnection onCreateInputConnection(EditorInfo info) {
-		return keyboard.connect(info);
+		return input.keyboard.connect(info);
 	}
 
 	/** 編集中の欄を自動入力に公開する。 */
 	@Override
 	public void onProvideAutofillVirtualStructure(ViewStructure structure, int flags) {
 		super.onProvideAutofillVirtualStructure(structure, flags);
-		keyboard.autofill().describe(structure);
+		input.keyboard.autofill().describe(structure);
 	}
 
 	/** 自動入力で選ばれた値を受け取る。 */
 	@Override
 	public void autofill(SparseArray<AutofillValue> values) {
-		keyboard.autofill().fill(values);
+		input.keyboard.autofill().fill(values);
 	}
 
 	/** 開発サーバーから届いたものを、UI スレッドで処理する。 */
@@ -800,6 +559,18 @@ final class RuvoView extends SurfaceView
 				});
 	}
 
+	/** 起動時に JS 用のメモリ上限を決めるための値を返す。 */
+	@Override
+	public int memoryClass() {
+		return ViewDevice.memoryClass(getContext());
+	}
+
+	/** JS が止まった後の起動し直しに使う。 */
+	@Override
+	public byte[] applicationScript() {
+		return AppSource.script(getContext());
+	}
+
 	/** OS がこのアプリだけに割り当てた保存先を返す。 */
 	@Override
 	public String storageDirectory() {
@@ -809,73 +580,25 @@ final class RuvoView extends SurfaceView
 	/** クリップボードの文字列を返す。 */
 	@Override
 	public String readClipboard() {
-		ClipData clip = clipboard().getPrimaryClip();
-
-		if (clip == null || clip.getItemCount() == 0) {
-			return null;
-		}
-
-		CharSequence text = clip.getItemAt(0).coerceToText(getContext());
-
-		return text == null ? null : text.toString();
+		return ViewDevice.readClipboard(getContext());
 	}
 
 	/** 書き込みの窓口と触覚のハードウェアがあるかを調べる。 */
 	@Override
-	@SuppressWarnings("deprecation")
 	public int deviceSupport() {
-		int flags = clipboard() != null ? 1 : 0;
-
-		if (!DeviceFeatures.HAPTICS) {
-			return flags;
-		}
-
-		Vibrator vibrator;
-
-		if (Build.VERSION.SDK_INT >= 31) {
-			VibratorManager manager = getContext().getSystemService(VibratorManager.class);
-
-			vibrator = manager == null ? null : manager.getDefaultVibrator();
-		} else {
-			vibrator = getContext().getSystemService(Vibrator.class);
-		}
-
-		if (vibrator != null && vibrator.hasVibrator()) {
-			flags |= 2;
-		}
-
-		return flags;
+		return ViewDevice.deviceSupport(getContext());
 	}
 
 	/** 検査済みの URL を開くアプリを起動する。開くアプリがなければ false。 */
 	@Override
 	public boolean openUrl(String url) {
-		try {
-			Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
-
-			intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-			getContext().startActivity(intent);
-			return true;
-		} catch (RuntimeException failure) {
-			return false;
-		}
+		return ViewDevice.openUrl(getContext(), url);
 	}
 
 	/** クリップボードへ文字列を書く。テキストをログに送らない。 */
 	@Override
 	public boolean writeClipboard(String text) {
-		ClipboardManager manager = clipboard();
-
-		if (manager == null) {
-			return false;
-		}
-
-		try {
-			manager.setPrimaryClip(ClipData.newPlainText("Ruvo", text));
-			return true;
-		} catch (SecurityException denied) {
-			return false;
-		}
+		return ViewDevice.writeClipboard(getContext(), text);
 	}
 
 	/** 許可画面から戻った直後も、前面で操作できるようになるまで測位しない。 */
@@ -937,61 +660,13 @@ final class RuvoView extends SurfaceView
 	/** 使える種類をビットで返す。1 は通信、2 は機密情報、4 は生体認証、8 は共有、16 はファイルの選択、32 はクリップボード。 */
 	@Override
 	public int serviceSupport() {
-		int flags = 0;
-
-		for (int index = 0; index < services.length; index++) {
-			if (services[index] != null && !finished && services[index].available()) {
-				flags |= 1 << index;
-			}
-		}
-
-		return flags;
+		return services.serviceSupport();
 	}
 
-	/** アプリのネイティブコードを含まなければ、空の一覧を返す。 */
+	/** アプリとホストが提供するすべてのネイティブ機能の名前を返す。 */
 	@Override
 	public String nativeModules() {
-		Service code = services[services.length - 1];
-
-		String names = code == null || finished ? "[]" : code.modules();
-
-		if (finished) {
-			return names;
-		}
-
-		java.util.List<String> own = new java.util.ArrayList<>();
-
-		if (device != null) {
-			own.add("\"motion\",\"system\"");
-		}
-
-		if (background != null && background.available()) {
-			own.add("\"background\"");
-		}
-
-		if (photos != null) {
-			own.add("\"photos\"");
-		}
-
-		if (contacts != null) {
-			own.add("\"contacts\"");
-		}
-
-		if (calendar != null) {
-			own.add("\"calendar\"");
-		}
-
-		for (Service page : pages) {
-			own.add("\"" + page.modules() + "\"");
-		}
-
-		if (own.isEmpty()) {
-			return names;
-		}
-
-		String list = String.join(",", own);
-
-		return names.length() <= 2 ? "[" + list + "]" : "[" + list + "," + names.substring(1);
+		return services.nativeModules();
 	}
 
 	/** アプリのネイティブコードが続けて送る値を Engine に渡す。終了した後の値は捨てる。 */
@@ -1007,101 +682,18 @@ final class RuvoView extends SurfaceView
 	/** 種類ごとの窓口に渡す。内容は記録しない。 */
 	@Override
 	public boolean startService(int kind, long token, String request) {
-		boolean own = kind == services.length - 1
-				&& (device != null || background != null || photos != null
-						|| contacts != null || calendar != null || pages.length > 0);
-
-		if (kind < 0 || kind >= services.length || (services[kind] == null && !own) || finished) {
-			return false;
-		}
-
-		try {
-			org.json.JSONObject body = new org.json.JSONObject(request);
-
-			// 端末の状態とバックグラウンドは、アプリのコードより先にホストの窓口が受ける。
-			if (kind == services.length - 1) {
-				String module = body.optString("module");
-
-				if (device != null && Service.ownsDevice(module)) {
-					return device.start(token, body);
-				}
-
-				if (background != null && "background".equals(module)) {
-					return background.start(token, body);
-				}
-
-				if (photos != null && "photos".equals(module)) {
-					return photos.start(token, body);
-				}
-
-				if (contacts != null && "contacts".equals(module)) {
-					return contacts.start(token, body);
-				}
-
-				if (calendar != null && "calendar".equals(module)) {
-					return calendar.start(token, body);
-				}
-
-				for (Service page : pages) {
-					if (page.modules().equals(module)) {
-						return page.start(token, body);
-					}
-				}
-			}
-
-			if (services[kind] == null) {
-				return false;
-			}
-
-			return services[kind].start(token, body);
-		} catch (org.json.JSONException invalid) {
-			return false;
-		}
+		return services.startService(kind, token, request);
 	}
 
 	/** 番号は全種類で重ならないので、すべての窓口に取り消しを伝える。 */
 	@Override
 	public void cancelService(long token) {
-		if (photos != null) {
-			photos.cancel(token);
-		}
-
-		if (contacts != null) {
-			contacts.cancel(token);
-		}
-
-		if (calendar != null) {
-			calendar.cancel(token);
-		}
-
-		for (Service page : pages) {
-			page.cancel(token);
-		}
-
-		for (Service service : services) {
-			if (service != null) {
-				service.cancel(token);
-			}
-		}
+		services.cancelService(token);
 	}
 
 	/** 開いた画面の閉じた通知を、依頼した窓口に渡す。 */
 	boolean serviceScreenClosed(int request, int result, android.content.Intent data) {
-		if (photos != null && !finished && photos.receive(request, result, data)) {
-			return true;
-		}
-
-		if (contacts != null && !finished && contacts.receive(request, result, data)) {
-			return true;
-		}
-
-		for (Service service : services) {
-			if (service != null && !finished && service.receive(request, result, data)) {
-				return true;
-			}
-		}
-
-		return false;
+		return services.serviceScreenClosed(request, result, data);
 	}
 
 	/** 結果を UI スレッドで Engine に渡す。終了した後の結果は捨てる。 */
@@ -1149,8 +741,7 @@ final class RuvoView extends SurfaceView
 			return false;
 		}
 
-		if ((contacts != null && contacts.permissionResult(code))
-				|| (calendar != null && calendar.permissionResult(code))) {
+		if (services.permissionResult(code)) {
 			return true;
 		}
 
@@ -1181,28 +772,13 @@ final class RuvoView extends SurfaceView
 		}
 	}
 
-	/** 動画の表示を置き換える。View の変更は、Engine の処理が終わってから行う。 */
+	/** ネイティブ部品の一覧を置き換える。View の変更は、Engine の処理が終わってから行う。 */
 	@Override
 	public void setNativeViews(String json) {
-		Service code = services[services.length - 1];
-
-		if (code != null || pages.length > 0) {
-			handler.post(() -> {
-				if (finished) {
-					return;
-				}
-
-				if (code != null) {
-					code.views(json);
-				}
-
-				for (Service page : pages) {
-					page.views(json);
-				}
-			});
-		}
+		services.setNativeViews(json);
 	}
 
+	/** 動画の表示を Engine の処理が終わってから反映する。 */
 	@Override
 	public void setOverlays(double[] values) {
 		if (overlays != null) {
@@ -1276,7 +852,7 @@ final class RuvoView extends SurfaceView
 		flush();
 
 		if (!focused && isFocused()) {
-			keyboard.leave();
+			input.keyboard.leave();
 		}
 	}
 
@@ -1328,37 +904,12 @@ final class RuvoView extends SurfaceView
 	/** システムとビューの触覚設定に従う。強制するフラグや直接の振動制御は使わない。 */
 	@Override
 	public boolean impact(int style) {
-		if (!DeviceFeatures.HAPTICS) {
-			return false;
-		}
-
-		int kind;
-
-		switch (style) {
-			case 0: kind = HapticFeedbackConstants.CLOCK_TICK; break;
-			case 1: kind = HapticFeedbackConstants.VIRTUAL_KEY; break;
-			case 2: kind = HapticFeedbackConstants.LONG_PRESS; break;
-			case 3: kind = HapticFeedbackConstants.CLOCK_TICK; break;
-			// 結果を表す定数は Android 11 以降にある。古い端末では近いもので代える。
-			case 4: kind = android.os.Build.VERSION.SDK_INT >= 30
-					? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY; break;
-			case 5: kind = HapticFeedbackConstants.LONG_PRESS; break;
-			case 6: kind = android.os.Build.VERSION.SDK_INT >= 30
-					? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS; break;
-			default: return false;
-		}
-
-		return isHapticFeedbackEnabled() && performHapticFeedback(kind);
+		return ViewDevice.impact(this, style);
 	}
 
 	/** 画像を読む。 */
 	@Override
-	public byte[] decodeImage(byte[] data, int[] size) {
-		return ImageReader.read(data, size);
-	}
-
-	/** クリップボードの窓口を返す。 */
-	private ClipboardManager clipboard() {
-		return (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+	public byte[] decodeImage(byte[] data, int[] size, int max) {
+		return ImageReader.read(data, size, max);
 	}
 }

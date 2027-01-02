@@ -82,7 +82,7 @@ export default function App(): JSXElement {
 | `SplashView` | `visible` `animation` `exit` `duration` `onDismiss` (動きは `Animated` と同じ名前)。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
 | `List` | `data` `renderItem` `keyExtractor` `ListHeaderComponent` `ItemSeparatorComponent` `numColumns` |
-| `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧） |
+| `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧。`height` と `itemSize` は省ける。高さは CSS の class か `flex: 1`、行の大きさは中身の CSS） |
 | `SectionList` | `sections={[{ title, data }]}` `renderItem` `renderSectionHeader` |
 | `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`）。OS の部品があればそれで表示し、`native={false}` で Ruvo が描く（`Slider` `Progress` `Select` `DatePicker` なども同じ） |
 | `SegmentedControl` `Stepper` `PageControl` | `options` `value` / `value` `min` `max` `step` / `count` `index`、`onChange(next)` |
@@ -100,7 +100,7 @@ export default function App(): JSXElement {
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
 | `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く。iOS と Android の長押しは要素のプレビューを浮かせる (iOS は OS のメニュー。`preview` で中身を変更、`false` でプレビューなし)。dropdown と `MenuButton` の位置は `placement` (既定 `auto`) |
 | `SwipeActions` | `leading` `trailing`（`[{ label, onPress, color, destructive }]`） `fullSwipe`。一覧の行を包む |
-| `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label` |
+| `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label`。`Popover` はガラスでも指す要素へしっぽを向ける |
 | `Pager` | `index` `onChange(next)` `indicator`（子が 1 ページずつ） |
 | `Avatar` `Badge` `Chip` `Card` | `name` `src` `size` / `value` `max` / `label` `selected` `onRemove` / 影の付いた枠 |
 | `Accordion` `FloatingButton` `SearchBar` | `title` `open` `defaultOpen` / `label` `icon` `position` / `value` `onChange(next)` `onSearch` `onCancel` `native` |
@@ -113,7 +113,7 @@ export default function App(): JSXElement {
 | `DataTable` | `columns`（`{ key, title, width, align, sortable, render }`） `data` `keyExtractor` `sort` `onSortChange` `selected` `onSelectionChange` |
 | `SplitView` | `sidebar` `content` `detail` `inspector` `column` `onColumnChange` `resizable`（広い画面は並べ、狭い画面は1欄） |
 | `ViewThatFits` `TimelineView` | 入る最初の子を表示 / `interval` と `children={(date) => …}` |
-| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` `height`（件数が多いとき） |
+| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` `height`（省くと CSS で決まる高さを使う） |
 | `Chart` | `type="bar" \| "line" \| "area" \| "point" \| "pie"` `labels` `series={[{ name, values }]}` `height` `formatValue` |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
 | `Suspense` | `fallback={…}`（子の読み込みを待つ） |
@@ -135,10 +135,10 @@ export default function App(): JSXElement {
 | `lazy(() => import("./X"))` | 遅延読み込みの部品。`preload()`。`Suspense` で囲む。ファイルの直下で作る |
 | `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `setValues` `setError` `touched` `field(name)` `submit` |
 | `createI18n` `localeDirection` `createTheme` | 多言語(複数形、`i18n.direction`、言語のタグから書く向きを返す `localeDirection(locale)`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |
-| `showToast` `alertDialog` `confirmDialog` `promptDialog` | 通知（`position`）、確認（`cancelable` `destructive`）、文字の入力 |
+| `showToast` `alertDialog` `confirmDialog` `promptDialog` | 通知（`position` `glass`、iOS はガラスが既定）、確認（`cancelable` `destructive`）、文字の入力 |
 | `Alert.alert(題名, 本文, ボタン)` `ActionSheet.show({ actions })` | OS の警告と操作の一覧。`ActionSheet` は選んだ番号か `null` を返す |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
-| `Animated` | `visible` `animation="fade" \| "fade_from_bottom" など \| "slide_from_right" など \| "zoom" \| "pop" \| "flip"` `exit` `effect="pulse" \| "blink" \| "bounce" \| "shake" \| "swing" \| "spin"` `duration` `delay` `repeat` `onDismiss`。[使い方](use/animation.md) |
+| `Animated` | `visible` `animation="fade" \| "fade_from_bottom" など \| "slide_from_right" など \| "zoom" \| "pop" \| "flip"` `exit` `effect="pulse" \| "blink" \| "bounce" \| "shake" \| "swing" \| "spin"` `duration` `delay` `repeat` `onDismiss`。[使い方](use/animation.md)。部品の動きは CSS で変える（`.ruvo-menu-panel` などに `animation` `transition`、消える側は `.ruvo-leaving` を足して別に書く。`none` で無効。OS が描くものは `native={false}`） |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
 | `OS` `Platform` | `Platform.os === OS.IOS`、`Platform.isMobile` / `isDesktop`、`Platform.select({ [OS.MacOS]: a, mobile: b, default: c })` |
 
@@ -211,6 +211,8 @@ export default function App() {
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
+つないだ実機に直接入れて開く（サーバー不要、`docs/use/device-install.md`）: `ruvo build ios --install` / `ruvo build android --install`。
+
 ストアに提出するファイルは次のコマンドで作る（`docs/use/release.md`）。
 
 ```sh
@@ -225,7 +227,7 @@ ruvo build ios --release --submit   # 署名は自動。ストアへ送る (andr
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 
-- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。サーバーなしで API キーを使う場合は、`.env` に値を書き、設定を足さずに `import { OPENAI_API_KEY } from "ruvo/env"` か `import.meta.env.OPENAI_API_KEY` で読める（配布物から取り出せるので、利用者にそう伝え、DB のパスワードや管理用の鍵は入れない）。
+- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、`ruvo.config.ts` の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` か `ruvo/env` から読む。未登録の名前は使えない。互換用の `secretEnv` に登録した値も配布物から読める。機密情報はサーバーに置く。
 
 ## 確認
 

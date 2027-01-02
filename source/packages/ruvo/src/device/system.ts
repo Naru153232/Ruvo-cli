@@ -93,7 +93,8 @@ function appIcon(): DeviceTask<AppIconState> {
 		});
 	}
 
-	const source = callNative<AppIconState>("system", "appIcon");
+	// Android の DeviceEvents は、引数がなくても JSON オブジェクトを受け取る。
+	const source = callNative<AppIconState>("system", "appIcon", {});
 	// macOS などは、この手続きを持たない。
 	const result = source.catch((error) => {
 		if (error instanceof DeviceError && (error.code === "unavailable" || error.code === "invalid")) {
@@ -104,6 +105,15 @@ function appIcon(): DeviceTask<AppIconState> {
 	});
 
 	return Object.assign(result, { cancel: () => source.cancel() });
+}
+
+/** alternateIcons の名前だけを渡す。引数の省略や型の誤りを初期化の null と区別する。 */
+function setAppIcon(name: string | null): DeviceTask<void> {
+	if (name !== null && (typeof name !== "string" || !/^[a-z][a-z0-9_]{0,39}$/.test(name))) {
+		return invalid();
+	}
+
+	return call("setAppIcon", { name });
 }
 
 export const System = {
@@ -129,7 +139,7 @@ export const System = {
 	/** 今のアイコンと、切り替えられるか。iOS と Android 以外は supported が false。 */
 	appIcon,
 	/** 設定の alternateIcons の名前のアイコンに切り替える。null で元に戻す。 */
-	setAppIcon: (name: string | null): DeviceTask<void> => call("setAppIcon", { name }),
+	setAppIcon,
 	/** 自動ロックを止める。Screen.keepAwake と同じ効果。 */
 	setIdleTimerDisabled: (disabled: boolean): DeviceTask<void> =>
 		call("setIdleTimer", { disabled }, () => webSystem.setIdleTimerDisabled(disabled)),

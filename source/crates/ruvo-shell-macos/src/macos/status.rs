@@ -5,6 +5,7 @@
 //!
 //! - 初回表示後もエラーを上部に出し、直前の画面は残す。
 
+use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadOnly};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSColor, NSTextAlignment, NSTextField};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
@@ -34,11 +35,11 @@ impl HostView {
 
 	/// 表示中の案内を差し替え、成功したらラベルを取り外す。
 	fn display_message(&self, message: Option<&str>) {
-		let mut status = self.ivars().status.borrow_mut();
 		let Some(message) = message else {
-			if let Some(label) = status.take() {
+			let shown = self.ivars().status.take();
+
+			if let Some(label) = shown {
 				label.removeFromSuperview();
-				drop(status);
 
 				// 診断の文字を選択していると、入力先もラベルと一緒になくなるので戻す。
 				if let Some(window) = self.window() {
@@ -51,39 +52,44 @@ impl HostView {
 			self.ivars().shown.set(true);
 			return;
 		};
-		let label = status.get_or_insert_with(|| {
-			let label = NSTextField::wrappingLabelWithString(&NSString::new(), self.mtm());
-			let size = self.bounds().size;
-
-			label.setFrame(NSRect::new(
-				NSPoint::new(MARGIN, 8.0),
-				NSSize::new(
-					(size.width - MARGIN * 2.0).max(0.0),
-					HEIGHT.min(size.height * 0.2),
-				),
-			));
-			label.setAutoresizingMask(
-				NSAutoresizingMaskOptions::ViewWidthSizable
-					| NSAutoresizingMaskOptions::ViewHeightSizable
-					| NSAutoresizingMaskOptions::ViewMaxYMargin,
-			);
-			label.setAlignment(NSTextAlignment::Left);
-			label.setDrawsBackground(true);
-			label.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
-			label.setTextColor(Some(&NSColor::labelColor()));
-			// 後から足す OS の部品より手前に描く。
-			label.setWantsLayer(true);
-
-			if let Some(layer) = label.layer() {
-				layer.setZPosition(FRONT_Z);
-			}
-
-			self.addSubview(&label);
-			label
-		});
+		// ビューの操作で AppKit が呼び返しても重ならないよう、借用を終えてから直す。
+		let shown = self.ivars().status.borrow().clone();
+		let label = shown.unwrap_or_else(|| self.create_status());
 
 		label.setStringValue(&NSString::from_str(message));
-		drop(status);
 		self.refresh_accessibility_children();
+	}
+
+	/// 説明のラベルを作り、控えてから画面に足す。
+	fn create_status(&self) -> Retained<NSTextField> {
+		let label = NSTextField::wrappingLabelWithString(&NSString::new(), self.mtm());
+		let size = self.bounds().size;
+
+		label.setFrame(NSRect::new(
+			NSPoint::new(MARGIN, 8.0),
+			NSSize::new(
+				(size.width - MARGIN * 2.0).max(0.0),
+				HEIGHT.min(size.height * 0.2),
+			),
+		));
+		label.setAutoresizingMask(
+			NSAutoresizingMaskOptions::ViewWidthSizable
+				| NSAutoresizingMaskOptions::ViewHeightSizable
+				| NSAutoresizingMaskOptions::ViewMaxYMargin,
+		);
+		label.setAlignment(NSTextAlignment::Left);
+		label.setDrawsBackground(true);
+		label.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
+		label.setTextColor(Some(&NSColor::labelColor()));
+		// 後から足す OS の部品より手前に描く。
+		label.setWantsLayer(true);
+
+		if let Some(layer) = label.layer() {
+			layer.setZPosition(FRONT_Z);
+		}
+
+		self.ivars().status.replace(Some(label.clone()));
+		self.addSubview(&label);
+		label
 	}
 }

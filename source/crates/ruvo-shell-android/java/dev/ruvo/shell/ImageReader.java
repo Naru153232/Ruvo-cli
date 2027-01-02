@@ -20,20 +20,18 @@ import java.nio.ByteBuffer;
 final class ImageReader {
 	/** 読む画素の数の上限。1画素に4バイト使うので、約130 MB に当たる。 */
 	private static final long MAX_PIXELS = 1L << 25;
-	/**
-	 * 展開した画像の、長い辺の上限。カメラの写真をそのまま展開すると1枚で約48MBになり、
-	 * 数枚でアプリが終了させられるので、縮めて展開する。配置には縮める前の大きさを使う。
-	 */
-	private static final int MAX_SIDE = 2048;
-
 	/** 1画素のバイト数。 */
 	private static final int PIXEL = 4;
 
 	/** 作らせない。 */
 	private ImageReader() {}
 
-	/** 画像を読み、展開した大きさ、撮影方向、縮める前の大きさを size に書く。読めないか、大きすぎれば null。 */
-	static byte[] read(byte[] data, int[] size) {
+	/**
+	 * 長い辺が max 以下になるように画像を読み、展開した大きさ、撮影方向、縮める前の大きさを size に書く。
+	 * 配置には縮める前の大きさを使う。読めないか、大きすぎれば null。
+	 */
+	static byte[] read(byte[] data, int[] size, int max) {
+		int limit = Math.max(max, 1);
 		BitmapFactory.Options options = new BitmapFactory.Options();
 
 		options.inJustDecodeBounds = true;
@@ -50,7 +48,7 @@ final class ImageReader {
 		int sample = 1;
 
 		// 長い辺が上限に収まるまで、半分ずつに縮めて展開する。
-		while (Math.max(naturalWidth, naturalHeight) / sample > MAX_SIDE) {
+		while (Math.max(naturalWidth, naturalHeight) / sample > limit) {
 			sample *= 2;
 		}
 

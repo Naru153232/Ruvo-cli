@@ -7,7 +7,7 @@ use std::ptr::NonNull;
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool};
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
 	NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSLocale, NSNumber, NSString,
@@ -24,6 +24,7 @@ use objc2_ui_kit::{
 use ruvo_platform::{Lifecycle, Live, NodeId, Role, SemanticsNode};
 use ruvo_shell_ios::speech::{self, Words};
 
+use super::controller::RootController;
 use super::host::IosEngine;
 use super::text_view::TextView;
 
@@ -35,49 +36,48 @@ struct Target {
 }
 
 impl Target {
-	/// 現在の画面を確認してから操作する。完了時にビューやコントローラーを保持し続けない。
-	fn perform(&self, action: impl FnOnce(&mut IosEngine, NodeId) -> bool) -> bool {
-		let Some(controller) = self
-			.view
+	/// 操作できる画面を返す。破棄された後と、前面にない間は `None`。
+	fn controller(&self) -> Option<Retained<RootController>> {
+		self.view
 			.load()
 			.and_then(|view| view.ivars().controller.load())
-		else {
-			return false;
-		};
+			.filter(|controller| controller.ivars().lifecycle.get() == Lifecycle::Active)
+	}
 
-		if controller.ivars().lifecycle.get() != Lifecycle::Active {
-			return false;
-		}
+	/// 現在の画面を確認してから操作する。完了時にビューやコントローラーを保持し続けない。
+	///
+	/// ほかの処理の途中で届いた操作は列に入り、結果が分からない。受け取ったと答え、VoiceOver が
+	/// 代わりのタップを送って二重に動かさないようにする。
+	fn perform(&self, action: impl FnOnce(&mut IosEngine, NodeId) -> bool + 'static) -> bool {
+		let id = self.id;
 
-		let mut handled = false;
-
-		controller.drive(|host| handled = action(&mut host.engine, self.id));
-		handled
+		self.controller().is_some_and(|controller| {
+			controller
+				.in_order(move |screen| screen.drive_now(|host| action(&mut host.engine, id)))
+				.is_none_or(|handled| handled.unwrap_or(false))
+		})
 	}
 
 	/// 値を1段階動かす。VoiceOver はこの直後に値を読むので、次の描画を待たずに伝える。
-	fn adjust(&self, action: impl FnOnce(&mut IosEngine, NodeId) -> bool) {
-		if !self.perform(action) {
-			return;
-		}
-
-		let Some(view) = self.view.load() else {
+	fn adjust(&self, action: impl FnOnce(&mut IosEngine, NodeId) -> bool + 'static) {
+		let Some(controller) = self.controller() else {
 			return;
 		};
-		let Some(controller) = view.ivars().controller.load() else {
-			return;
-		};
-		let mut nodes = None;
+		let id = self.id;
 
-		controller.drive(|host| nodes = Some(host.engine.semantics()));
+		controller.in_order(move |screen| {
+			let nodes = screen.drive_now(|host| {
+				action(&mut host.engine, id).then(|| host.engine.semantics())
+			});
 
-		if let Some(nodes) = nodes {
-			view.sync_accessibility(nodes);
-		}
+			if let Some(nodes) = nodes.flatten() {
+				screen.text_view().sync_accessibility(nodes);
+			}
+		});
 	}
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 読み上げ中の「閉じる」と、ボタンや入力欄のダブルタップを受ける代理。
 	// SAFETY: UIKit のメインスレッド上で作成、操作、解放し、親の初期化規則を守る。
 	#[unsafe(super(UIAccessibilityElement))]
@@ -171,9 +171,11 @@ fn custom_actions(
 	let actions = node.state.actions.iter().map(|action| {
 		let (target, name) = (target.clone(), action.name.clone());
 		let handler = RcBlock::new(move |_: NonNull<UIAccessibilityCustomAction>| {
-			let run = |engine: &mut IosEngine, id| engine.accessibility_action(id, &name);
+			ruvo_host_apple::callback(|| {
+				let name = name.clone();
 
-			Bool::new(target.perform(run))
+				Bool::new(target.perform(move |engine, id| engine.accessibility_action(id, &name)))
+			})
 		});
 
 		// SAFETY: 初期化子がブロックを複製して保持し、UIKit はメインスレッドから呼ぶ。

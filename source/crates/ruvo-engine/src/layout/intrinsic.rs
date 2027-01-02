@@ -67,7 +67,7 @@ impl Layouter<'_> {
 			return self.width_at_height(id, fit, height);
 		}
 
-		let cache = &self.tree.nodes[&id].layout.cache;
+		let cache = self.sizes(id);
 		let known = match fit {
 			Fit::Min => cache.min_width,
 			Fit::Max => cache.max_width,
@@ -81,7 +81,7 @@ impl Layouter<'_> {
 		// 割合の余白は、まだ幅が決まらないので0とみなす。
 		let edges = Edges::new(&style.layout, 0.0).x();
 		let width = edges + self.inner_width(id, &style, fit, None);
-		let cache = &mut self.node(id).layout.cache;
+		let cache = self.sizes(id);
 
 		*match fit {
 			Fit::Min => &mut cache.min_width,
@@ -92,8 +92,8 @@ impl Layouter<'_> {
 
 	/// 自分の高さが決まっているときの、中身で決まる幅を返す。
 	fn width_at_height(&mut self, id: NodeId, fit: Fit, height: f32) -> f32 {
-		let known = (self.tree.nodes[&id].layout.cache.widths.iter())
-			.find(|(kind, at, _)| *kind == fit && *at == height);
+		let known =
+			(self.sizes(id).widths.iter()).find(|(kind, at, _)| *kind == fit && *at == height);
 
 		if let Some((_, _, width)) = known {
 			return *width;
@@ -103,7 +103,7 @@ impl Layouter<'_> {
 		let edges = Edges::new(&style.layout, 0.0);
 		let inner = (height - edges.y()).max(0.0);
 		let width = edges.x() + self.inner_width(id, &style, fit, Some(inner));
-		let widths = &mut self.node(id).layout.cache.widths;
+		let widths = &mut self.sizes(id).widths;
 
 		if widths.len() == 4 {
 			widths.remove(0);

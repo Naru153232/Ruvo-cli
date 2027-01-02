@@ -168,6 +168,7 @@ fn resolves_same(sources: &crate::barrel::Sources, id: &str, script: &Script) ->
 		.imports
 		.iter()
 		.all(|import| sources.same_target(id, import))
+		&& script.unsplit.iter().all(|group| group.unchanged(sources))
 }
 
 impl crate::Compiler {

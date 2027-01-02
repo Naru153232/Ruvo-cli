@@ -12,11 +12,11 @@ use std::rc::Rc;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
-use ruvo_js_quickjs::QuickJsEngine;
+use ruvo_js_quickjs::{Limits, QuickJsEngine};
 use ruvo_platform::{Event, ScriptError, Viewport};
 #[cfg(feature = "development")]
 use ruvo_protocol::ServerMessage;
-use ruvo_render_cpu::CpuRenderer;
+use ruvo_render_cpu::{CpuRenderer, Decoder};
 use ruvo_text_parley::ParleyText;
 
 #[cfg(not(feature = "development"))]
@@ -39,11 +39,24 @@ fn text_system(os: &dyn Os) -> ParleyText {
 	text
 }
 
+/// 1画面分の描画の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Drawn {
+	/// 渡した画素に描いた。物理ピクセルの幅と高さ。
+	Painted(u16, u16),
+	/// 前に描いた画素と同じなので、触れていない。
+	Kept,
+	/// 描く領域を用意できなかった。画素は使えない。
+	Failed,
+}
+
 /// 動いている Engine と描画先。
 pub struct Host {
 	pub engine: DesktopEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
+	/// 最後の描画が途中で終わり、前の画素を信用できないか。
+	stale: bool,
 }
 
 impl Host {
@@ -56,10 +69,12 @@ impl Host {
 	) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
 		let text = text_system(os.as_ref());
+		let limits = Limits::development().with_physical_memory(os.physical_memory_bytes());
+		let decoder = os.decoder();
 		let platform = DesktopPlatform::new(os, requests.clone(), link);
-		let engine = Engine::new(platform, QuickJsEngine::new()?, text, viewport)?;
+		let engine = Engine::new(platform, QuickJsEngine::with_limits(limits)?, text, viewport)?;
 
-		Ok(Self::with(engine, requests))
+		Ok(Self::with(engine, requests, decoder))
 	}
 
 	/// 同梱したアプリだけを動かす、配布版の Engine を作る。
@@ -71,25 +86,47 @@ impl Host {
 		})?;
 		let requests = Rc::<RefCell<Requests>>::default();
 		let text = text_system(os.as_ref());
+		let limits = Limits::packaged().with_physical_memory(os.physical_memory_bytes());
+		let decoder = os.decoder();
 		let platform = DesktopPlatform::new(os, requests.clone(), &bundle.identifier);
-		let engine = Engine::from_files(
+		let mut engine = Engine::from_files(
 			platform,
-			QuickJsEngine::new()?,
+			QuickJsEngine::with_limits(limits)?,
 			text,
 			viewport,
 			&files.script,
 			&files.resources,
 		)?;
+		let read = bundle.script_reader();
 
-		Ok(Self::with(engine, requests))
+		// JS が上限を超えて止まったら、Engine が同梱したアプリを起動し直す。
+		engine.set_restart_source(move || {
+			read().map_err(|error| ScriptError {
+				message: msg!("app.bundle_read", error),
+				..Default::default()
+			})
+		});
+
+		Ok(Self::with(engine, requests, decoder))
 	}
 
-	/// 描画の領域を足す。
-	fn with(engine: DesktopEngine, requests: Rc<RefCell<Requests>>) -> Self {
+	/// 描画の領域を足す。画像は、見せる大きさに合わせて `decoder` で展開し直す。
+	fn with(
+		engine: DesktopEngine,
+		requests: Rc<RefCell<Requests>>,
+		decoder: Option<Decoder>,
+	) -> Self {
+		let mut renderer = CpuRenderer::default();
+
+		if let Some(decoder) = decoder {
+			renderer.set_decoder(decoder);
+		}
+
 		Self {
 			engine,
 			requests,
-			renderer: CpuRenderer::default(),
+			renderer,
+			stale: true,
 		}
 	}
 
@@ -177,27 +214,49 @@ impl Host {
 		}
 	}
 
-	/// 今の画面を `pixels` に描き、物理ピクセルの幅と高さを返す。
+	/// 今の画面を `pixels` に描く。
+	///
+	/// `keeps` は、`pixels` に前の描画の結果がそのまま残っているか。残っていて画素の変わる更新も
+	/// なければ描かずに [`Drawn::Kept`] を返す。その場合も、読み上げ情報と重ねた部品は変わりうる。
 	///
 	/// 画素はアルファ乗算済みの RGBA8 で、左上から行の順に並ぶ。1行は `幅 * 4` バイトで、
 	/// 余白はない。背景まで塗るので、すべて不透明とみなしてよい。描く必要があるかは
 	/// [`Requests::frame`] で分かる。
-	pub fn draw(&mut self, pixels: &mut Vec<u8>) -> Option<(u16, u16)> {
-		let scene = self.engine.snapshot_frame();
-		let (width, height) = CpuRenderer::dimensions(scene);
+	pub fn draw(&mut self, pixels: &mut Vec<u8>, keeps: bool) -> Drawn {
+		self.engine.enable_scroll_layer();
+		self.engine.snapshot_frame();
+		let changed = self.engine.take_repaint() || self.stale;
 
-		pixels.resize(usize::from(width) * usize::from(height) * 4, 0);
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		let scene = self.engine.last_frame();
+		let (width, height) = CpuRenderer::dimensions(scene);
+		let bytes = usize::from(width) * usize::from(height) * 4;
+
+		if keeps && !changed && pixels.len() == bytes {
+			return Drawn::Kept;
+		}
+
+		self.stale = true;
+		pixels.resize(bytes, 0);
 
 		if !self.renderer.draw_into(scene, pixels) {
 			eprintln!("[error] {}", msg!("screen.draw", width, height));
-			return None;
+			return Drawn::Failed;
 		}
 
-		Some((width, height))
+		self.stale = false;
+		Drawn::Painted(width, height)
 	}
 
 	/// 読み込み済みの素材を残し、作り直せる描画領域を手放す。
 	pub fn release_drawing_buffers(&mut self) {
 		self.renderer.trim();
+	}
+
+	/// OS がメモリ不足を知らせた。アプリに伝え、作り直せるものを手放す。
+	pub fn release_memory(&mut self) {
+		self.engine.handle(Event::MemoryWarning);
+		self.release_drawing_buffers();
 	}
 }

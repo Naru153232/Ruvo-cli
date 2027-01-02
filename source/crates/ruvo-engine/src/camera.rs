@@ -27,6 +27,18 @@ impl Camera {
 		(name == source).then_some(frame)
 	}
 
+	/// JS が止まったので、撮影の結果を待たない。最後の写真は表示中の画面が使う。
+	pub(super) fn stop(&mut self, platform: &mut impl Platform) {
+		if let Some(item) = self.pending.take() {
+			platform.cancel_capture(item.token);
+		}
+	}
+
+	/// 前の画面だけが使っていた写真を手放す。
+	pub(super) fn forget(&mut self) {
+		self.photo = None;
+	}
+
 	/// 撮影、未完了の撮影の中止と撮影後の画像の解放を区別する。
 	pub(super) fn request(
 		&mut self,

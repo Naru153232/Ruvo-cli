@@ -11,10 +11,46 @@ use ruvo_platform::{
 	DeviceError, DeviceSupport, LogLevel, ScreenOptions, ScreenOrientation, StatusBarContent,
 };
 
+/// 最初に展開するときの、長い辺の上限。カメラの写真をそのまま展開すると1枚で約48MBになり、
+/// 数枚でアプリが終了させられる。大きく広げたときは、描画器が元のファイルから展開し直す。
+const MAX_IMAGE_SIDE: u16 = 2048;
+
 impl Services for JavaServices {
 	/// logcat に出す。
 	fn log(&self, level: LogLevel, message: &str) {
 		write_log(level, message);
+	}
+
+	/// ホストを作るときだけ端末のヒープの目安を取得する。
+	fn memory_class(&self) -> i32 {
+		self.call(|env, callbacks| {
+			env.call_method(callbacks, jni_str!("memoryClass"), jni_sig!(() -> jint), &[])?
+				.i()
+		})
+		.unwrap_or_default()
+	}
+
+	/// JS が止まったときだけ、APK から同じスクリプトを読む。
+	fn application_script(&self) -> Option<Vec<u8>> {
+		self.call(|env, callbacks| {
+			let value = env.call_method(
+				callbacks,
+				jni_str!("applicationScript"),
+				jni_sig!(() -> [jbyte]),
+				&[],
+			)?;
+			let object = value.l()?;
+
+			if object.is_null() {
+				return Ok(None);
+			}
+
+			let script = env.cast_local::<JByteArray>(object)?;
+			let bytes = env.convert_byte_array(&script)?;
+
+			env.delete_local_ref(script);
+			Ok(Some(bytes))
+		})?
 	}
 
 	/// 起動時にアプリ専用ディレクトリを一度取得する。JS 側には共有しない。
@@ -533,14 +569,23 @@ impl Services for JavaServices {
 
 	/// Android の機能で画像を読む。
 	fn decode_image(&self, data: &[u8]) -> Option<Image> {
+		self.decode_image_within(data, MAX_IMAGE_SIDE)
+	}
+
+	/// 長い辺の上限を Java に伝えて読む。
+	fn decode_image_within(&self, data: &[u8], max: u16) -> Option<Image> {
 		let (image, orientation) = self.call(|env, callbacks| {
 			let data = env.byte_array_from_slice(data)?;
 			let size = JIntArray::new(env, 5)?;
 			let pixels = env.call_method(
 				callbacks,
 				jni_str!("decodeImage"),
-				jni_sig!((data: [jbyte], size: [jint]) -> [jbyte]),
-				&[JValue::Object(&data), JValue::Object(&size)],
+				jni_sig!((data: [jbyte], size: [jint], max: jint) -> [jbyte]),
+				&[
+					JValue::Object(&data),
+					JValue::Object(&size),
+					JValue::Int(max.into()),
+				],
 			)?;
 			let pixels = pixels.l()?;
 

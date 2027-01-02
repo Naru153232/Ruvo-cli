@@ -14,6 +14,16 @@ interface HostCallbacks {
 	/** 開発サーバーから何か届いた。通信用のスレッドから呼ばれる。 */
 	void onServerEvent();
 
+	/** アプリのヒープの目安を MiB で返す。Android 以外では既定の上限を使う。 */
+	default int memoryClass() {
+		return 0;
+	}
+
+	/** 同梱した application.js を読み直す。開発用のホストと、読めないときは null。 */
+	default byte[] applicationScript() {
+		return null;
+	}
+
 	/** このアプリの内部ストレージを返す。外部ストレージの権限は不要。 */
 	String storageDirectory();
 
@@ -126,7 +136,8 @@ interface HostCallbacks {
 	 * 画像ファイルの中身を読む。
 	 *
 	 * @param size 展開した幅、高さ、EXIF の向き（1〜8、不明なら 0）、縮める前の幅、高さを書き込む、長さ5の配列
+	 * @param max 展開した画像の、長い辺の上限。1以上
 	 * @return アルファを乗算済みの RGBA。向きは直さず、受け取った側が直す。読めなければ null
 	 */
-	byte[] decodeImage(byte[] data, int[] size);
+	byte[] decodeImage(byte[] data, int[] size, int max);
 }

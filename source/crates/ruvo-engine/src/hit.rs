@@ -7,10 +7,12 @@ use crate::css::style::{Display, Overflow};
 use crate::paint::boxes::{clip_shape, outer_shape};
 use crate::paint::clip_path::Outline;
 use crate::paint::depth::{self, Plane};
+use crate::paint::rows::Window;
 use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
 use crate::paint::{fixed_origin, stretch};
 use crate::pseudo;
 use crate::selection::TextPoint;
+use crate::space::Space;
 use crate::text::Run;
 use crate::touch::{PointerEvents, Touch};
 use crate::tree::{Node, Tree};
@@ -158,7 +160,7 @@ impl Search<'_> {
 		let inner = events != PointerEvents::BoxOnly;
 		let layers = match inner && self.stacking.is_context(id) {
 			true => self.stacking.layers(id),
-			false => Vec::new(),
+			false => Default::default(),
 		};
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let find =
@@ -185,7 +187,8 @@ impl Search<'_> {
 	/// 普通の並びの子と、自分の文字から探す。
 	fn content(&self, id: NodeId, node: &Node, point: Point) -> Option<Hit> {
 		let inner = enter(node, point)?;
-		let child = (self.stacking.in_flow(id).into_iter().rev()).find_map(|child| {
+		let children = self.stacking.in_flow(id, Window::Hit(inner.y));
+		let child = children.iter().rev().find_map(|&child| {
 			let at = self.tree.nodes[&child].layout.rect;
 
 			self.node(child, shift(inner, at.x, at.y))
@@ -408,9 +411,11 @@ fn rect_on_screen(tree: &Tree, id: NodeId, moved: bool) -> Rect {
 		matrix: None,
 	};
 
-	for (id, holds) in std::iter::once((id, false)).chain(ancestors(tree, id)) {
+	let mut path = std::iter::once((id, false)).chain(ancestors(tree, id));
+
+	while let Some((mut id, holds)) = path.next() {
 		let node = &tree.nodes[&id];
-		let own = node.layout.rect;
+		let mut own = node.layout.rect;
 
 		if holds {
 			let scroll = node.layout.offset();
@@ -419,7 +424,16 @@ fn rect_on_screen(tree: &Tree, id: NodeId, moved: bool) -> Rect {
 		}
 
 		if moved && node.style.paint.has_transform() {
-			placed.transform(&node.style.paint.space(own.width, own.height).flatten());
+			if depth::is_plane(tree, id) {
+				let (outer, matrix) = shared_projection(tree, id, &mut path);
+
+				placed.transform(&matrix);
+				id = outer;
+				own = tree.nodes[&id].layout.rect;
+			} else {
+				// 描画と当たり判定と同様に、親の遠近と視点も含めて投影する。
+				placed.transform(&depth::projection(tree, id));
+			}
 		}
 
 		if is_fixed_to_screen(tree, id) {
@@ -434,6 +448,40 @@ fn rect_on_screen(tree: &Tree, id: NodeId, moved: bool) -> Rect {
 	}
 
 	placed.bounds()
+}
+
+/// `preserve-3d` の空間内では奥行きを残し、空間の外に出るところで一度だけ投影する。
+/// ほかの平面の重なり順は要らないので、この要素から外側に続く変形だけを合成する。
+fn shared_projection(
+	tree: &Tree,
+	mut id: NodeId,
+	path: &mut impl Iterator<Item = (NodeId, bool)>,
+) -> (NodeId, Projection) {
+	let mut space = depth::space_at(tree, id, Point::default());
+
+	for (parent, holds) in path {
+		let rect = tree.nodes[&id].layout.rect;
+		let outer = &tree.nodes[&parent];
+		let offset = match holds {
+			true => outer.layout.offset(),
+			false => Point::default(),
+		};
+
+		space = Space::translate(rect.x - offset.x, rect.y - offset.y, 0.0).then_inner(&space);
+		id = parent;
+
+		if outer.style.layout.display == Display::Contents {
+			continue;
+		}
+
+		space = depth::space_at(tree, id, Point::default()).then_inner(&space);
+
+		if !depth::is_plane(tree, id) {
+			break;
+		}
+	}
+
+	(id, space.flatten())
 }
 
 /// 内側から外側へ動かしている途中の枠。

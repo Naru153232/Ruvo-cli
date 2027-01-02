@@ -382,7 +382,7 @@ impl Plan {
 		}
 
 		// 同じ指定を等しいと判定できるように、順番をそろえる。
-		names.sort();
+		crate::sort::by(&mut names, Ord::cmp);
 		names.dedup();
 		names
 	}

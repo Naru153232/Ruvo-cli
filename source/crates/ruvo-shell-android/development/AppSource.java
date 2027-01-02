@@ -21,6 +21,11 @@ final class AppSource {
 	/** 開発用のアプリは接続してから届くので、先に進めることはない。 */
 	static void prepare(Context context) {}
 
+	/** 開発用のアプリは、次の更新で復旧する。 */
+	static byte[] script(Context context) {
+		return null;
+	}
+
 	/** 最初の画面の用意ができたところで、開発用の JNI を呼ぶ。 */
 	static long create(Context context, HostCallbacks callbacks, WindowMetrics metrics, String language) {
 		return Native.create(callbacks, readConfig(context), metrics.values, metrics.dark,

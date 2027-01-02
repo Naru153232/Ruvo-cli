@@ -90,7 +90,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 内側が端に着いていれば、動いているのは余りを受け取る外側になる。
 		let chain = self.scroll_chain(fling.target, fling.velocity);
 
-		chain.into_iter().find(|id| self.moves_by(*id, fling.velocity))
+		chain
+			.into_iter()
+			.find(|id| self.moves_by(*id, fling.velocity))
 	}
 
 	/// この向きに、範囲の中で動けるかを返す。

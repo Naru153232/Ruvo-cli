@@ -71,6 +71,8 @@ impl Window {
 		match self.create_host(viewport, application) {
 			Ok(host) => {
 				self.host.replace(Some(host));
+				self.pressure
+					.replace(super::pressure::watch(self.handle.get()));
 			}
 			Err(error) => {
 				self.fail(&msg!("engine.start", error.message));

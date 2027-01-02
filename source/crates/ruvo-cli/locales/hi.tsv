@@ -292,6 +292,9 @@ Unsupported condition	असमर्थित शर्त
 Replace it with a supported at-rule and condition.	इसे समर्थित at-rule और शर्त से बदलें।
 Check for missing parentheses, colons or semicolons.	छूटे हुए कोष्ठक, कोलन या सेमीकोलन जाँचें।
 Warning {}:{} {} {}	चेतावनी {}:{} {} {}
+{} is deprecated. Use {}.	{} का उपयोग अब अनुशंसित नहीं है। {} का उपयोग करें।
+{} is unavailable on {}. Provide {}.	{} इस प्लेटफ़ॉर्म पर उपलब्ध नहीं है: {}। {} निर्दिष्ट करें।
+{} is not exported by ruvo. Try {}.	ruvo से {} निर्यात नहीं किया जाता। {} आज़माएँ।
 \n  Did you mean this property: {}	\n  क्या आपका मतलब यह प्रॉपर्टी था: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  कैसे ठीक करें: {} (docs/cli.md में "CSS warnings")
 Type check failed. {}	टाइप जाँच विफल रही। {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	बने हुए �
 Type check TypeScript including unused declarations and missing returns	TypeScript टाइप जाँचें, जिसमें इस्तेमाल न हुए डिक्लेरेशन और छूटे return भी शामिल हैं
 Show names and identifiers of available virtual devices	उपलब्ध वर्चुअल डिवाइस के नाम और पहचानकर्ता दिखाएँ
 Diagnose development tools and SDKs	डेवलपमेंट टूल और SDK की जाँच करें
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts की सेटिंग को प्लेटफ़ॉर्म के अनुसार बाँटें
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts की सेटिंग को प्लेटफ़ॉर्म के अनुसार बाँटा गया
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo.config.ts को अपडेट करने के लिए ruvo check --fix चलाएँ
+ruvo.config.ts is read-only	ruvo.config.ts केवल पढ़ने के लिए है
+ruvo.config.ts changed while migrating. Try again	अपडेट के दौरान ruvo.config.ts बदल गया। फिर से कोशिश करें
 Check TypeScript types, TSX and CSS, and dependencies	TypeScript टाइप, TSX, CSS और निर्भरताएँ जाँचें
 Build an app that does not connect to the development server	ऐसा ऐप बिल्ड करें जो डेवलपमेंट सर्वर से न जुड़े
 Output directory inside the project (default: dist/<platform>)	प्रोजेक्ट के अंदर आउटपुट डायरेक्टरी (डिफ़ॉल्ट: dist/<platform>)
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicE
 publicEnv lists {} twice	publicEnv में {} दो बार है
 {} has no value. Set it in .env or the environment	{} का कोई मान नहीं है। इसे .env या environment में सेट करें
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} ruvo.config.ts के publicEnv या secretEnv में नहीं है
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	चेतावनी: यदि कोड इन्हें import.meta.env से पढ़ता है, तो जिसके पास ऐप है वह इनके मान पढ़ सकता है: {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	चेतावनी: यदि कोड इन्हें import.meta.env / ruvo/env से पढ़ता है, तो जिसके पास ऐप है वह इनके मान पढ़ सकता है: {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	secretEnv के नाम A से Z से शुरू हों, केवल A-Z, 0-9 या _ का उपयोग करें और RUVO_ से शुरू न हों
 secretEnv lists {} twice	secretEnv में {} दो बार लिखा है
 Import names from ruvo/env with { }	ruvo/env से नाम { } के साथ import करें
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	{} का मान अधि�
 Restart ruvo dev to reload .env	.env दोबारा पढ़ने के लिए ruvo dev फिर से शुरू करें
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	इस CLI से मेल खाने वाला SDK ruvo {} इंस्टॉल नहीं हो सका। नेटवर्क जाँचकर फिर कोशिश करें, या npm install -g @ruvodev/cli@latest से प्रकाशित CLI इंस्टॉल करें
 The SDK in the Ruvo source is not version {}	Ruvo स्रोत का SDK संस्करण {} नहीं है
-Updated ruvo to SDK {}	ruvo को SDK {} पर अपडेट किया गया
+No packages were updated	कोई पैकेज अपडेट नहीं हुआ
 {} is not valid JSON	{} मान्य JSON नहीं है
 Could not update the lock file: {}	लॉक फ़ाइल अपडेट नहीं हो सकी: {}
 Cannot read package.json	package.json पढ़ी नहीं जा सकी
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	java नहीं चल सका। JDK इं�
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	अपलोड विफल। पहले Play Console में ऐप बनाएँ और सर्विस खाते को रिलीज़ की अनुमति दें
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity और signing.ios.provisioningProfile दोनों सेट करें, या स्वचालित साइनिंग के लिए दोनों छोड़ दें
 No answer was entered	कोई जवाब दर्ज नहीं किया गया
+Checking packages	पैकेज जाँचे जा रहे हैं
+ruvo {} is up to date	ruvo {} पहले से नवीनतम संस्करण है
+Using ruvo {}	ruvo {} का उपयोग हो रहा है
+Install the build on a connected device and open it, without a development server	डेवलपमेंट सर्वर के बिना, जुड़े डिवाइस पर बिल्ड इंस्टॉल करके खोलें
+Device name or ID for --install (without a value: choose from a list)	--install के लिए डिवाइस का नाम या ID (मान न हो तो सूची से चुनें)
+--install supports only ios and android	--install केवल ios और android के लिए है
+"{wanted}" is not a connected device	"{wanted}" जुड़ा हुआ डिवाइस नहीं है
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	कोई डिवाइस जुड़ा नहीं है। केबल से जोड़ें, अनलॉक करें और डेवलपर मोड (iOS) या USB डिबगिंग (Android) चालू करें
+Several devices are connected. Choose one with --device	कई डिवाइस जुड़े हैं। --device से एक चुनें
+The device CPU {other} is not supported	डिवाइस का CPU {other} समर्थित नहीं है
+Installing on {}	{} पर इंस्टॉल हो रहा है
+The app was installed but could not be opened. Open it on the device	ऐप इंस्टॉल हो गया, पर खुल नहीं सका। इसे डिवाइस पर खोलें
+--install requires an appId specific to the app	--install के लिए ऐप का अपना appId चाहिए
+Preparing development signing with Xcode	Xcode से डेवलपमेंट साइनिंग तैयार हो रही है
+Xcode did not create a provisioning profile	Xcode ने प्रोविज़निंग प्रोफ़ाइल नहीं बनाई
+Cannot read the code signature	कोड सिग्नेचर पढ़ा नहीं जा सका
+Installed on the device	डिवाइस पर इंस्टॉल हो गया

@@ -63,7 +63,7 @@ impl Transition {
 }
 
 /// 平行移動だけの変形を作る。
-fn moved(x: f64, y: f64) -> CGAffineTransform {
+pub(super) fn moved(x: f64, y: f64) -> CGAffineTransform {
 	CGAffineTransform {
 		a: 1.0,
 		b: 0.0,
@@ -111,14 +111,18 @@ impl RootController {
 
 	/// 描画面と重ねた部品を切り替えた後に、写しと描画面を動かし始める。
 	pub(super) fn start_transition(&self) {
-		let mut slot = self.ivars().transition.borrow_mut();
-		let Some(transition) = slot.as_mut().filter(|one| one.animator.is_none()) else {
+		// ビューの出し入れで UIKit が呼び返しても借用が重ならないよう、取り出してから動かす。
+		let waiting = self
+			.ivars()
+			.transition
+			.borrow_mut()
+			.take_if(|one| one.animator.is_none());
+		let Some(mut transition) = waiting else {
 			return;
 		};
 		let canvas = self.text_view();
 		let Some(container) = canvas.superview() else {
 			// 表示先がないまま完了を待っても、開始前のアニメーターから通知は届かない。
-			slot.take();
 			return;
 		};
 		let CGSize { width, height } = canvas.bounds().size;
@@ -170,23 +174,25 @@ impl RootController {
 			let dim = dim.clone();
 
 			RcBlock::new(move || {
-				canvas.setTransform(moved(0.0, 0.0));
+				ruvo_host_apple::callback(|| {
+					canvas.setTransform(moved(0.0, 0.0));
 
-				match kind {
-					Kind::Push => old.setTransform(under),
-					Kind::Pop => old.setTransform(moved(side, 0.0)),
-					Kind::Dismiss => old.setTransform(moved(0.0, height)),
-					Kind::Present => {}
-				}
-
-				if let Some(dim) = &dim {
-					// 暗くする面は、下の画面と一緒に動かす。
-					dim.setAlpha(if matches!(kind, Kind::Push) { DIM } else { 0.0 });
-
-					if matches!(kind, Kind::Push) {
-						dim.setTransform(under);
+					match kind {
+						Kind::Push => old.setTransform(under),
+						Kind::Pop => old.setTransform(moved(side, 0.0)),
+						Kind::Dismiss => old.setTransform(moved(0.0, height)),
+						Kind::Present => {}
 					}
-				}
+
+					if let Some(dim) = &dim {
+						// 暗くする面は、下の画面と一緒に動かす。
+						dim.setAlpha(if matches!(kind, Kind::Push) { DIM } else { 0.0 });
+
+						if matches!(kind, Kind::Push) {
+							dim.setTransform(under);
+						}
+					}
+				});
 			})
 		};
 		let spring = UISpringTimingParameters::new(self.mtm());
@@ -200,17 +206,19 @@ impl RootController {
 		let owner = Weak::from_retained(&self.retain());
 		let running = Weak::from_retained(&animator);
 		let done = RcBlock::new(move |_: UIViewAnimatingPosition| {
-			let (Some(owner), Some(running)) = (owner.load(), running.load()) else {
-				return;
-			};
+			ruvo_host_apple::callback(|| {
+				let (Some(owner), Some(running)) = (owner.load(), running.load()) else {
+					return;
+				};
 
-			if let Some(completed) = ruvo_shell_ios::transition::take_completed(
-				&owner.ivars().transition,
-				&*running,
-				|item| item.animator.as_deref(),
-			) {
-				completed.remove_views();
-			}
+				if let Some(completed) = ruvo_shell_ios::transition::take_completed(
+					&owner.ivars().transition,
+					&*running,
+					|item| item.animator.as_deref(),
+				) {
+					completed.remove_views();
+				}
+			});
 		});
 
 		animator.addAnimations(&animations);
@@ -218,7 +226,7 @@ impl RootController {
 		transition.dim = dim;
 		transition.animator = Some(animator.clone());
 		// すぐに完了する場合にも、通知が上の所有者を取り出せるようにする。
-		drop(slot);
+		self.ivars().transition.replace(Some(transition));
 		animator.startAnimation();
 	}
 }

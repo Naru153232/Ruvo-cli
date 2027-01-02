@@ -41,7 +41,8 @@ impl Painter<'_> {
 		self.blend_child(node.parent);
 
 		let transformed = style.paint.has_transform() || space.is_some();
-		let at = if transformed { at } else { self.snap_point(at) };
+		let rect = Rect::new(at.x, at.y, size.width, size.height);
+		let (at, rect) = self.placed(rect, transformed);
 		let moving = match space {
 			Some(_) => None,
 			None => self.moving_screen(id, style, size),
@@ -49,8 +50,6 @@ impl Painter<'_> {
 		let sheet = self.begin_transform(style, at, size, space);
 		let faded = style.paint.opacity < 1.0;
 		let filtered = !style.paint.filter.is_empty();
-		let rect = Rect::new(at.x, at.y, size.width, size.height);
-		let rect = if transformed { rect } else { self.snap(rect) };
 		let frame = frame.unwrap_or(Frame { root: id, at, rect });
 
 		self.displaced += usize::from(transformed || filtered);

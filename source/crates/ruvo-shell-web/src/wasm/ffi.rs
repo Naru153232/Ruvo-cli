@@ -90,6 +90,12 @@ pub fn semantics(text: &str) {
 	unsafe { raw::semantics(pointer, len) }
 }
 
+/// 行の範囲と、最後に全件を渡した位置からの差を伝える。
+pub fn shift_semantics(rows: &std::ops::Range<usize>, count: usize, offset: f32) -> bool {
+	// SAFETY: 数値だけを渡す。JS は要素を動かすだけで、Wasm に再入しない。
+	unsafe { raw::shift_semantics(rows.start, rows.end, count, offset) != 0 }
+}
+
 /// スクロールが落ち着いてから `ruvo_semantics` を呼ぶよう頼む。
 pub fn semantics_later() {
 	// SAFETY: 引数がない。

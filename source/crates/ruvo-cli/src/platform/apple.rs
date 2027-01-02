@@ -216,40 +216,14 @@ mod tests {
 	#[test]
 	fn explains_only_the_used_permissions() {
 		let keys = |camera, location, macos| {
-			let app = crate::package::CompiledApp {
-				name: "旅の一枚",
-				version: "1.0.0",
-				identifier: "com.example.app",
-				links: &[],
-				js: String::new(),
-				minify: true,
-				debug: false,
-				notifications: false,
-				location,
-				camera,
-				network: false,
-				clipboard: false,
-				biometrics: false,
-				audio: false,
-				video: false,
-				native: Default::default(),
-				code: None,
-				info_plist: &Default::default(),
-				allow_http: false,
-				messages: &Default::default(),
-				widgets: &[],
-				uses_permissions: &[],
-				web: &Default::default(),
-				build_number: 1,
-				orientation: None,
-				meta_data: &Default::default(),
-				resources: Vec::new(),
-				branding: Default::default(),
-			};
-			let values = settings(&app, macos);
+			crate::package::with_test_app("旅の一枚", |mut app| {
+				app.location = location;
+				app.camera = camera;
+				let values = settings(&app, macos);
 
-			assert!(values.iter().all(|(_, value)| !value.is_empty()));
-			values.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
+				assert!(values.iter().all(|(_, value)| !value.is_empty()));
+				values.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
+			})
 		};
 		let base = keys(false, false, false);
 

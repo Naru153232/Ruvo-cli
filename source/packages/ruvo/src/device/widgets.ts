@@ -7,7 +7,7 @@ import { diffProps } from "ruvo/props";
 import { runAll, untracked } from "ruvo/reactive";
 import type { Provided, Scope } from "ruvo/reactive";
 import type { Hooks, Pass, Phases } from "ruvo/runtime";
-import { effect, runComponent } from "ruvo/state";
+import { effect, releaseEffect, runComponent } from "ruvo/state";
 
 const MAX_BYTES = 64 * 1024;
 
@@ -279,8 +279,8 @@ function unmount(snapshot: Snapshot): void {
 		const kept = snapshot.after.get(place)?.hooks;
 
 		for (const [name, hook] of hooks) {
-			if (hook.kind === "effect" && hook.cleanup && kept?.get(name) !== hook) {
-				snapshot.phases[hook.layout ? "detach" : "cleanups"].push(hook.cleanup);
+			if (hook.kind === "effect" && kept?.get(name) !== hook) {
+				releaseEffect(snapshot.phases, hook);
 			}
 		}
 	}

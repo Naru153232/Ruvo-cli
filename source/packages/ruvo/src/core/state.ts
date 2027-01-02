@@ -1,9 +1,9 @@
 // state、useState、useEffect と、コンポーネントを呼び出す処理。
-import { computed as createComputed, invalidate, raise, read, runAll, subscribe } from "ruvo/reactive";
+import { computed as createComputed, invalidate, read, subscribe } from "ruvo/reactive";
 import type { Computed, Provided, Scope, Source } from "ruvo/reactive";
 import { batch, runtime, schedule } from "ruvo/runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
-import type { Cleanup, EffectCell, Hooks, State, StateCell, Work } from "ruvo/runtime";
+import type { Cleanup, EffectCell, Hooks, Phases, State, StateCell, Work } from "ruvo/runtime";
 
 // `key` 引数は compiler が変数名から付け、ファイル編集後の再評価でも state を引き継ぐ。
 
@@ -153,6 +153,15 @@ export function useLayoutEffect(
 	runHook(effect, deps, captured, true);
 }
 
+/** 描画に成功したときだけ、参照や effect を呼ぶ前に新しい値を公開する。 */
+export function publish(work: () => void): void {
+	if (!current) {
+		throw new Error("ruvo: hooks can only be called while a component renders");
+	}
+
+	current.work.push(["publish", work]);
+}
+
 /** useEffect と useLayoutEffect の本体。 */
 function runHook(
 	effect: () => Cleanup,
@@ -168,7 +177,7 @@ function runHook(
 	const cell = effectCell(layout);
 
 	// 子や兄弟の評価に失敗しても、購読中の関数は前の画面のままにする。
-	current!.work.push(["publish", () => { cell.latest = effect; }]);
+	publish(() => { cell.latest = effect; });
 
 	if (cell.ran && captured && same(cell.deps, captured)) {
 		return;
@@ -216,32 +225,59 @@ function same(before: unknown[] | undefined, after: unknown[]): boolean {
 	);
 }
 
-/**
- * 描画の後に、前の後処理を実行してから `start` を実行するように予約する。
- * ほかの部品の後処理もすべて終わってから始められるよう、段階を分ける。
- */
-function scheduleEffect(cell: EffectCell, deps: unknown[] | undefined, start: () => Cleanup): void {
-	/** 残っている後処理を一度だけ実行する。 */
-	const clean = (): void => {
-		const cleanup = cell.cleanup;
+/** 解除中にもう一度描画しても、同じ後処理は一度しか呼ばない。 */
+function cleanupEffect(cell: EffectCell): void {
+	const cleanup = cell.cleanup;
 
-		cell.cleanup = undefined;
-		cleanup?.();
-	};
+	cell.cleanup = undefined;
+	cleanup?.();
+}
+
+/** 外れた部品の開始予約を無効にし、開始済みの購読を元の順番で解除する。 */
+export function releaseEffect(phases: Phases, cell: EffectCell): void {
+	phases.publish.push(() => {
+		cell.owner = undefined;
+		cell.latest = undefined;
+	});
 
 	if (cell.cleanup) {
-		current!.work.push([cell.layout ? "detach" : "cleanups", clean]);
+		phases[cell.layout ? "detach" : "cleanups"].push(() => cleanupEffect(cell));
+	}
+}
+
+/** 前の購読の解除と新しい購読の開始を別の段階に予約する。 */
+function scheduleEffect(cell: EffectCell, deps: unknown[] | undefined, start: () => Cleanup): void {
+	const owner = Symbol();
+
+	// 予約した描画が失敗したら、前の所有者と購読には触れない。
+	publish(() => {
+		cell.owner = owner;
+		cell.ran = false;
+	});
+
+	if (cell.cleanup) {
+		current!.work.push([cell.layout ? "detach" : "cleanups", () => {
+			if (cell.owner === owner) {
+				cleanupEffect(cell);
+			}
+		}]);
 	}
 
 	current!.work.push([cell.layout ? "attach" : "effects", () => {
-		const errors: unknown[] = [];
+		if (cell.owner !== owner) {
+			return;
+		}
 
 		cell.ran = true;
 		cell.deps = deps;
+		const cleanup = start();
 
-		// 途中で呼ばれた render() が先に始めていれば、その後処理がまだ残っている。
-		runAll([clean, () => { cell.cleanup = start(); }], errors);
-		raise(errors);
+		if (cell.owner === owner) {
+			cell.cleanup = cleanup;
+		} else {
+			// 開始中の render() がこの部品を外したか、新しい購読に切り替えた。
+			cleanup?.();
+		}
 	}]);
 }
 
@@ -460,7 +496,7 @@ export function useReducer<S, A, I>(
 	const latest = useRef(reducer);
 
 	// 兄弟の描画が失敗しても、表示中のボタンは前の更新方法で動く。
-	current!.work.push(["publish", () => { latest.current = reducer; }]);
+	publish(() => { latest.current = reducer; });
 
 	const [dispatch] = useState(() => (action: A) => {
 		setValue((previous) => latest.current(previous, action));

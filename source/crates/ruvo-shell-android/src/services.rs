@@ -17,6 +17,16 @@ pub trait Services {
 	/// 開発者向けの記録を出す。
 	fn log(&self, level: LogLevel, message: &str);
 
+	/// ActivityManager が示すヒープの目安（MiB）。取得できなければ 0。
+	fn memory_class(&self) -> i32 {
+		0
+	}
+
+	/// 同梱した `application.js` を読み直す。開発版と、読めないときは None。
+	fn application_script(&self) -> Option<Vec<u8>> {
+		None
+	}
+
 	/// アプリの内部ディレクトリを返す。テストや利用できないホストでは None。
 	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage_directory(&self) -> Option<std::path::PathBuf> {
@@ -184,6 +194,11 @@ pub trait Services {
 
 	/// 画像ファイルの中身を読む。OS が読めない形式なら `None`。
 	fn decode_image(&self, data: &[u8]) -> Option<Image>;
+
+	/// 見せる大きさが変わった画像を、長い辺が `max` 画素に収まるように読み直す。
+	fn decode_image_within(&self, data: &[u8], _max: u16) -> Option<Image> {
+		self.decode_image(data)
+	}
 }
 
 /// OS が用意した描画面。破棄すると OS に返す。

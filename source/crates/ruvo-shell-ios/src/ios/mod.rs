@@ -6,7 +6,13 @@
 //!
 //! UIKit、Engine、JS はすべてメインスレッドで動く。例外は、開発サーバーとの通信と画像の展開だけ。
 
+// 起動するコードと保存先を、同じ版の組み合わせから選ぶ。
+#[cfg(feature = "development")]
+use ruvo_host_apple::development as build_mode;
+#[cfg(not(feature = "development"))]
+use ruvo_host_apple::packaged as build_mode;
 use ruvo_platform::msg;
+
 mod accessibility;
 mod app;
 mod back;
@@ -24,6 +30,7 @@ mod host;
 mod indirect;
 mod input_traits;
 mod keyboard;
+mod menu;
 mod moving;
 mod overlay;
 #[cfg(feature = "picker")]
@@ -52,7 +59,6 @@ use ruvo_render_apple as surface;
 
 /// UIKit のアプリを起動する。
 pub fn run() {
-	abort_on_panic();
 	let Some(mtm) = MainThreadMarker::new() else {
 		eprintln!("{}", msg!("thread.main_only"));
 		return;
@@ -60,17 +66,4 @@ pub fn run() {
 	let delegate = NSString::from_class(app::AppDelegate::class());
 
 	UIApplication::main(None, Some(&delegate), mtm);
-}
-
-/// panic したら、内容を表示して終了させる。
-///
-/// UIKit から呼ばれる関数の外へ巻き戻しが伝わると動作が保証されないため、
-/// 巻き戻しが始まる前に止める。
-fn abort_on_panic() {
-	let report = std::panic::take_hook();
-
-	std::panic::set_hook(Box::new(move |info| {
-		report(info);
-		std::process::abort();
-	}));
 }

@@ -169,6 +169,14 @@ impl Painter<'_> {
 			return false;
 		}
 
+		// OS の部品 (タブバーのアクセサリー) がガラスを描く要素は、ガラスを足さず、中身だけを手前に置く。
+		if element.text("data-over-native").is_some() {
+			self.layers.route(&self.commands, false, None);
+			self.layers.claim(shown, None);
+			self.glass = Some(id);
+			return true;
+		}
+
 		self.layers.route(&self.commands, false, None);
 
 		if self

@@ -292,6 +292,9 @@ Unsupported condition	不支援的條件
 Replace it with a supported at-rule and condition.	請換成受支援的 at 規則和條件。
 Check for missing parentheses, colons or semicolons.	請檢查是否缺少括號、冒號或分號。
 Warning {}:{} {} {}	警告 {}:{} {} {}
+{} is deprecated. Use {}.	{} 已棄用。請改用 {}。
+{} is unavailable on {}. Provide {}.	{} 在 {} 上無法使用。請指定 {}。
+{} is not exported by ruvo. Try {}.	ruvo 未匯出 {}。請嘗試 {}。
 \n  Did you mean this property: {}	\n  您是否想用這個屬性：{}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  解決方法：{}（docs/cli.md 中的「CSS warnings」）
 Type check failed. {}	型別檢查失敗。{}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	將產生專案的 ty
 Type check TypeScript including unused declarations and missing returns	對 TypeScript 做型別檢查，包括未使用的宣告和遺漏的傳回值
 Show names and identifiers of available virtual devices	顯示可用虛擬裝置的名稱和識別碼
 Diagnose development tools and SDKs	診斷開發工具和 SDK
+Migrate ruvo.config.ts to platform sections	將 ruvo.config.ts 依平台分組
+Updated ruvo.config.ts to use platform sections	已將 ruvo.config.ts 依平台分組
+Run ruvo check --fix to migrate ruvo.config.ts	請執行 ruvo check --fix 移轉 ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts 是唯讀檔案
+ruvo.config.ts changed while migrating. Try again	移轉期間 ruvo.config.ts 已變更，請再試一次
 Check TypeScript types, TSX and CSS, and dependencies	檢查 TypeScript 型別、TSX 和 CSS 以及相依套件
 Build an app that does not connect to the development server	建置不連線開發伺服器的應用程式
 Output directory inside the project (default: dist/<platform>)	專案內的輸出目錄（預設：dist/<platform>）
@@ -586,7 +594,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	publicE
 publicEnv lists {} twice	publicEnv 中 {} 出現了兩次
 {} has no value. Set it in .env or the environment	{} 沒有值。請在 .env 或環境變數中設定
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} 未列在 ruvo.config.ts 的 publicEnv 或 secretEnv 中
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	警告：如果程式碼用 import.meta.env 讀取以下變數，任何取得應用程式的人都能讀取它們的值：{}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	警告：如果程式碼用 import.meta.env / ruvo/env 讀取以下變數，任何取得應用程式的人都能讀取它們的值：{}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	secretEnv 的名稱必須以 A 到 Z 開頭，只能使用 A 到 Z、0 到 9 或 _，且不能以 RUVO_ 開頭
 secretEnv lists {} twice	secretEnv 中 {} 出現了兩次
 Import names from ruvo/env with { }	請用 { } 從 ruvo/env 匯入名稱
@@ -600,7 +608,7 @@ The value of {} must be one line of at most 8 KiB	{} 的值必須是不超過 8 
 Restart ruvo dev to reload .env	請重新啟動 ruvo dev 以重新讀取 .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	無法安裝與此 CLI 相符的 SDK：ruvo {}。請檢查網路後重試，或用 npm install -g @ruvodev/cli@latest 安裝已發布的 CLI
 The SDK in the Ruvo source is not version {}	Ruvo 原始碼中的 SDK 版本不是 {}
-Updated ruvo to SDK {}	已將 ruvo 更新為 SDK {}
+No packages were updated	沒有更新任何套件
 {} is not valid JSON	{} 不是有效的 JSON
 Could not update the lock file: {}	無法更新鎖定檔：{}
 Cannot read package.json	無法讀取 package.json
@@ -652,3 +660,20 @@ Cannot run java. Install a JDK	無法執行 java。請安裝 JDK
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	上傳失敗。必須先在 Play Console 建立 App，並給服務帳戶發布權限
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	請同時設定 signing.ios.identity 和 signing.ios.provisioningProfile，或兩者都省略以使用自動簽署
 No answer was entered	未輸入任何內容
+Checking packages	正在檢查套件
+ruvo {} is up to date	ruvo {} 已是最新版本
+Using ruvo {}	正在使用 ruvo {}
+Install the build on a connected device and open it, without a development server	不需開發伺服器,將建置安裝到已連接的裝置並開啟
+Device name or ID for --install (without a value: choose from a list)	--install 使用的裝置名稱或 ID(不帶值:從清單中選擇)
+--install supports only ios and android	--install 僅支援 ios 和 android
+"{wanted}" is not a connected device	「{wanted}」不是已連接的裝置
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	沒有連接裝置。請用傳輸線連接並解鎖,開啟開發者模式(iOS)或 USB 偵錯(Android)
+Several devices are connected. Choose one with --device	連接了多台裝置。請用 --device 選擇
+The device CPU {other} is not supported	不支援裝置的 CPU {other}
+Installing on {}	正在安裝到 {}
+The app was installed but could not be opened. Open it on the device	App 已安裝,但無法開啟。請在裝置上開啟
+--install requires an appId specific to the app	--install 需要 App 專用的 appId
+Preparing development signing with Xcode	正在用 Xcode 準備開發簽署
+Xcode did not create a provisioning profile	Xcode 未建立描述檔
+Cannot read the code signature	無法讀取程式碼簽章
+Installed on the device	已安裝到裝置

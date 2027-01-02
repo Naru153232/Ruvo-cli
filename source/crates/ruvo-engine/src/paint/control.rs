@@ -53,6 +53,8 @@ struct Placed {
 	node: NodeId,
 	/// 重ねる表示の一覧での位置。
 	overlay: usize,
+	/// 輪と暦はスクロールバーが通っても OS の選択位置を保つ。
+	picker: bool,
 	/// これより後の命令は、部品より手前に描く。
 	end: usize,
 }
@@ -67,6 +69,8 @@ pub struct Controls {
 	/// ホストが `tint` を変えられる部品と見せ方。
 	tintable: Rc<[(ControlKind, &'static str)]>,
 	placed: Vec<Placed>,
+	/// スクロールバーのつまみを描く命令の位置。アプリが描く同じ形の要素と区別する。
+	indicators: Vec<usize>,
 }
 
 impl Controls {
@@ -76,6 +80,19 @@ impl Controls {
 			if placed.end > at {
 				placed.end += added;
 			}
+		}
+
+		for index in &mut self.indicators {
+			if *index >= at {
+				*index += added;
+			}
+		}
+	}
+
+	/// 先に置いた選択部品がなければ、つまみの位置を保存する必要はない。
+	pub(crate) fn indicator(&mut self, index: usize) {
+		if self.placed.iter().any(|placed| placed.picker) {
+			self.indicators.push(index);
 		}
 	}
 
@@ -203,12 +220,29 @@ impl Painter<'_> {
 			control.tint = Some(accent);
 		}
 		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+		// OS が面を移動し、内容は Ruvo が描く。面自体の矩形を渡すと、中身を
+		// スクロールしても位置がずれず、子やスクロールバーで印が隠れない。
+		if control.kind == ControlKind::Sheet {
+			self.overlays
+				.add(id, OverlayContent::Control(control), rect, screen);
+			return false;
+		}
+
+		let picker = matches!(
+			control.kind,
+			ControlKind::Wheel
+				| ControlKind::Date
+				| ControlKind::Time
+				| ControlKind::DateTime
+				| ControlKind::Days
+		);
 		let overlay = self.overlays.len();
 		let shown = (self.overlays).add(id, OverlayContent::Control(control), rect, screen);
 
 		self.controls.placed.push(Placed {
 			node: id,
 			overlay,
+			picker,
 			end: self.commands.len(),
 		});
 
@@ -263,8 +297,14 @@ pub(super) fn hide_covered(
 			continue;
 		};
 		let rect = geometry.visible(rect);
+		let indicator = controls.indicators.binary_search(&index).is_ok();
 
 		for placed in controls.placed.iter().filter(|placed| placed.end <= index) {
+			// つまみは操作を受けない。通過のたびに輪や暦の中身を別の表示へ切り替えない。
+			if indicator && placed.picker {
+				continue;
+			}
+
 			if touches(&overlays[placed.overlay].clip, &rect) {
 				covered.insert(placed.node);
 			}

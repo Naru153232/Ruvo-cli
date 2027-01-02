@@ -14,9 +14,7 @@ use std::rc::Rc;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
-use objc2::{
-	AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
-};
+use objc2::{AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_app_kit::{
 	NSEvent, NSMenuItem, NSMenuItemValidation, NSTextField, NSTextInputClient, NSTrackingArea,
 	NSTrackingAreaOptions, NSView,
@@ -42,16 +40,20 @@ use super::surface;
 
 /// [`HostView`] が持つ状態。
 pub struct Ivars {
-	pub host: RefCell<Option<Host>>,
+	pub events: ruvo_host_apple::Events<HostView, Host>,
 	#[cfg(feature = "development")]
 	pub link: RefCell<Option<Rc<DevLink>>>,
 	/// macOS 14 より前では空。代わりに `frame_timer` を使う。
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
 	pub frame_timer: RefCell<Option<Retained<NSTimer>>>,
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
+	/// 途中で失敗した処理があり、次の描画で描画領域から作り直す。
+	pub redraw: Cell<bool>,
 	pub lifecycle: Cell<Lifecycle>,
 	/// 最後に Engine へ渡した画面の状態。
 	pub viewport: Cell<Option<Viewport>>,
+	/// メモリ不足の監視。
+	pub(super) pressure: RefCell<Option<super::pressure::Monitor>>,
 	/// 表示中の画面。
 	pub image: RefCell<Option<CFRetained<CGImage>>>,
 	pub cursor: Cell<Cursor>,
@@ -96,7 +98,7 @@ pub struct Ivars {
 	pub picker: RefCell<Option<super::picker::Picking>>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// Engine の画面を表示し、入力を受け取る。
 	// SAFETY: 上書きするメソッドは NSView の約束を守る。Drop はない。
 	#[unsafe(super(NSView))]
@@ -127,8 +129,10 @@ define_class!(
 		/// AppKit がレイヤーを作り直したときなどに、同じ画面を表示し直す。
 		#[unsafe(method(updateLayer))]
 		fn update_layer(&self) {
-			if let (Some(layer), Some(image)) = (self.layer(), &*self.ivars().image.borrow()) {
-				surface::present(&layer, image);
+			let image = self.ivars().image.borrow().clone();
+
+			if let (Some(layer), Some(image)) = (self.layer(), image) {
+				surface::present(&layer, &image);
 			}
 		}
 
@@ -384,7 +388,7 @@ define_class!(
 		#[unsafe(method(selectAppMenuItem:))]
 		fn select_app_menu_item(&self, item: &NSMenuItem) {
 			if let Ok(id) = u32::try_from(item.tag()) {
-				self.drive(|host| host.engine.select_menu(id));
+				self.drive(move |host| host.engine.select_menu(id));
 			}
 		}
 
@@ -461,19 +465,20 @@ define_class!(
 		/// 変換中の文字を確定する。
 		#[unsafe(method(unmarkText))]
 		fn unmark_text(&self) {
-			self.ivars().marked.set(false);
-			self.drive(|host| host.engine.finish_composing());
+			self.finish_marked_text();
 		}
 
 		/// 選択範囲を返す。
 		#[unsafe(method(selectedRange))]
 		fn selected_range(&self) -> NSRange {
+			on_panic!(super::text_client::NO_RANGE);
 			self.selection()
 		}
 
 		/// 変換中の範囲を返す。
 		#[unsafe(method(markedRange))]
 		fn marked_range(&self) -> NSRange {
+			on_panic!(super::text_client::NO_RANGE);
 			self.composing()
 		}
 
@@ -508,6 +513,7 @@ define_class!(
 		/// 画面全体の座標にある文字の位置を返す。
 		#[unsafe(method(characterIndexForPoint:))]
 		fn character_index(&self, point: NSPoint) -> NSUInteger {
+			on_panic!(super::text_client::NO_RANGE.location);
 			self.index_at_screen(point)
 		}
 	}
@@ -517,14 +523,16 @@ impl HostView {
 	/// 作成する。Engine は [`HostView::start`] で作る。
 	pub fn new(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
 		let this = Self::alloc(mtm).set_ivars(Ivars {
-			host: RefCell::new(None),
+			events: Default::default(),
 			#[cfg(feature = "development")]
 			link: RefCell::new(None),
 			display_link: RefCell::new(None),
 			frame_timer: RefCell::new(None),
 			wake: RefCell::new(None),
+			redraw: Cell::new(false),
 			lifecycle: Cell::new(Lifecycle::Active),
 			viewport: Cell::new(None),
+			pressure: RefCell::default(),
 			image: RefCell::new(None),
 			cursor: Cell::new(Cursor::Default),
 			buttons: RefCell::default(),
@@ -585,7 +593,7 @@ impl HostView {
 		};
 
 		if self.ivars().viewport.replace(Some(viewport)) != Some(viewport) {
-			self.drive(|host| host.engine.handle(Event::Viewport(viewport)));
+			self.drive(move |host| host.engine.handle(Event::Viewport(viewport)));
 		}
 	}
 
@@ -598,10 +606,15 @@ impl HostView {
 		}
 	}
 
+	/// OS のメモリ不足の知らせを Engine に伝える。
+	pub(super) fn release_memory(&self) {
+		self.drive(Host::release_memory);
+	}
+
 	/// アプリの状態を伝える。見えない間は描画を止めるが、更新は受け取り続ける。
 	pub fn lifecycle(&self, state: Lifecycle) {
 		if self.ivars().lifecycle.replace(state) != state {
-			self.drive(|host| {
+			self.drive(move |host| {
 				host.engine.handle(Event::Lifecycle(state));
 
 				if state == Lifecycle::Background {

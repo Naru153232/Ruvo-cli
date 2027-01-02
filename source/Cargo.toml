@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.25"
+version = "0.1.26"
 edition = "2024"
 rust-version = "1.90"
 publish = false
@@ -25,6 +25,7 @@ ruvo-js-quickjs = { path = "crates/ruvo-js-quickjs" }
 ruvo-text-parley = { path = "crates/ruvo-text-parley" }
 ruvo-svg = { path = "crates/ruvo-svg" }
 ruvo-render-cpu = { path = "crates/ruvo-render-cpu" }
+ruvo-host-apple = { path = "crates/ruvo-host-apple" }
 ruvo-render-apple = { path = "crates/ruvo-render-apple" }
 ruvo-desktop = { path = "crates/ruvo-desktop", default-features = false }
 ruvo-dev-client = { path = "crates/ruvo-dev-client" }

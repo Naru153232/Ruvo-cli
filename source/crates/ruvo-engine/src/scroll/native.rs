@@ -4,24 +4,50 @@
 //! 置く。余分の中を動く間は描き直さない。見た目が変わらないと言える画面だけを対象にし、
 //! それ以外は Engine がスクロールする。
 
-use ruvo_platform::{
-	Color, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem, Transform,
-};
+use ruvo_platform::{Color, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem, Transform};
 use serde_json::json;
 
 use super::options;
+use crate::containing::scrollers;
+use crate::css::length::Length;
 use crate::css::style::{Display, Overflow};
 use crate::engine::Engine;
 use crate::hit::{hit, scroll_range};
+use crate::paint::boxes::clip_shape;
 use crate::paint::stacking::is_fixed_to_screen;
-use crate::paint::{fixed_origin, paint_subtree};
-use crate::tree::{Node, Tree};
+use crate::paint::{fixed_origin, paint_page, snapped_rect};
+use crate::tree::Tree;
+
+#[cfg(test)]
+mod tests;
 
 /// 画面の面積のうち、これ以上を占めるスクロールだけを任せる。
 const MAIN_AREA: f32 = 0.4;
 
 /// 枠の位置の比較で許すずれ。
 const SLACK: f32 = 0.5;
+
+/// RGBA8 の中身は最大 32 MiB、そのうち余白は上下合わせて最大 4 MiB とする。
+pub(crate) const MAX_CONTENT_PIXELS: f32 = 8.0 * 1024.0 * 1024.0;
+const MAX_MARGIN_PIXELS: f32 = 512.0 * 1024.0;
+
+/// 余白を物理画素の整数倍に揃える。すぐに描き直すほど余白が狭くなる画面では別面を使わない。
+fn scroll_margin(rect: Rect, scale: f32) -> Option<f32> {
+	let width = (rect.width * scale).ceil();
+	let height = (rect.height * scale).ceil();
+
+	if !(width > 0.0 && height > 0.0) {
+		return None;
+	}
+
+	let remaining = (MAX_CONTENT_PIXELS / width).floor() - height;
+	let margin = (height * 0.5)
+		.ceil()
+		.min((MAX_MARGIN_PIXELS / width).floor())
+		.min((remaining * 0.5).floor());
+
+	(margin >= height / 32.0).then_some(margin / scale)
+}
 
 /// ホストのスクロールに任せる要素。
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -33,37 +59,53 @@ pub struct NativePage {
 	pub top: f32,
 	/// 中身全体の高さ。
 	pub height: f32,
+	/// 上下それぞれに描く余白。物理画素数に応じて上限を設ける。
+	pub margin: f32,
 	/// 中身の下に敷く色。
 	pub background: Color,
 }
 
-/// 要素と、その子孫を返す。`display: none` の中は含めない。
-fn subtree(tree: &Tree, id: NodeId) -> Vec<NodeId> {
-	let mut found = Vec::new();
+/// スクロールや固定表示の候補を探す。非表示の中と、固定も内側のスクロールもない行は除く。
+fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 	let mut stack = vec![id];
 
-	while let Some(id) = stack.pop() {
-		let Some(node) = tree.get(id) else {
-			continue;
-		};
+	std::iter::from_fn(move || {
+		while let Some(id) = stack.pop() {
+			let Some(node) = tree.get(id) else {
+				continue;
+			};
 
-		if node.element().is_none() || node.style.layout.display == Display::None {
-			continue;
+			if node.element().is_none() || node.style.layout.display == Display::None {
+				continue;
+			}
+
+			if tree.simple_rows(id).is_none() {
+				stack.extend(node.children.iter().copied());
+			}
+			return Some(id);
 		}
 
-		found.push(id);
-		stack.extend(node.children.iter().copied());
-	}
-
-	found
+		None
+	})
 }
 
-/// OS の表示を重ねる要素かを返す。位置が描くときに決まる。
-fn has_surface(node: &Node) -> bool {
-	matches!(node.tag(), "video" | "native")
-		|| node.element().is_some_and(|element| {
-			element.text("data-glass").is_some() || element.text("data-control").is_some()
+/// 枠自身かその子孫で、途中で非表示になっていないかを調べる。
+fn inside(tree: &Tree, root: NodeId, child: NodeId) -> bool {
+	tree.path(child)
+		.take_while(|id| {
+			let node = &tree.nodes[id];
+
+			node.element().is_some() && node.style.layout.display != Display::None
 		})
+		.any(|id| id == root)
+}
+
+/// この枠の中で OS の表示を重ねる候補を返す。
+fn surfaces(tree: &Tree, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+	tree.surfaces
+		.iter()
+		.copied()
+		.filter(move |&child| inside(tree, root, child))
 }
 
 /// 見えている要素の、画面の中の枠。
@@ -79,7 +121,11 @@ fn shown_rect(tree: &Tree, id: NodeId) -> Option<Rect> {
 	let at = fixed_origin(tree, id);
 	let (width, height) = (node.layout.rect.width, node.layout.rect.height);
 	let own = match node.style.paint.has_transform() {
-		true => node.style.paint.flat_matrix(width, height).unwrap_or_default(),
+		true => node
+			.style
+			.paint
+			.flat_matrix(width, height)
+			.unwrap_or_default(),
 		false => Transform::default(),
 	};
 	let start = own.apply(Point::default());
@@ -94,6 +140,51 @@ fn shown_rect(tree: &Tree, id: NodeId) -> Option<Rect> {
 		(end.x - start.x).abs(),
 		(end.y - start.y).abs(),
 	))
+}
+
+/// 通常描画と同じく親の原点から順に枠を丸め、画面と祖先の切り抜きに収まるか確かめる。
+fn page_rect(tree: &Tree, id: NodeId, screen: Rect, scale: f32) -> Option<Rect> {
+	let path: Vec<_> = tree.path(id).collect();
+	let mut visible = snapped_rect(screen, scale);
+	let mut rect = Rect::default();
+
+	for &ancestor in path.iter().rev() {
+		let node = &tree.nodes[&ancestor];
+		let paint = &node.style.paint;
+		let changes = node.style.text.hidden
+			|| paint.radius != [[Length::ZERO; 2]; 4]
+			|| paint.holds_fixed()
+			|| paint.opacity < 1.0
+			|| paint.clip_path.is_some()
+			|| paint.mask.is_some();
+
+		if changes || (ancestor != id && node.layout.scroll != Point::default()) {
+			return None;
+		}
+
+		let place = node.layout.rect;
+		let frame = if is_fixed_to_screen(tree, ancestor) {
+			let at = fixed_origin(tree, ancestor);
+
+			Rect::new(at.x, at.y, place.width, place.height)
+		} else {
+			place.offset(rect.x, rect.y)
+		};
+
+		rect = snapped_rect(frame, scale);
+
+		if ancestor != id && node.style.clips() {
+			let clip = clip_shape(&node.style, rect)?;
+
+			visible = visible.intersect(&clip.rect);
+		}
+	}
+
+	(rect.x >= visible.x
+		&& rect.y >= visible.y
+		&& rect.right() <= visible.right()
+		&& rect.bottom() <= visible.bottom())
+	.then_some(rect)
 }
 
 /// 2つの枠が、面積を持って重なるかを返す。
@@ -128,6 +219,22 @@ fn backdrop_color(tree: &Tree, id: NodeId) -> Option<Color> {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// ホストの標準のスクロールに任せられる、画面の主なスクロールを返す。
 	pub fn native_page(&self) -> Option<NativePage> {
+		let page = self.scroll_page()?;
+
+		// ブラウザは触れた時点で縦スクロールを許すか決める。つまみを引き始めてから
+		// 切り替えると操作が取り消されるので、一覧の中では最初から Engine が指を受ける。
+		let custom = self.viewport.touch
+			&& self
+				.tree
+				.vertical_drags
+				.iter()
+				.any(|&child| inside(&self.tree, page.id, child));
+
+		(!custom).then_some(page)
+	}
+
+	/// 入力を誰が扱うかにかかわらず、描いた中身をずらして見せられる枠を返す。
+	pub(crate) fn scroll_page(&self) -> Option<NativePage> {
 		// 動きの途中やモーダルがある間は、Engine がまとめて描く。
 		if !self.tree.moving.is_empty() || !self.tree.modals.is_empty() {
 			return None;
@@ -141,11 +248,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let smallest = self.viewport.width * self.viewport.height * MAIN_AREA;
 
 		subtree(&self.tree, self.tree.root?)
-			.into_iter()
 			.filter(|id| {
-				let style = &self.tree.nodes[id].style.layout;
+				let style = &self.tree.nodes[id].style;
 
-				style.overflow_y == Overflow::Scroll && area(id) >= smallest
+				style.layout.overflow_y == Overflow::Scroll
+					&& !style.text.hidden
+					&& area(id) >= smallest
+					&& scroll_range(&self.tree, *id, &self.viewport).max.y > 0.0
 			})
 			.max_by(|a, b| area(a).total_cmp(&area(b)))
 			.and_then(|id| self.page_of(id))
@@ -176,34 +285,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
-		// 祖先の変形、半透明、切り抜き、スクロールは、別の面に再現できない。
-		for ancestor in tree.path(id) {
-			let node = &tree.nodes[&ancestor];
-			let paint = &node.style.paint;
-			let changes = paint.holds_fixed()
-				|| paint.opacity < 1.0
-				|| paint.clip_path.is_some()
-				|| paint.mask.is_some();
+		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+		let rect = page_rect(tree, id, screen, self.viewport.scale)?;
 
-			if changes || (ancestor != id && node.layout.scroll != Point::default()) {
-				return None;
-			}
-		}
-
-		let at = fixed_origin(tree, id);
-		let rect = Rect::new(at.x, at.y, node.layout.rect.width, node.layout.rect.height);
-
-		if rect.x < -SLACK
-			|| rect.y < -SLACK
-			|| rect.right() > self.viewport.width + SLACK
-			|| rect.bottom() > self.viewport.height + SLACK
-		{
-			return None;
-		}
-
-		let inside = subtree(tree, id);
-
-		for child in inside.iter().copied().filter(|child| *child != id) {
+		for child in subtree(tree, id).skip(1) {
 			let node = &tree.nodes[&child];
 
 			if tree.sticky.contains(&child) || is_fixed_to_screen(tree, child) {
@@ -221,7 +306,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		// 手前に重なる要素は、ホストのスクロールの下に隠れてしまう。
 		let covered = tree.out_of_flow.iter().copied().any(|other| {
-			!inside.contains(&other)
+			!tree.path(other).any(|ancestor| ancestor == id)
 				&& !tree.path(id).any(|ancestor| ancestor == other)
 				&& shown_rect(tree, other).is_some_and(|other| overlaps(other, rect))
 		});
@@ -235,8 +320,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			rect,
 			top: node.layout.scroll.y,
 			height: rect.height + range.max.y,
+			margin: scroll_margin(rect, self.viewport.scale)?,
 			background: backdrop_color(tree, id)?,
 		})
+	}
+
+	/// 中に、OS の表示を重ねる要素があるかを返す。
+	pub(crate) fn holds_surface(&self, id: NodeId) -> bool {
+		surfaces(&self.tree, id).next().is_some()
 	}
 
 	/// ホストに任せた要素を覚える。Engine は、その要素を指で動かさず、スクロールバーも描かない。
@@ -247,39 +338,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 任せた要素の中身を、上下に `margin` の余分を付けて描く。
 	pub fn native_scene(&mut self, page: NativePage, margin: f32) -> Option<Scene> {
 		let now = self.platform.now();
-		let node = self.tree.nodes.get_mut(&page.id)?;
-		let (rect, scroll) = (node.layout.rect, node.layout.scroll);
 
-		// 枠を上下に広げ、同じだけ戻してスクロールすると、中身の位置は変わらずに余分が描ける。
-		node.layout.rect.y -= margin;
-		node.layout.rect.height += margin * 2.0;
-		node.layout.scroll.y -= margin;
-
-		let mut painter = self.painter(now, Vec::new());
-
-		painter.stacking.force_context(page.id);
-
-		let scene = paint_subtree(painter, page.id);
-
-		if let Some(node) = self.tree.nodes.get_mut(&page.id) {
-			(node.layout.rect, node.layout.scroll) = (rect, scroll);
-		}
-
-		scene.map(|mut scene| {
-			scene.background = page.background;
-			scene
-		})
+		paint_page(self.painter(now, Vec::new()), page, margin)
 	}
 
 	/// ホストのスクロールが動いたので、位置を合わせる。描き直しは頼まない。
 	pub fn native_scroll_to(&mut self, top: f32) {
-		let Some(id) = self.native else {
+		let Some(id) = self.native.filter(|id| self.tree.get(*id).is_some()) else {
 			return;
 		};
+		// 末尾でブラウザが返す端数や、更新の直前の古いスクロール位置を範囲に収める。
+		let max = scroll_range(&self.tree, id, &self.viewport).max.y;
+		let top = top.max(0.0).min(max);
 		let Some(node) = self.tree.get_mut(id) else {
 			return;
 		};
-		let top = top.max(0.0);
 
 		if node.layout.scroll.y == top {
 			return;
@@ -300,13 +373,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		let chain = self.scroll_chain(target, delta);
-		// 余りを渡さない内側の要素の上では、端に着いていてもページを動かさない。
-		let held = self.holds_scroll(target, delta) && chain.last().copied() != self.native;
+		let mut inside = true;
 
-		held || (chain.into_iter())
-			.take_while(|id| Some(*id) != self.native)
-			.any(|id| self.scroll_step(id, delta).0 != self.tree.nodes[&id].layout.scroll)
+		for id in scrollers(&self.tree, target) {
+			// 任せた枠より外側でも、最初に余りを止める要素までは調べる。
+			if self.contains_scroll(id, delta) {
+				return Some(id) != self.native;
+			}
+
+			if Some(id) == self.native {
+				inside = false;
+			}
+
+			if inside && self.scroll_step(id, delta).0 != self.tree.nodes[&id].layout.scroll {
+				return true;
+			}
+		}
+
+		false
 	}
 
 	/// 任せた要素の見えている範囲に、OS の表示を重ねる要素があるかを返す。
@@ -320,12 +404,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		subtree(&self.tree, id).into_iter().any(|child| {
+		surfaces(&self.tree, id).any(|child| {
 			let node = &self.tree.nodes[&child];
-
-			if !has_surface(node) {
-				return false;
-			}
 
 			// スクロールする祖先の位置を引いて、任せた枠の上端からの位置にする。
 			let top: f32 = (self.tree.path(child))

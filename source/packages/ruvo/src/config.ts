@@ -49,7 +49,7 @@ export interface InfoPlist {
 	[key: string]: string | boolean | readonly string[] | undefined;
 }
 
-/** 切り替え用のアイコン。名前 (英小文字、数字、_) と PNG の場所。 */
+/** 切り替え用のアイコンは 10 個まで。英小文字で始まる 40 文字以内の名前 (英小文字、数字、_) と PNG の場所。 */
 type AlternateIcons = Readonly<Record<string, string>>;
 type Splash = { image?: string; backgroundColor?: string };
 type Orientation = "portrait" | "landscape";
@@ -143,8 +143,8 @@ export interface Config {
 	 */
 	publicEnv?: readonly `RUVO_PUBLIC_${string}`[];
 	/**
-	 * 省略できる。`.env` の値は、登録しなくても `import.meta.env.名前` で使える。書くと、使える名前を
-	 * publicEnv とここに書いたものに限る。**コードが読んだ値は、アプリを持つ人なら取り出せる。**
+	 * 接頭辞のない既存の公開設定を個別に許可する。省略時は空。
+	 * 値は配布物に入るため、機密情報を指定しない。新しい設定には publicEnv を使う。
 	 */
 	secretEnv?: readonly string[];
 	/**

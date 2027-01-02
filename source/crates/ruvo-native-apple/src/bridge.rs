@@ -3,8 +3,7 @@
 //! Swift は任意のスレッドで結果を返す。ここでメインキューに移し、Engine の処理中には
 //! 届かないようにする。引数、結果、端末トークンの中身はログに出さない。
 
-use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
@@ -14,7 +13,11 @@ use std::sync::OnceLock;
 use dispatch2::DispatchQueue;
 use objc2::MainThreadMarker;
 use objc2_foundation::NSBundle;
-use ruvo_platform::{DeviceError, NativeCall, ServiceReply};
+use ruvo_host_apple::{callback, callback_or};
+use ruvo_platform::{DeviceError, ServiceReply};
+
+mod calls;
+pub use calls::{NativeCalls, cancel};
 
 /// OS のエラー文は渡さず、固定の種類だけを返す。
 pub type Reply = Result<ServiceReply, DeviceError>;
@@ -55,20 +58,10 @@ unsafe extern "C" {
 	fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 }
 
-/// 結果を待っている依頼。
-struct Waiting {
-	/// Engine が付けた番号。
-	token: u64,
-	send: Box<dyn FnOnce(Reply)>,
-}
-
 /// 続けて届く値の渡し先。
 type Sink = Rc<dyn Fn(&str, &str, &str)>;
 
 thread_local! {
-	/// アプリの終了まで重ならない番号で依頼を見分ける。メインスレッドだけで使う。
-	static WAITING: RefCell<BTreeMap<u64, Waiting>> = const { RefCell::new(BTreeMap::new()) };
-	static LAST: Cell<u64> = const { Cell::new(0) };
 	static SINK: RefCell<Option<Sink>> = const { RefCell::new(None) };
 }
 
@@ -235,51 +228,6 @@ pub fn listen(sink: impl Fn(&str, &str, &str) + 'static) {
 	unsafe { (library.listen)(event) };
 }
 
-/// 依頼を始める。結果は、この関数から戻った後にメインスレッドで `finish` に渡す。
-pub fn start(
-	token: u64,
-	call: NativeCall,
-	finish: impl FnOnce(Reply) + 'static,
-) -> Result<(), DeviceError> {
-	MainThreadMarker::new().ok_or(DeviceError::Unavailable)?;
-
-	let library = library().ok_or(DeviceError::Unavailable)?;
-	let text = |value: String| CString::new(value).map_err(|_| DeviceError::Invalid);
-	let (module, method, args) = (text(call.module)?, text(call.method)?, text(call.args)?);
-	let id = LAST.get() + 1;
-
-	LAST.set(id);
-	// 結果は必ずメインキューを経由するので、登録より先に届くことはない。
-	WAITING.with_borrow_mut(|waiting| {
-		waiting.insert(
-			id,
-			Waiting {
-				token,
-				send: Box::new(finish),
-			},
-		)
-	});
-	// SAFETY: 文字列は呼び出しの間だけ有効で、Swift は戻る前に複製する。
-	unsafe { (library.start)(id, module.as_ptr(), method.as_ptr(), args.as_ptr(), done) };
-	Ok(())
-}
-
-/// 番号の合う依頼を取り消す。OS が確定した購入や保存は戻らないことがある。
-pub fn cancel(token: u64) {
-	let stopped = WAITING.with_borrow_mut(|waiting| {
-		let id = waiting
-			.iter()
-			.find_map(|(id, item)| (item.token == token).then_some(*id))?;
-
-		waiting.remove(&id).map(|_| id)
-	});
-
-	if let (Some(id), Some(library)) = (stopped, library()) {
-		// SAFETY: 数値だけを渡す。
-		unsafe { (library.cancel)(id) };
-	}
-}
-
 /// Swift が返した状態の番号を、共通の失敗に変える。
 fn error(status: c_int) -> DeviceError {
 	match status {
@@ -314,42 +262,50 @@ unsafe fn copy(text: *const c_char) -> Option<String> {
 
 /// Swift から任意のスレッドで呼ばれ、結果をメインキューに移す。
 extern "C" fn done(id: u64, status: c_int, data: *const c_char) {
-	// SAFETY: Swift は呼び出しの間だけ有効な文字列か null を渡す。
-	let text = unsafe { copy(data) };
-	let reply = match (status, text) {
-		(0, Some(text)) => Ok(ServiceReply::Json(text)),
-		(0, None) => Ok(ServiceReply::Json("null".to_owned())),
-		(status, _) => Err(error(status)),
-	};
+	// 結果を読めなくても、依頼には失敗を返す。
+	let reply = callback_or(
+		|| {
+			// SAFETY: Swift は呼び出しの間だけ有効な文字列か null を渡す。
+			let text = unsafe { copy(data) };
 
-	DispatchQueue::main().exec_async(move || {
-		// 取り出してから呼び、呼び出し先が次の依頼を始められるようにする。
-		let item = WAITING.with_borrow_mut(|waiting| waiting.remove(&id));
+			match (status, text) {
+				(0, Some(text)) => Ok(ServiceReply::Json(text)),
+				(0, None) => Ok(ServiceReply::Json("null".to_owned())),
+				(status, _) => Err(error(status)),
+			}
+		},
+		|| Err(DeviceError::Io),
+	);
 
-		if let Some(item) = item {
-			(item.send)(reply);
-		}
+	callback(|| {
+		DispatchQueue::main().exec_async(move || {
+			callback(|| calls::finish(id, reply));
+		});
 	});
 }
 
 /// Swift から任意のスレッドで呼ばれ、続けて届く値をメインキューに移す。
 extern "C" fn event(module: *const c_char, name: *const c_char, data: *const c_char) {
-	// SAFETY: Swift は呼び出しの間だけ有効な文字列を渡す。
-	let (Some(module), Some(name), Some(data)) =
-		(unsafe { copy(module) }, unsafe { copy(name) }, unsafe {
-			copy(data)
-		})
-	else {
-		return;
-	};
+	callback(|| {
+		// SAFETY: Swift は呼び出しの間だけ有効な文字列を渡す。
+		let (Some(module), Some(name), Some(data)) =
+			(unsafe { copy(module) }, unsafe { copy(name) }, unsafe {
+				copy(data)
+			})
+		else {
+			return;
+		};
 
-	DispatchQueue::main().exec_async(move || {
-		// 複製してから呼び、渡し先の中で置き換えても借用が重ならないようにする。
-		let sink = SINK.with_borrow(Clone::clone);
+		DispatchQueue::main().exec_async(move || {
+			callback(|| {
+				// 複製してから呼び、渡し先の中で置き換えても借用が重ならないようにする。
+				let sink = SINK.with_borrow(Clone::clone);
 
-		if let Some(sink) = sink {
-			sink(&module, &name, &data);
-		}
+				if let Some(sink) = sink {
+					sink(&module, &name, &data);
+				}
+			});
+		});
 	});
 }
 

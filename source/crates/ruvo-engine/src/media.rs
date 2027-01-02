@@ -104,6 +104,13 @@ fn notify(
 }
 
 impl Media {
+	/// JS が止まると誰も操作できないので、開いている再生をすべて閉じる。
+	pub(super) fn stop(&mut self, platform: &mut impl Platform) {
+		for id in std::mem::take(&mut self.items).into_keys() {
+			platform.control_media(id, MediaCommand::Close);
+		}
+	}
+
 	/// SDK の指示を一件処理する。開けなければ、その理由をすぐに知らせる。
 	pub(super) fn request(
 		&mut self,

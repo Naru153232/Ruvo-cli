@@ -220,18 +220,23 @@ function connectLifecycle(host, canvas, onResume) {
 
 		initial = false;
 	}, host.signal);
-	canvas.addEventListener("contextrestored", () => host.requestFrame(), { signal: host.signal });
+	// 画面の内容が前と同じでも、消えた中身を描き直す。
+	for (const surface of [canvas, host.native.canvas]) {
+		surface.addEventListener("contextrestored", () => host.run("ruvo_redraw"), { signal: host.signal });
+	}
 }
 
 /**
  * 画面の初期値を渡した後、一度だけアプリを開始する。
  *
  * @param {string} initial 同梱版の素材。開発版では使わない
- * @param {Pick<import("./wasm-host.js").HostServices, "imports" | "afterFrame">} [services] 追加の機能
+ * @param {Pick<import("./wasm-host.js").HostServices, "imports" | "afterFrame"> & {
+ *   module?: WebAssembly.Module
+ * }} [services] 追加の機能と先に読み込んだ Engine
  * @param {() => void} [onResume] 表示時の処理
  * @returns {Promise<WasmHost | null>} 動作中のホスト
  */
-export async function mount(initial, services = {}, onResume) {
+export async function mount(initial, { module, ...services } = {}, onResume) {
 	const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("ruvo-surface"));
 	const textInput = new TextInput(canvas, {
 		onEdit: (edit) => {
@@ -269,7 +274,7 @@ export async function mount(initial, services = {}, onResume) {
 	}, { once: true });
 
 	try {
-		await host.load(new URL("ruvo-shell-web.wasm", import.meta.url));
+		await host.load(module);
 		await connectViewport(host, canvas);
 		host.run("ruvo_language", navigator.language);
 

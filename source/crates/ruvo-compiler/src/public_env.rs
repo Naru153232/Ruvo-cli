@@ -1,5 +1,4 @@
-//! アプリに入れる設定。`import.meta.env.名前` を文字列に置き換える。名前を登録しなくても使える。
-//! secretEnv を書いたアプリでは、publicEnv と secretEnv に登録した名前だけを使える。
+//! アプリ用に登録した設定。参照した名前の値だけを文字列に置き換える。
 //!
 //! 値の読み込み元は呼び出し側が決める。ここは名前の規則と、置き換える一覧だけを持つ。
 
@@ -45,18 +44,6 @@ pub fn check_public_name(name: &str) -> Result<(), String> {
 	}
 
 	Ok(())
-}
-
-/// この項目があると、登録していない名前も読める。名前の規則に合わないため、アプリからは参照できない。
-pub const ANY_ENV_NAME: &str = "*";
-
-/// 登録せずに読む名前を含めて、アプリが読める名前かを調べる。
-pub fn check_env_name(name: &str) -> Result<(), String> {
-	if name.starts_with(PUBLIC_PREFIX) {
-		check_public_name(name)
-	} else {
-		check_secret_name(name)
-	}
 }
 
 /// secretEnv に書ける名前かを調べる。
@@ -197,6 +184,38 @@ mod tests {
 		}
 	}
 
+	/// 同じコンパイラに値を設定し直せば、ソースを編集しなくても参照箇所だけを更新する。
+	#[test]
+	fn changing_public_env_invalidates_embedded_values() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let entry = "import {label} from './label'; console.log(label);";
+
+		fs::write(root.join("app.ts"), entry).unwrap();
+
+		for body in [
+			"export const label = import.meta.env.RUVO_PUBLIC_LABEL;",
+			"import {RUVO_PUBLIC_LABEL} from 'ruvo/env'; export const label = RUVO_PUBLIC_LABEL;",
+		] {
+			fs::write(root.join("label.ts"), body).unwrap();
+			let value = |text: &str| {
+				PublicEnv::from([("RUVO_PUBLIC_LABEL".to_owned(), Some(text.to_owned()))])
+			};
+			let mut compiler = Compiler::new(root, "app.ts").with_public_env(value("first"));
+
+			compiler.build_all().unwrap();
+			compiler = compiler.with_public_env(value("second"));
+			let update = compiler.apply_changes(&[]).unwrap();
+
+			assert_eq!(update.modules.len(), 1);
+			assert_eq!(update.modules[0].id, "label.ts");
+			assert!(update.modules[0].code.contains("second"));
+			compiler = compiler.with_public_env(PublicEnv::new());
+			assert!(compiler.apply_changes(&[]).is_err());
+		}
+	}
+
+	/// 利用できる公開名と、秘密値を示す名前を区別する。
 	#[test]
 	fn names() {
 		assert!(check_public_name("RUVO_PUBLIC_API_URL").is_ok());

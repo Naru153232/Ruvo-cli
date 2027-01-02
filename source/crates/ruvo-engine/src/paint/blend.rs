@@ -134,7 +134,7 @@ impl<'a> Painter<'a> {
 		}
 
 		// 後ろから入れると、前の位置がずれない。
-		inserts.sort_by_key(|(at, _)| *at);
+		crate::sort::by_key(&mut inserts, |(at, _)| *at);
 
 		for (at, commands) in inserts.into_iter().rev() {
 			let added = commands.len();
@@ -314,7 +314,7 @@ fn tints(parts: &[&Placed], area: Rect, color: impl Fn(&Placed) -> Color) -> Bru
 		})
 		.collect();
 
-	stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+	crate::sort::by(&mut stops, |a, b| a.0.total_cmp(&b.0));
 
 	let end = |at: f32| match across {
 		true => Point { x: at, y: area.y },

@@ -8,6 +8,8 @@
 //! 表示する側は swift フォルダーにあり、保存先と名前の決まりを合わせる。
 
 #[cfg(target_vendor = "apple")]
+mod platform;
+#[cfg(target_vendor = "apple")]
 mod store;
 
 #[cfg(target_vendor = "apple")]

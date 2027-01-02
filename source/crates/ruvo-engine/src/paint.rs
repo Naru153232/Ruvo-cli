@@ -18,7 +18,9 @@ mod mask;
 mod native;
 mod overlay;
 mod plane;
+pub(crate) mod rows;
 pub(crate) mod stacking;
+mod subtree;
 mod text;
 mod text_clip;
 mod visible;
@@ -37,6 +39,7 @@ use crate::selection::RunKey;
 use crate::tree::{Node, Tree};
 pub use control::Controls;
 use stacking::Stacking;
+pub use subtree::{paint_page, paint_subtree};
 pub use text::{shown_range, shown_text, source_offset, text_origin};
 
 /// 端より先へ引いた量に対する、中身の伸び。
@@ -48,6 +51,8 @@ pub struct Painter<'a> {
 	pub stacking: Stacking<'a>,
 	pub text: &'a mut dyn TextSystem,
 	pub viewport: &'a Viewport,
+	/// 描く面で見える範囲。CSS の長さや倍率の基準には元の viewport を使う。
+	pub bounds: Rect,
 	/// キャレットを見せるか。点滅の途中では消える。
 	pub caret_visible: bool,
 	/// 今見せるスクロールバー。
@@ -130,40 +135,6 @@ pub fn fixed_origin(tree: &Tree, id: NodeId) -> Point {
 	})
 }
 
-/// `id` の要素とその中身だけを、要素の左上を原点にして描く。OS の表示に渡す画像に使う。
-pub fn paint_subtree(mut painter: Painter<'_>, id: NodeId) -> Option<Scene> {
-	let rect = painter.tree.get(id)?.layout.rect;
-
-	if rect.width <= 0.0 || rect.height <= 0.0 {
-		return None;
-	}
-
-	let origin = Point {
-		x: -rect.x,
-		y: -rect.y,
-	};
-
-	painter.node(id, origin, None);
-
-	let (mut commands, top) = painter.layers.finish(painter.commands);
-
-	commands.extend(top);
-	Some(Scene {
-		size: Size {
-			width: rect.width,
-			height: rect.height,
-		},
-		scale: painter.viewport.scale,
-		background: Color {
-			r: 0.0,
-			g: 0.0,
-			b: 0.0,
-			a: 0.0,
-		},
-		commands,
-	})
-}
-
 /// 画面全体の描画命令と、描画面の上に重ねる表示を作る。
 pub fn paint(mut painter: Painter<'_>) -> Painted {
 	let mut background = Color::WHITE;
@@ -221,21 +192,43 @@ impl Painter<'_> {
 		}
 	}
 
-	/// 辺を物理ピクセルに合わせる。隣り合う要素の間に隙間ができない。
+	/// 変形しない箱は、元の両端から描画と切り抜きに使う枠を決める。
+	/// 丸めた左上に寸法を足すと、隣の要素との間に 1 画素の隙間ができる。
+	fn placed(&self, rect: Rect, transformed: bool) -> (Point, Rect) {
+		let rect = if transformed { rect } else { self.snap(rect) };
+		let at = Point {
+			x: rect.x,
+			y: rect.y,
+		};
+
+		(at, rect)
+	}
+
+	/// 各辺をこの画面の画素に合わせる。
 	fn snap(&self, rect: Rect) -> Rect {
-		let (x, y) = (self.snap_value(rect.x), self.snap_value(rect.y));
-		let (right, bottom) = (
-			self.snap_value(rect.right()),
-			self.snap_value(rect.bottom()),
-		);
-
-		Rect::new(x, y, right - x, bottom - y)
+		snapped_rect(rect, self.viewport.scale)
 	}
 
-	/// 長さを物理ピクセルの倍数に丸める。
+	/// 位置や長さを物理ピクセルの倍数に丸める。
 	fn snap_value(&self, value: f32) -> f32 {
-		(value * self.viewport.scale).round() / self.viewport.scale
+		snapped_value(value, self.viewport.scale)
 	}
+}
+
+/// 負の半画素も正の側へ寄せる。整数画素ずつスクロールしても行の高さを変えない。
+fn snapped_value(value: f32, scale: f32) -> f32 {
+	let pixels = f64::from(value * scale);
+
+	(pixels + 0.5).floor() as f32 / scale
+}
+
+/// 両端を元の座標から丸める。隣接する要素や、別の面に描く内容の境界を合わせる。
+pub(crate) fn snapped_rect(rect: Rect, scale: f32) -> Rect {
+	let (x, y) = (snapped_value(rect.x, scale), snapped_value(rect.y, scale));
+	let right = snapped_value(rect.right(), scale);
+	let bottom = snapped_value(rect.bottom(), scale);
+
+	Rect::new(x, y, right - x, bottom - y)
 }
 
 /// 端より先へ引いたときの、伸びる変形を返す。動かした先の端を固定して広げる。

@@ -7,13 +7,13 @@
 //! 履歴は Engine だけが持つ。NSUndoManager には何も登録せず、UIKit が呼ぶ入口だけを使う。
 
 use objc2::rc::{Retained, Weak};
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_foundation::NSUndoManager;
 use ruvo_engine::EditCommand;
 
 use super::text_view::TextView;
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 編集中の欄の履歴を操作する窓口。
 	// SAFETY: 上書きするのは引数のない4つのメソッドで、NSUndoManager の内部の記録に触れない。
 	// UIKit はメインスレッドで呼ぶ。Drop はない。

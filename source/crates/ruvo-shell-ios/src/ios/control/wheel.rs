@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::CGSize;
 use objc2_foundation::{NSInteger, NSObject, NSObjectProtocol, NSString};
 use objc2_ui_kit::{UIPickerView, UIPickerViewDataSource, UIPickerViewDelegate, UIView};
@@ -19,7 +19,7 @@ struct Ivars {
 	items: RefCell<Vec<Retained<NSString>>>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 候補を UIPickerView に渡し、選んだことを受け取る。
 	// SAFETY: NSObject は継承の条件を持たない。Drop も実装していない。
 	#[unsafe(super(NSObject))]

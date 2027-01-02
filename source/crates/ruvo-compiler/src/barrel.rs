@@ -36,6 +36,27 @@ const MAX_DEPTH: usize = 16;
 /// これより小さいファイルは、定義を取り出さずに全体を読み込む。
 const LARGE: usize = 32 * 1024;
 
+/// 今回はまとめて読み込んだ npm の公開名。対象の変化で分割が可能になる場合もある。
+pub(crate) struct Unsplit {
+	pub id: String,
+	pub names: Vec<String>,
+	/// 名前空間の参照は、使う名前をすべて分けられる場合だけ書き換える。
+	pub namespace: bool,
+}
+
+impl Unsplit {
+	/// 同じファイルに解決された場合も、今回の内容で分割の要否を調べ直す。
+	pub fn unchanged(&self, sources: &Sources) -> bool {
+		let can_split = |name: &String| trace(sources, &self.id, name).is_some();
+
+		if self.namespace {
+			!self.names.iter().all(can_split)
+		} else {
+			!self.names.iter().any(can_split)
+		}
+	}
+}
+
 /// 公開名の定義がある場所。
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Target {
@@ -342,7 +363,8 @@ impl Surface {
 		let mut found = BTreeSet::from([target]);
 		let mut pending = vec![target];
 
-		if !self.is_divisible {
+		// 公開する値自身も別の公開名や import() から読まれる。可変値の写しを作らない。
+		if !self.is_divisible || !self.parts[target].is_shared {
 			return None;
 		}
 
@@ -559,25 +581,18 @@ impl Reader {
 	}
 }
 
-/// 写しを作っても意味が変わらない値か。数や文字は、書き換えられない `const` に限る。
+/// const の配列やオブジェクトも要素を変更できるため、内容によらず元のモジュールで共有する。
 fn is_plain(expression: &Expression, is_const: bool) -> bool {
-	match expression {
-		Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) => true,
-		Expression::StringLiteral(_)
-		| Expression::NumericLiteral(_)
-		| Expression::BooleanLiteral(_)
-		| Expression::NullLiteral(_) => is_const,
-		// 空の配列は、後から値をためる入れ物かもしれない。
-		Expression::ArrayExpression(array) => {
-			!array.elements.is_empty()
-				&& (array.elements.iter()).all(|element| {
-					element
-						.as_expression()
-						.is_some_and(|element| is_plain(element, true))
-				})
-		}
-		_ => false,
-	}
+	is_const
+		&& matches!(
+			expression,
+			Expression::ArrowFunctionExpression(_)
+				| Expression::FunctionExpression(_)
+				| Expression::StringLiteral(_)
+				| Expression::NumericLiteral(_)
+				| Expression::BooleanLiteral(_)
+				| Expression::NullLiteral(_)
+		)
 }
 
 /// 直下の束縛への参照を集める。
@@ -608,18 +623,20 @@ pub(crate) fn split_imports<'a>(
 	sources: &Sources,
 	id: &str,
 	program: &mut Program<'a>,
-) {
+) -> Vec<Unsplit> {
+	let mut unsplit = Vec::new();
+
 	// SDK はプロジェクトの外にある。
 	if sources.root.as_os_str().is_empty() {
-		return;
+		return unsplit;
 	}
 
-	name_namespaces(allocator, sources, id, program);
+	name_namespaces(allocator, sources, id, program, &mut unsplit);
 
 	let body = ArenaVec::with_capacity_in(program.body.len(), &allocator);
 
 	for statement in std::mem::replace(&mut program.body, body) {
-		let names = divisible_names(sources, id, &statement);
+		let names = divisible_names(sources, id, &statement, &mut unsplit);
 
 		if names.is_empty() {
 			program.body.push(statement);
@@ -634,6 +651,8 @@ pub(crate) fn split_imports<'a>(
 			program.body.push(rest);
 		}
 	}
+
+	unsplit
 }
 
 /// `import * as ns` のうち `ns.名前` の形でしか使わないものを、名前付きの import にする。
@@ -643,6 +662,7 @@ fn name_namespaces<'a>(
 	sources: &Sources,
 	id: &str,
 	program: &mut Program<'a>,
+	unsplit: &mut Vec<Unsplit>,
 ) {
 	let has_namespace = program.body.iter().any(|statement| {
 		matches!(statement, Statement::ImportDeclaration(import)
@@ -693,11 +713,19 @@ fn name_namespaces<'a>(
 		};
 
 		// 値として渡すなど、ほかの使い方があれば全体が必要になる。
-		if scoping.get_resolved_references(symbol).count() != *count
-			|| !names
-				.iter()
-				.all(|name| trace(sources, &target, name).is_some())
+		if scoping.get_resolved_references(symbol).count() != *count || !is_package(&target) {
+			continue;
+		}
+
+		if !names
+			.iter()
+			.all(|name| trace(sources, &target, name).is_some())
 		{
+			unsplit.push(Unsplit {
+				id: target,
+				names: names.iter().cloned().collect(),
+				namespace: true,
+			});
 			continue;
 		}
 
@@ -792,7 +820,12 @@ impl<'a> VisitMut<'a> for Rename<'a, '_> {
 }
 
 /// 文が取り込む公開名のうち、元のファイルを通らずに読み込めるもの。
-fn divisible_names(sources: &Sources, id: &str, statement: &Statement) -> Vec<String> {
+fn divisible_names(
+	sources: &Sources,
+	id: &str,
+	statement: &Statement,
+	unsplit: &mut Vec<Unsplit>,
+) -> Vec<String> {
 	let (source, names): (_, Vec<String>) = match statement {
 		Statement::ImportDeclaration(import) if import.with_clause.is_none() => {
 			let names = (import.specifiers.iter().flatten())
@@ -813,12 +846,32 @@ fn divisible_names(sources: &Sources, id: &str, statement: &Statement) -> Vec<St
 	let Ok(target) = resolve(&sources.root, id, source) else {
 		return Vec::new();
 	};
-	let mut found: Vec<String> = Vec::new();
+
+	if !is_package(&target) || !is_script(&target) {
+		return Vec::new();
+	}
+
+	let mut found = Vec::new();
+	let mut whole = Vec::new();
 
 	for name in names {
-		if !found.contains(&name) && trace(sources, &target, &name).is_some() {
-			found.push(name);
+		if found.contains(&name) || whole.contains(&name) {
+			continue;
 		}
+
+		if trace(sources, &target, &name).is_some() {
+			found.push(name);
+		} else {
+			whole.push(name);
+		}
+	}
+
+	if !whole.is_empty() {
+		unsplit.push(Unsplit {
+			id: target,
+			names: whole,
+			namespace: false,
+		});
 	}
 
 	found

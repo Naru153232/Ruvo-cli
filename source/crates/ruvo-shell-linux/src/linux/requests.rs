@@ -7,7 +7,7 @@
 
 use std::time::{Duration, Instant};
 
-use ruvo_desktop::{Host, Requests};
+use ruvo_desktop::{Drawn, Host, Requests};
 use ruvo_platform::{Cursor, Event, Platform, Time};
 use winit::window::CursorIcon;
 
@@ -119,11 +119,16 @@ impl Screen {
 
 		self.clock.start_frame();
 		let mut pixels = std::mem::take(&mut self.pixels);
-		let drawn = self.drive(|host| host.draw(&mut pixels)).flatten();
+		let keeps = self.intact;
+		let drawn = self.drive(|host| host.draw(&mut pixels, keeps));
+
+		self.intact = matches!(drawn, Some(Drawn::Painted(..) | Drawn::Kept));
 		let (width, height): (u32, u32) = match drawn {
-			Some((width, height)) => (width.into(), height.into()),
+			Some(Drawn::Painted(width, height)) => (width.into(), height.into()),
+			// 画素は同じでも表示はする。Wayland は、表示に合わせて次に描く時期を知らせる。
+			Some(Drawn::Kept) => self.painted,
 			// Engine がなくても、説明は白い画面の上に出す。
-			None => {
+			Some(Drawn::Failed) | None => {
 				let bytes = self.size.width as usize * self.size.height as usize * 4;
 
 				pixels.clear();
@@ -133,14 +138,14 @@ impl Screen {
 		};
 
 		self.pixels = pixels;
-
-		#[cfg(feature = "video")]
-		{
-			self.painted = (width, height);
-		}
-
+		self.painted = (width, height);
 		self.show_size(width, height);
-		self.sync_accessibility();
+
+		// スクロール中は読み上げ情報を作り直さない。
+		// 依頼が反映されるように、`drive` の中で呼ぶ。
+		if self.drive(|host| host.engine.defer_semantics()) != Some(true) {
+			self.sync_accessibility();
+		}
 	}
 
 	/// 最後に描いた画素に、進んだ動画を重ねて表示する。
@@ -177,6 +182,8 @@ impl Screen {
 			return;
 		}
 
+		// 説明を重ねた画素は、説明が変わるか消えたときに使えない。
+		self.intact &= self.status.message().is_none();
 		self.finish(width, height, &mut pixels);
 		self.pixels = pixels;
 	}

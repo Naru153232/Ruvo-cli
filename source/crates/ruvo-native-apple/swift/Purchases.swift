@@ -115,9 +115,10 @@ final class PurchasesModule: NativeModule {
 			return nil
 		}
 
-		lock.lock()
-		unfinished[transaction.id] = transaction
-		lock.unlock()
+		lock.withLock {
+			unfinished[transaction.id] = transaction
+		}
+
 		return describe(transaction, result.jwsRepresentation)
 	}
 
@@ -164,6 +165,7 @@ final class PurchasesModule: NativeModule {
 		}
 	}
 
+	/// 商品の取得を待つ間と返事を送る間は、ほかの操作のためにロックを空けておく。
 	private func load(_ ids: [String], _ reply: Reply) {
 		guard !ids.isEmpty, ids.count <= 100 else {
 			return reply.fail(.invalid)
@@ -173,11 +175,12 @@ final class PurchasesModule: NativeModule {
 			do {
 				let found = try await Product.products(for: ids)
 
-				self.lock.lock()
-				for product in found {
-					self.products[product.id] = product
+				self.lock.withLock {
+					for product in found {
+						self.products[product.id] = product
+					}
 				}
-				self.lock.unlock()
+
 				reply.ok(found.map(describe))
 			} catch {
 				reply.fail(.io)
@@ -241,11 +244,11 @@ final class PurchasesModule: NativeModule {
 		}
 	}
 
+	/// 購入に使う商品を、取得済みの一覧から一つ取り出す。
 	private func cached(_ id: String) -> Product? {
-		lock.lock()
-		defer { lock.unlock() }
-
-		return products[id]
+		lock.withLock {
+			products[id]
+		}
 	}
 
 	/// 今有効な権利 (買い切りと有効な購読) を返す。
@@ -269,9 +272,10 @@ final class PurchasesModule: NativeModule {
 			return reply.fail(.invalid)
 		}
 
-		lock.lock()
-		let transaction = unfinished.removeValue(forKey: id)
-		lock.unlock()
+		let transaction = lock.withLock {
+			unfinished.removeValue(forKey: id)
+		}
+
 		events.drop("transaction", key: String(id))
 
 		Task {

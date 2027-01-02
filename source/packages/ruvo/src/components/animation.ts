@@ -31,12 +31,14 @@ type Motion = {
 	elapsed: number;
 	previous: number;
 	step(delta: number): void;
-	handle: AnimationHandle;
+	/** 動きの軽減が有効になったときに呼ぶ。 */
+	handle: Pick<AnimationHandle, "finish">;
 };
+type StateMotion = Motion & { handle: AnimationHandle };
 
 const clock = globalThis as unknown as Clock;
 const active = new Set<Motion>();
-let current = new WeakMap<State<unknown>, Motion>();
+let current = new WeakMap<State<unknown>, StateMotion>();
 let pending: number | undefined;
 let background = runtime.background;
 let disposed = false;
@@ -101,6 +103,38 @@ function tick(now: number): void {
 	} finally {
 		schedule();
 	}
+}
+
+/**
+ * state を持たない動き (`ruvo/rn-animated`) を同じ予約に載せる。`step` には背面の時間を
+ * 除いた経過時間を渡し、動きの軽減が有効になったら `finish` を呼ぶ。返す関数は予約を外す。
+ */
+export function frameTask(step: (elapsed: number) => void, finish: () => void): () => void {
+	if (disposed) {
+		throw new Error(message("animation.disposed"));
+	}
+
+	if (typeof clock.requestAnimationFrame !== "function") {
+		throw new Error(message("animation.environment"));
+	}
+
+	const item: Motion = {
+		elapsed: 0,
+		previous: now(),
+		step(delta) {
+			item.elapsed += delta;
+			step(item.elapsed);
+		},
+		handle: { finish: () => untracked(finish) },
+	};
+
+	active.add(item);
+	schedule();
+
+	return () => {
+		active.delete(item);
+		schedule();
+	};
 }
 
 /** 背面の時間を進行に含めない。OS で動きの軽減を有効にしたら現在の動作も完了する。 */
@@ -237,7 +271,7 @@ function begin(value: State<number>, to: number, sample: Sample): AnimationHandl
 		pause,
 		resume: () => untracked(resume),
 	};
-	const item: Motion = { handle, elapsed: 0, previous: 0, step };
+	const item: StateMotion = { handle, elapsed: 0, previous: 0, step };
 
 	current.set(value, item);
 

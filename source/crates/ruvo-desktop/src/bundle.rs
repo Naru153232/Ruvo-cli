@@ -12,7 +12,7 @@ use ruvo_platform::msg;
 use std::cell::Cell;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -26,6 +26,8 @@ pub struct Bundle {
 	pub window_icon: Option<Vec<u8>>,
 	/// 起動のときに一度だけ使うファイル。
 	files: Cell<Option<Files>>,
+	/// JS が止まったときに読み直すスクリプトの場所。
+	script: PathBuf,
 }
 
 /// 画面のコードと、スタイルと素材。
@@ -46,15 +48,25 @@ impl Bundle {
 				.ok_or_else(|| io::Error::other(msg!("app.no_resource", name)))
 		};
 
+		let script = root.join("application.js");
+
 		Ok(Self {
 			name: text("name")?,
 			identifier: text("identifier")?,
 			window_icon: fs::read(root.join("window-icon.rgba")).ok(),
 			files: Cell::new(Some(Files {
-				script: fs::read_to_string(root.join("application.js"))?,
+				script: fs::read_to_string(&script)?,
 				resources: fs::read(root.join("resources.json"))?,
 			})),
+			script,
 		})
+	}
+
+	/// 同梱したスクリプトを、起動した後でも読み直せる処理を返す。
+	pub(crate) fn script_reader(&self) -> impl Fn() -> io::Result<String> + use<> {
+		let path = self.script.clone();
+
+		move || fs::read_to_string(&path)
 	}
 
 	/// ファイルの中身を取り出す。Engine が読んだ後まで残さないよう、二度目は `None` を返す。

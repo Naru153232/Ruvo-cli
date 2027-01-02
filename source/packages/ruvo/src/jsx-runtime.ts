@@ -92,7 +92,7 @@ export function memo<P>(
 /** JSX 要素を作る。 */
 /**
  * 部品の中の部分ごとの指定。`classNames` はクラスを足し、`styles` は部品が決めた宣言より優先する。
- * 指定した部品は、OS の部品ではなく Ruvo が描く。
+ * 指定した部分を Ruvo が描く。別の画面で開く OS の部品を併用できる場合がある。
  */
 export type Parts<Slot extends string> = {
 	classNames?: Partial<Record<Slot, string>>;
@@ -100,11 +100,21 @@ export type Parts<Slot extends string> = {
 };
 
 /** 部品が持つ部分の名前と、その要素のクラス。 */
-export type PartTable = { $$parts?: Record<string, string>; $$native?: boolean };
+export type PartTable = {
+	$$parts?: Record<string, string>;
+	$$native?: boolean;
+	/** 指定した部分を Ruvo が描くまま、別の部分で OS の表示を使えるか。 */
+	$$keepNative?: (props: VNode["props"], parts: readonly string[]) => boolean;
+};
 
 /** 部品に部分の指定を受け付けさせる。`native` は `native` の指定を持つ部品で `true` にする。 */
-export function withParts(component: unknown, parts: Record<string, string>, native = false): void {
-	Object.assign(component as PartTable, { $$parts: parts, $$native: native });
+export function withParts(
+	component: unknown, parts: Record<string, string>, native = false,
+	keepNative?: PartTable["$$keepNative"],
+): void {
+	Object.assign(component as PartTable, {
+		$$parts: parts, $$native: native, $$keepNative: keepNative,
+	});
 }
 
 export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key): VNode {
@@ -223,6 +233,25 @@ export type InputEvent = {
 	stopPropagation(): void;
 	preventDefault(): void;
 };
+
+/** 要素自身か、その擬似要素の CSS アニメーション。待ち時間を除いた秒数を返す。 */
+export type AnimationEvent = {
+	type: "animationend" | "animationcancel";
+	animationName: string;
+	elapsedTime: number;
+	pseudoElement: "" | "::before" | "::after";
+};
+
+/** CSS の遷移は、実際に変わったプロパティごとに通知する。待ち時間を除いた秒数を返す。 */
+export type TransitionEvent = {
+	type: "transitionend" | "transitioncancel";
+	propertyName: string;
+	elapsedTime: number;
+	pseudoElement: "" | "::before" | "::after";
+};
+
+/** 自身と子孫の動きがすべて終わったときに、依頼した番号を返す。 */
+export type MotionEndEvent = { type: "motionend"; token: number };
 
 /** 要素を配置した位置と大きさ。`x` と `y` は親の左上から数える。 */
 export type LayoutEvent = {
@@ -464,6 +493,16 @@ type BaseProps = AccessibilityProps & {
 	onTouchCancel?: (event: PointerEvent) => void;
 	/** 配置した位置か大きさが変わるたびに呼ぶ。最初の配置でも呼ぶ。 */
 	onLayout?: (event: LayoutEvent) => void;
+	/** 要素自身の CSS アニメーションが終了したとき、または途中で取り消されたとき。 */
+	onAnimationEnd?: (event: AnimationEvent) => void;
+	onAnimationCancel?: (event: AnimationEvent) => void;
+	/** 要素自身の CSS の遷移が終了したとき、または途中で取り消されたとき。 */
+	onTransitionEnd?: (event: TransitionEvent) => void;
+	onTransitionCancel?: (event: TransitionEvent) => void;
+	/** 退場ごとに新しい正の安全な整数を付ける。属性を外すと通知を取り消す。 */
+	"data-ruvo-motion-end"?: number;
+	/** 子孫を含め、遅延中の動きも待つ。無限ループと一時停止を除き、依頼ごとに一度だけ呼ぶ。 */
+	onMotionEnd?: (event: MotionEndEvent) => void;
 	/** 右クリック、指の長押し、メニューのキー。使ったら `preventDefault` を呼ぶ。 */
 	onContextMenu?: (event: ClickEvent) => void;
 	onPointerDown?: (event: PointerEvent) => void;

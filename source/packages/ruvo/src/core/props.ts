@@ -35,10 +35,13 @@ const SHORTHANDS = ["center", "gap", "padding", "size", "weight"];
 const LISTENED = new Set([
 	"onAccessibilityEscape",
 	"onAccessibilityTap",
+	"onAnimationCancel",
+	"onAnimationEnd",
 	"onHoverIn",
 	"onHoverOut",
 	"onLayout",
 	"onMagicTap",
+	"onMotionEnd",
 	"onMoveShouldSetResponder",
 	"onMoveShouldSetResponderCapture",
 	"onPointerEnter",
@@ -47,6 +50,8 @@ const LISTENED = new Set([
 	"onPressOut",
 	"onStartShouldSetResponder",
 	"onStartShouldSetResponderCapture",
+	"onTransitionCancel",
+	"onTransitionEnd",
 ]);
 
 type Edges = number | { top?: number; right?: number; bottom?: number; left?: number };

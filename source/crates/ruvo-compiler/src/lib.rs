@@ -51,6 +51,7 @@ mod trace;
 mod types;
 mod ui;
 mod update;
+mod web_host;
 mod widgets;
 
 use css_import::Wrap;
@@ -58,19 +59,18 @@ use update::State;
 
 pub use audit::PackageReport;
 pub use cache::{CacheStats, DEFAULT_CACHE_LIMIT};
-pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
+pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, migrate_config, parse_config};
 pub use native_code::{
 	NativeField, NativeFunction, NativeLanguage, NativeParameter, NativeShape, NativeSource,
 	NativeType, NativeUnit, native_files, native_headers, native_jars, write_native_types,
 };
 pub use package::compact;
-pub use public_env::{
-	ANY_ENV_NAME, PUBLIC_PREFIX, PublicEnv, check_env_name, check_public_name, check_secret_name,
-};
+pub use public_env::{PUBLIC_PREFIX, PublicEnv, check_public_name, check_secret_name};
 pub use ruvo_protocol::{Asset, Module, Style};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
-pub use ui::{UiCounts, UiReport};
+pub use ui::{Component, ComponentUse, UiCounts, UiReport};
+pub use web_host::compact_web_host;
 pub use widgets::WidgetDefinition;
 
 pub struct Compiler {
@@ -113,7 +113,12 @@ impl Compiler {
 
 	/// アプリのコードが `import.meta.env` で読める公開設定を指定する。
 	pub fn with_public_env(mut self, public_env: PublicEnv) -> Self {
-		self.public_env = public_env;
+		if self.public_env != public_env {
+			// 保存先と同じく、以前の公開値を埋め込んだ変換結果だけを破棄する。
+			self.scripts.retain(|_, script| !script.uses_public_env);
+			self.public_env = public_env;
+		}
+
 		self
 	}
 
@@ -187,6 +192,15 @@ impl Compiler {
 	/// 直前に成功した変換の JSX 集計。型消去や関数への変換を行う前に解析する。
 	pub fn ui_summary(&self) -> Option<&UiReport> {
 		self.sent.as_ref().map(|state| &state.ui)
+	}
+
+	/// 到達したソース内で確認が必要な部品を、ファイル名と位置の順で返す。
+	pub fn component_uses(&self) -> impl Iterator<Item = (&str, &ComponentUse)> {
+		self.sent
+			.iter()
+			.flat_map(|state| state.ui.keys())
+			.filter_map(|id| Some((id.as_str(), self.scripts.get(id)?.ui.as_ref()?)))
+			.flat_map(|(id, ui)| ui.components.iter().map(move |item| (id, item)))
 	}
 
 	/// 直前に成功した変換でアプリに入る npm パッケージの、確認が必要な処理を返す。
@@ -339,8 +353,8 @@ impl Compiler {
 		// 依存先を先に登録する。import() の対象は実行時に呼び出した時点で評価する。
 		let script = &self.scripts[id];
 
-		if let Some(counts) = script.ui {
-			walk.state.ui.insert(id.to_string(), counts);
+		if let Some(ui) = &script.ui {
+			walk.state.ui.insert(id.to_string(), ui.counts);
 		}
 
 		walk.state.widgets.extend_from_slice(&script.widgets);

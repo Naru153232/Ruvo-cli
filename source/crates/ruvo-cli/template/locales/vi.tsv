@@ -12,7 +12,10 @@ Styles of the first screen, for both light and dark color schemes.	Kiểu dáng 
 On a short landscape screen, reduce the vertical sizes.	Trên màn hình ngang thấp, thu gọn kích thước theo chiều dọc.
 On a short screen, make the mascot and the spacing smaller.	Trên màn hình thấp, thu nhỏ linh vật và khoảng cách.
 App settings. Every item is optional.	Cài đặt ứng dụng. Mọi mục đều không bắt buộc.
-App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.	ID ứng dụng cho iOS, Android, Windows và macOS. Hãy đổi sang tên miền của bạn trước khi phát hành.
-Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.	Chữ ký để phân phối. Không có thì chỉ ký các bản build thử cục bộ. Mật khẩu truyền qua biến môi trường.
+Values read from either list are bundled with the app. Never add secrets or tokens.	Các giá trị mà mã đọc từ hai danh sách này đều được đóng gói vào ứng dụng. Không thêm thông tin bí mật hoặc mã thông báo.
+List public names starting with RUVO_PUBLIC_.	Liệt kê các tên công khai bắt đầu bằng RUVO_PUBLIC_.
+Only for existing public names without this prefix.	Chỉ dùng cho các tên công khai hiện có không có tiền tố này.
+Use your own reversed domain in each app ID before publishing.	Trước khi phát hành, hãy dùng tên miền của bạn theo thứ tự ngược ở đầu mỗi ID ứng dụng.
+Configure signing per platform. Pass passwords through the build environment, outside both lists.	Thiết lập chữ ký cho từng nền tảng. Truyền mật khẩu qua biến môi trường khi biên dịch, ngoài cả hai danh sách.
 The first file to run. It shows the screen written in App.tsx.	Tệp chạy đầu tiên. Tệp này hiển thị màn hình được viết trong App.tsx.
 The first file to run. Without it, src/App.tsx is used.	Tệp chạy đầu tiên. Nếu bỏ trống, src/App.tsx sẽ được dùng.

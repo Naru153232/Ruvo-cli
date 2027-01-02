@@ -2,6 +2,7 @@
 //!
 //! 接続先とトークンは配信中だけ保持し、URL や標準エラーには出さない。
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -72,6 +73,7 @@ impl Driver for Web {
 			"device.js",
 			"diagnostics.js",
 			"elements.js",
+			"engine.js",
 			"entry-path.js",
 			"fonts.js",
 			"host.css",
@@ -176,25 +178,44 @@ impl Driver for Web {
 	}
 }
 
-/// ホストの JS と CSS から、コメントと空白を除く。動作とファイルの構成は変えない。
+/// 配布用に選んだホストだけを圧縮し、描画の入口にまとめた部品を取り除く。
 fn compact(folder: &Path) -> Result<()> {
+	let mut scripts = BTreeMap::new();
+
 	for entry in fs::read_dir(folder)? {
 		let entry = entry?;
 		let path = entry.path();
-		let extension = path.extension().and_then(|name| name.to_str());
 
-		if !matches!(extension, Some("js" | "css")) {
-			continue;
+		match path.extension().and_then(|name| name.to_str()) {
+			Some("js") => {
+				let name = entry
+					.file_name()
+					.into_string()
+					.map_err(|_| anyhow::anyhow!("Invalid Web host file name"))?;
+
+				scripts.insert(name, fs::read_to_string(&path)?);
+			}
+			Some("css") => {
+				let source = fs::read_to_string(&path)?;
+
+				fs::write(&path, crate::optimize::css(&source))?;
+			}
+			_ => {}
 		}
+	}
 
-		let source = fs::read_to_string(&path)?;
-		let smaller = if extension == Some("js") {
-			ruvo_compiler::compact(&entry.file_name().to_string_lossy(), &source)?
+	let names: Vec<_> = scripts.keys().cloned().collect();
+
+	ruvo_compiler::compact_web_host(&mut scripts)?;
+
+	for name in names {
+		let path = folder.join(&name);
+
+		if let Some(source) = scripts.get(&name) {
+			fs::write(path, source)?;
 		} else {
-			crate::optimize::css(&source)
-		};
-
-		fs::write(&path, smaller)?;
+			fs::remove_file(path)?;
+		}
 	}
 
 	Ok(())
@@ -357,5 +378,41 @@ fn app_name(browser: &str) -> &str {
 		"firefox" => "Firefox",
 		"edge" => "Microsoft Edge",
 		other => other,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// Wasm のビルドを省く通常のテストでも、実際の JS が配布一覧だけでまとまることを確かめる。
+	#[test]
+	fn packaged_surface_keeps_shared_and_optional_modules() {
+		let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+		let release = tempfile::tempdir().unwrap();
+
+		fs::write(release.path().join("ruvo_shell_web.wasm"), []).unwrap();
+
+		for audio in [false, true] {
+			let features = ruvo_compiler::NativeFeatures {
+				audio,
+				..Default::default()
+			};
+			let out = Web
+				.collect_packaged(&source, release.path(), features)
+				.unwrap();
+
+			compact(&out).unwrap();
+			let surface = fs::read_to_string(out.join("surface.js")).unwrap();
+
+			assert!(surface.contains("export async function mount("));
+			assert!(surface.contains("./engine.js") && surface.contains("./diagnostics.js"));
+			assert!(!out.join("wasm-host.js").exists());
+			assert!(!out.join("connection.js").exists());
+			assert_eq!(out.join("media.js").exists(), audio);
+			let imports = fs::read_to_string(out.join("features.js")).unwrap();
+
+			assert_eq!(imports.contains("./media.js"), audio);
+		}
 	}
 }

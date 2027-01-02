@@ -173,6 +173,13 @@ fn wall_clock_ms() -> u64 {
 }
 
 impl Notifications {
+	/// JS が止まったので、答えを受け取る先のない依頼を取り消す。
+	pub(super) fn stop(&mut self, platform: &mut impl Platform) {
+		if let Some(old) = self.pending.take() {
+			platform.cancel_notification(old.token);
+		}
+	}
+
 	/// 即時拒否を返す。OS が要求を受け付けた場合だけ非同期の完了を待つ。
 	pub(super) fn request(
 		&mut self,
