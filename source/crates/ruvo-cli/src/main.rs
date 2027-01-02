@@ -6,6 +6,7 @@ mod i18n;
 mod args;
 mod branding;
 mod cache;
+mod choose;
 mod config;
 mod consolidate;
 mod deps;
@@ -43,7 +44,7 @@ mod watch;
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use args::{Cli, Command};
 use clap::{CommandFactory, FromArgMatches};
 
@@ -252,6 +253,29 @@ fn run(cli: Cli) -> Result<()> {
 			device,
 			json,
 		} => {
+			let platform = match platform {
+				Some(platform) => platform,
+				None => {
+					ensure!(
+						!json && install::interactive(),
+						"Give a target, for example: ruvo build web"
+					);
+					let config = config::Config::load(&root)?;
+
+					// 指定した操作と形式に使える対象だけを並べる。
+					choose::platform(&config, |platform| {
+						let mobile = matches!(platform, Platform::Ios | Platform::Android);
+
+						(mobile || !(to_device || release))
+							&& match format.as_deref() {
+								Some(format) if release => {
+									package::check_release_format(platform, format).is_ok()
+								}
+								format => package::check_format(platform, format).is_ok(),
+							}
+					})?
+				}
+			};
 			let mut config = config::Config::load_build(&root, platform, release)?;
 
 			config.check_platform(platform)?;
@@ -345,8 +369,14 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Path => install::offer_path(yes),
 		Command::Language { language } => language::run(language.as_deref())?,
 		Command::Version => println!("ruvo {}", env!("RUVO_VERSION_TEXT")),
-		Command::Setup { platforms } => {
-			let platforms = config::Config::default().targets(platforms)?;
+		Command::Setup { mut platforms } => {
+			let config = config::Config::default();
+
+			if platforms.is_empty() && !yes && install::interactive() {
+				platforms.push(choose::platform(&config, |_| true)?);
+			}
+
+			let platforms = config.targets(platforms)?;
 
 			// 複数の対象の途中で止まらないよう、準備の前にすべて調べる。
 			platforms
@@ -377,7 +407,26 @@ fn run(cli: Cli) -> Result<()> {
 			let mut last = last::Last::load(cache::ruvo_home().ok(), &root);
 
 			last.apply(&mut options);
-			let platforms = config.targets(last.platforms(platforms, &config))?;
+			let unspecified = platforms.is_empty();
+			let mut platforms = last.platforms(platforms, &config);
+			// 端末を一覧から選ぶには、iOS か Android が 1 つ必要。
+			let choose_device = options.device.as_deref() == Some("");
+			let mobiles = platforms
+				.iter()
+				.filter(|platform| matches!(platform, Platform::Ios | Platform::Android))
+				.count();
+
+			if unspecified
+				&& (platforms.is_empty() || (choose_device && mobiles != 1))
+				&& !yes
+				&& install::interactive()
+			{
+				platforms = vec![choose::platform(&config, |platform| {
+					!choose_device || matches!(platform, Platform::Ios | Platform::Android)
+				})?];
+			}
+
+			let platforms = config.targets(platforms)?;
 
 			platforms
 				.iter()

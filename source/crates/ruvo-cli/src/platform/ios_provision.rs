@@ -43,9 +43,34 @@ pub(super) fn provision(
 	data: &CompiledApp,
 	work: &Path,
 ) -> Result<Provisioned> {
+	if data.widgets.is_empty() {
+		return sign(development, data, None, work);
+	}
+
+	let group = format!("group.{}", data.identifier);
+
+	match sign(development, data, Some(&group), work) {
+		// App Group を Xcode が登録できなくても、本体は入れられるようにする。
+		Err(error) if error.to_string().contains("application-groups") => {
+			eprintln!("{error}");
+			eprintln!(
+				"Warning: Xcode could not register the App Group ({group}). Installing without it, so widgets cannot show app data. To fix it, add {group} to both App IDs in Xcode (Signing & Capabilities) or on the Apple developer website, then run again"
+			);
+			sign(development, data, None, work)
+		}
+		result => result,
+	}
+}
+
+/// 本体と拡張機能の空のアプリを作って署名する。
+fn sign(
+	development: &Development,
+	data: &CompiledApp,
+	group: Option<&str>,
+	work: &Path,
+) -> Result<Provisioned> {
 	let identifier = data.identifier;
-	let group = (!data.widgets.is_empty()).then(|| format!("group.{identifier}"));
-	let shared = group.as_ref().map_or_else(String::new, |group| {
+	let shared = group.map_or_else(String::new, |group| {
 		format!(
 			"<key>com.apple.security.application-groups</key><array><string>{group}</string></array>"
 		)
@@ -79,7 +104,7 @@ pub(super) fn provision(
 	Ok(Provisioned {
 		app,
 		widgets,
-		group,
+		group: group.map(str::to_owned),
 	})
 }
 
@@ -210,7 +235,7 @@ const PROJECT: &str = r#"// !$*UTF8*$!
 		A00000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Stub.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000A); defaultConfigurationName = Debug; };
 		A00000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000B); runOnlyForDeploymentPostprocessing = 0; };
-		A0000000000000000000000A = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_NAME = Stub; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		A0000000000000000000000A = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_NAME = Stub; REGISTER_APP_GROUPS = YES; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
 		A0000000000000000000000B = {isa = PBXBuildFile; fileRef = A00000000000000000000006; };
 	};
 	rootObject = A00000000000000000000001;

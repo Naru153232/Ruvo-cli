@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · [Русский](ru.md) · [Italiano](it.md) · [हिन्दी](hi.md) · [Bahasa Indonesia](id.md) · [Tiếng Việt](vi.md) · [ไทย](th.md) · [Türkçe](tr.md) · **العربية**
 
-استخدم Ruvo CLI لإنشاء تطبيقات باستخدام TypeScript وTSX وCSS وفحصها وتشغيلها وبنائها. يحتوي هذا المستودع على الشيفرة المصدرية للإصدار **0.1.29** المنشور على npm.
+استخدم Ruvo CLI لإنشاء تطبيقات باستخدام TypeScript وTSX وCSS وفحصها وتشغيلها وبنائها. يحتوي هذا المستودع على الشيفرة المصدرية للإصدار **0.1.30** المنشور على npm.
 
 ## إنشاء تطبيق
 
@@ -11,7 +11,7 @@
 - تطبيقات iOS وmacOS تحتاج إلى جهاز Mac مع Xcode. وتطبيقات Linux وWindows تحتاج إلى نظام التشغيل المقابل.
 
 ```sh
-npm install -g @ruvodev/cli@0.1.29
+npm install -g @ruvodev/cli@0.1.30
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ ruvo dev web
 
 ## الشيفرة المصدرية
 
-- [cli/](../../cli/) — مشغّل Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.29)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.29)
+- [cli/](../../cli/) — مشغّل Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.30)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.30)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — أوامر CLI وقوالب التطبيقات
 
 ## بناء أداة CLI

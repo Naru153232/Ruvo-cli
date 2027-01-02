@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · [Русский](ru.md) · [Italiano](it.md) · [हिन्दी](hi.md) · [Bahasa Indonesia](id.md) · [Tiếng Việt](vi.md) · [ไทย](th.md) · **Türkçe** · [العربية](ar.md)
 
-Ruvo CLI ile TypeScript, TSX ve CSS kullanarak uygulama oluşturabilir, denetleyebilir, çalıştırabilir ve derleyebilirsiniz. Bu depo npm’de yayımlanan **0.1.29** sürümünün kaynak kodunu içerir.
+Ruvo CLI ile TypeScript, TSX ve CSS kullanarak uygulama oluşturabilir, denetleyebilir, çalıştırabilir ve derleyebilirsiniz. Bu depo npm’de yayımlanan **0.1.30** sürümünün kaynak kodunu içerir.
 
 ## Uygulama oluşturun
 
@@ -11,7 +11,7 @@ Ruvo CLI ile TypeScript, TSX ve CSS kullanarak uygulama oluşturabilir, denetley
 - iOS ve macOS uygulamaları için Xcode yüklü bir Mac gerekir. Linux ve Windows uygulamaları için ilgili işletim sistemi gerekir.
 
 ```sh
-npm install -g @ruvodev/cli@0.1.29
+npm install -g @ruvodev/cli@0.1.30
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ Değişiklikleri görmek için `src/App.tsx` dosyasını düzenleyip kaydedin. O
 
 ## Kaynak kodu
 
-- [cli/](../../cli/) — Node.js başlatıcısı · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.29)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.29)
+- [cli/](../../cli/) — Node.js başlatıcısı · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.30)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.30)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — CLI komutları ve uygulama şablonları
 
 ## CLI’yi derleyin

@@ -3,18 +3,25 @@
 //! npm、bun、pnpm、yarn で入れたものは、起動役 (`ruvo.mjs`) が本体を起動する前に更新する。
 //! ここでは、クローンから `cargo install` した本体を扱う。
 
+use std::collections::VecDeque;
 use std::env;
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
+use crate::package_manager::Progress;
 use crate::{cache, consolidate, deps};
 
 mod startup;
 pub(crate) use startup::before_launch;
+
+/// 失敗の表示に残す cargo の出力の行数。
+const LOG_LINES: usize = 500;
 
 /// コマンドを実行し、失敗したら中止する。
 fn run_in(folder: &Path, program: &str, args: &[&str]) -> Result<()> {
@@ -112,16 +119,87 @@ fn cargo_toolchain(source: &Path) -> Option<String> {
 	cargo_selector(source, &channel)
 }
 
-/// クローンのソースから本体を入れる。`extra` は cargo への追加の指定。
-fn install(source: &Path, dev: &str, extra: &[&str]) -> Result<()> {
-	let status = Command::new("cargo")
+/// cargo の行がコンパイルの開始なら、クレート名を返す。
+fn compiling(line: &str) -> Option<&str> {
+	line.trim_start()
+		.strip_prefix("Compiling ")?
+		.split_whitespace()
+		.next()
+}
+
+/// cargo の出力はためておき、コンパイル中の数とクレート名を 1 行で出す。
+/// 失敗したときだけ、ためた出力の最後を表示する。
+fn run_with_progress(command: &mut Command) -> Result<ExitStatus> {
+	// 行を読み取るので、色と進み具合の棒は出させない。
+	let mut child = command
+		.env("CARGO_TERM_COLOR", "never")
+		.env("CARGO_TERM_PROGRESS_WHEN", "never")
+		.stderr(Stdio::piped())
+		.spawn()
+		.context("Cannot start cargo")?;
+	let output = child.stderr.take().context("Cannot start cargo")?;
+	let detail = Arc::new(Mutex::new(String::new()));
+	let progress = Progress::labeled("Compiling ruvo", Arc::clone(&detail));
+	let mut log = VecDeque::new();
+	let mut count = 0;
+
+	for line in BufReader::new(output).split(b'\n') {
+		// 読めなくなっても、cargo の終了は待つ。
+		let Ok(line) = line else {
+			break;
+		};
+		let line = String::from_utf8_lossy(&line).into_owned();
+
+		if let Some(name) = compiling(&line) {
+			count += 1;
+
+			if let Ok(mut detail) = detail.lock() {
+				*detail = format!("({count}) {name}");
+			}
+		}
+
+		if log.len() == LOG_LINES {
+			log.pop_front();
+		}
+
+		log.push_back(line);
+	}
+
+	let status = child.wait();
+
+	// 行を消してから、失敗の表示を出す。
+	drop(progress);
+
+	let status = status.context("Cannot start cargo")?;
+
+	if !status.success() {
+		for line in &log {
+			::std::eprintln!("{line}");
+		}
+	}
+
+	Ok(status)
+}
+
+/// クローンのソースから本体を入れる。`compact` なら、端末では進み具合を 1 行にまとめる。
+fn install(source: &Path, dev: &str, compact: bool) -> Result<()> {
+	let mut command = Command::new("cargo");
+
+	command
 		.args(cargo_toolchain(source))
 		.args(["install", "--locked", "--path", "crates/ruvo-cli"])
-		.args(extra)
 		.env("RUVO_DEV_VERSION", dev)
-		.current_dir(source)
-		.status()
-		.context("Cannot start cargo")?;
+		.current_dir(source);
+
+	let status = if compact && console::Term::stderr().is_term() {
+		run_with_progress(&mut command)?
+	} else {
+		if compact {
+			command.arg("--quiet");
+		}
+
+		command.status().context("Cannot start cargo")?
+	};
 
 	ensure!(status.success(), "cargo failed. Check the messages above");
 	Ok(())
@@ -178,7 +256,7 @@ pub fn run() -> Result<()> {
 		return Ok(());
 	}
 
-	install(&source, &dev_version(&source), &[])?;
+	install(&source, &dev_version(&source), false)?;
 
 	consolidate::run(true);
 
@@ -257,7 +335,7 @@ fn reinstall_and_restart(source: &Path, new: &str) {
 
 	println!("ruvo CLI {} → {new} ({dev})", env!("RUVO_VERSION_TEXT"));
 
-	if let Err(error) = install(source, &dev, &["--quiet"]) {
+	if let Err(error) = install(source, &dev, true) {
 		eprintln!("Error: {error:#}");
 		return;
 	}
@@ -282,6 +360,13 @@ fn reinstall_and_restart(source: &Path, new: &str) {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// コンパイルの行だけからクレート名を取る。
+	#[test]
+	fn reads_the_crate_being_compiled() {
+		assert_eq!(compiling("   Compiling serde v1.0.0"), Some("serde"));
+		assert_eq!(compiling("  Installing ruvo-cli v0.1.30"), None);
+	}
 
 	/// scripts/verify-dev-build.ts と同じ初期値で、読み取りと書き戻しを確認する。
 	#[test]

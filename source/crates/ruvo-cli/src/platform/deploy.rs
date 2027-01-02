@@ -23,20 +23,22 @@ pub struct Device {
 	pub abi: Option<Abi>,
 }
 
-/// 指定の端末を返す。指定がなく 1 台なら、その端末。複数なら一覧から選ぶ。
+/// 指定の端末を返す。指定がなく 1 台なら、その端末。複数のときと、値なしの `--device` は一覧から選ぶ。
 pub fn find(platform: Platform, requested: Option<&str>) -> Result<Device> {
 	let mut devices = match platform {
 		Platform::Ios => ios_devices()?,
 		Platform::Android => android_devices(requested)?,
 		_ => bail!("--install supports only ios and android"),
 	};
+	// 値なしの `--device` は、対話できれば 1 台でも一覧を出す。
+	let ask = requested == Some("") && crate::install::interactive();
 	let requested = requested.filter(|name| !name.is_empty());
 	let index = match requested {
 		Some(wanted) => devices
 			.iter()
 			.position(|d| d.id == wanted || d.name.eq_ignore_ascii_case(wanted))
 			.with_context(|| format!("\"{wanted}\" is not a connected device"))?,
-		None if devices.len() == 1 => 0,
+		None if devices.len() == 1 && !ask => 0,
 		None => {
 			ensure!(
 				!devices.is_empty(),

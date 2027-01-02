@@ -8,9 +8,9 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -47,6 +47,11 @@ pub struct Progress(Option<(Sender<()>, JoinHandle<()>)>);
 impl Progress {
 	/// 表示を始める。
 	pub fn start() -> Self {
+		Self::labeled("Checking packages", Default::default())
+	}
+
+	/// 見出しを指定して表示を始める。`detail` を書き換えると、次の表示から後ろに添える。
+	pub(crate) fn labeled(message: &str, detail: Arc<Mutex<String>>) -> Self {
 		let term = console::Term::stderr();
 
 		if !term.is_term() {
@@ -54,7 +59,7 @@ impl Progress {
 		}
 
 		let (stop, stopped) = mpsc::channel();
-		let message = crate::i18n::tr("Checking packages");
+		let message = crate::i18n::tr(message);
 		let thread = thread::spawn(move || {
 			let started = Instant::now();
 
@@ -64,8 +69,19 @@ impl Progress {
 			}
 
 			loop {
+				let mut line = format!("{message}… {}s", started.elapsed().as_secs());
+
+				if let Ok(detail) = detail.lock()
+					&& !detail.is_empty()
+				{
+					line = format!("{line} {detail}");
+				}
+
+				// 折り返すと行を消しきれないので、端末の幅に収める。
+				let width = usize::from(term.size().1).saturating_sub(1);
+
 				let _ = term.clear_line();
-				let _ = term.write_str(&format!("{message}… {}s", started.elapsed().as_secs()));
+				let _ = term.write_str(&console::truncate_str(&line, width, "…"));
 
 				if stopped.recv_timeout(Duration::from_secs(1)) != Err(RecvTimeoutError::Timeout) {
 					break;

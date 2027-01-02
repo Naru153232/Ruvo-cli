@@ -663,6 +663,7 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Setzen Sie signing.ios.identity und signing.ios.provisioningProfile beide, oder keines für die automatische Signierung
 No answer was entered	Es wurde nichts eingegeben
 Checking packages	Pakete werden geprüft
+Compiling ruvo	ruvo wird kompiliert
 ruvo {} is up to date	ruvo {} ist auf dem neuesten Stand
 Using ruvo {}	ruvo {} wird verwendet
 Install the build on a connected device and open it, without a development server	Den Build ohne Entwicklungsserver auf einem angeschlossenen Gerät installieren und öffnen
@@ -679,3 +680,7 @@ Preparing development signing with Xcode	Entwicklungssignatur wird mit Xcode vor
 Xcode did not create a provisioning profile	Xcode hat kein Provisioning-Profil erstellt
 Cannot read the code signature	Die Codesignatur kann nicht gelesen werden
 Installed on the device	Auf dem Gerät installiert
+Choose a target	Ziel wählen
+No target was chosen	Es wurde kein Ziel gewählt
+Give a target, for example: ruvo build web	Geben Sie ein Ziel an, zum Beispiel: ruvo build web
+No target can be built with these options on this computer	Mit diesen Optionen kann auf diesem Computer kein Ziel gebaut werden

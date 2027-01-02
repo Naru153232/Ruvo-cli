@@ -115,7 +115,8 @@ pub enum Command {
 	},
 	/// Build an app that does not connect to the development server
 	Build {
-		platform: Platform,
+		// 省略した場合は、端末の一覧から選ぶ。
+		platform: Option<Platform>,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		#[arg(long)]
