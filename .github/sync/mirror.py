@@ -25,7 +25,7 @@ HOKYCcNGybJZSCJq/fd7Qa8uuAKtdIkUQtQiEKERhAmE5lMMJhP8OkDOa2g==
 -----END PUBLIC KEY-----
 """
 STABLE = re.compile(r"(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}", re.ASCII)
-CLI = {"LICENSE", "README.md", "bin/ruvo.mjs", "package.json"}
+CLI = {"LICENSE", "README.md", "bin/project.mjs", "bin/ruvo.mjs", "package.json"}
 SOURCE = {"LICENSE", "package.json", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml",
           "packages/ruvo/package.json", "docs/ai-guide.md", "examples/counter/tsconfig.json"}
 CODE = re.compile(r"(?:crates/ruvo-[a-z0-9-]+/|packages/ruvo/src/)"
