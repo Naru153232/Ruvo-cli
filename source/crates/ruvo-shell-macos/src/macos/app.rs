@@ -332,9 +332,7 @@ impl AppDelegate {
 		}
 
 		for link in links {
-			screen
-				.view
-				.drive(move |host| host.engine.open_link(&link));
+			screen.view.drive(move |host| host.engine.open_link(&link));
 		}
 
 		screen.window.makeKeyAndOrderFront(None);

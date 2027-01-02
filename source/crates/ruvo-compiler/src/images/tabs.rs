@@ -92,7 +92,9 @@ impl<'a> Images<'a> {
 
 	/// 同梱素材、部品や関数の指定からは、外部 URL を推測しない。
 	fn icon(&self, item: &Expression<'a>) -> bool {
-		["icon", "selectedIcon"].into_iter().any(|key| {
+		let keys = ["icon", "selectedIcon", "activeIcon"];
+
+		keys.into_iter().any(|key| {
 			let Property::Value(value) = self.property(item, key, &mut 64) else {
 				return false;
 			};

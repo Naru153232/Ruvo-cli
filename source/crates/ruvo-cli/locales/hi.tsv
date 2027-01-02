@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	{}
 Connected: {}	जुड़ गया: {}
 Disconnected: {}	डिस्कनेक्ट हुआ: {}
 The app exited	ऐप बंद हो गया
+Open the app again to reconnect (Ctrl+C to quit)	दोबारा कनेक्ट करने के लिए ऐप फिर खोलें (बंद करने के लिए Ctrl+C)
+The app was opened again. Recompiling	ऐप फिर खोला गया। दोबारा कंपाइल हो रहा है
 Transform error {}:\n{}	ट्रांसफ़ॉर्म त्रुटि {}:\n{}
 Warning: {}	चेतावनी: {}
 Error ({}) {} {}{}	त्रुटि ({}) {} {}{}

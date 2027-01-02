@@ -12,7 +12,7 @@ final class SystemModule: NativeModule {
 	private var observers: [String: [NSObjectProtocol]] = [:]
 	private var timer: Timer?
 	private var lastBattery = ""
-	private var monitor: NWPathMonitor?
+	var monitor: NWPathMonitor?
 	/// 自動スリープを止めている間の番号。
 	private var assertion: IOPMAssertionID?
 
@@ -124,9 +124,7 @@ final class SystemModule: NativeModule {
 				Bridge.emit("system", "power", power())
 			}
 		case "connectivity":
-			if monitor == nil {
-				monitor = Self.watchConnectivity()
-			}
+			watchConnectivity()
 		default:
 			return reply.fail(.unavailable)
 		}

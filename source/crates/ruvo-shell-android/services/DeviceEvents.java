@@ -654,36 +654,37 @@ final class DeviceEvents implements RuvoView.Service {
 				.put("interfaces", kinds);
 	}
 
+	/** 初回取得の前に監視を開始し、回線の切り替え中も現在の既定回線を通知する。 */
 	private void watchNetwork(String key) throws JSONException {
 		ConnectivityManager manager =
 				(ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+		Runnable refresh = () -> {
+			if (!watching.containsKey(key)) {
+				return;
+			}
+
+			try {
+				// 古い回線の切断通知が届いた時点ですでに別の回線を使っていることがある。
+				emit(SYSTEM, "connectivity", connectivity());
+			} catch (JSONException | SecurityException invalid) {
+				// 状態が読めない間は直前の値を保つ。
+			}
+		};
 		ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
 			@Override
 			public void onCapabilitiesChanged(Network network, NetworkCapabilities found) {
-				handler.post(() -> {
-					try {
-						emit(SYSTEM, "connectivity", describe(manager, found));
-					} catch (JSONException invalid) {
-						// 作れない値は送らない。
-					}
-				});
+				handler.post(refresh);
 			}
 
 			@Override
 			public void onLost(Network network) {
-				handler.post(() -> {
-					try {
-						emit(SYSTEM, "connectivity", describe(manager, null));
-					} catch (JSONException invalid) {
-						// 作れない値は送らない。
-					}
-				});
+				handler.post(refresh);
 			}
 		};
 
-		emit(SYSTEM, "connectivity", connectivity());
 		manager.registerDefaultNetworkCallback(callback);
 		watching.put(key, () -> manager.unregisterNetworkCallback(callback));
+		emit(SYSTEM, "connectivity", connectivity());
 	}
 
 	private void watchSetting(String key, android.net.Uri uri, Runnable send) {

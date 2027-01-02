@@ -174,7 +174,10 @@ mod tests {
 
 		assert_eq!(nested, Some(Some(None)));
 		assert_eq!(view.frames.get(), 1);
-		assert_eq!(events.with_host(&view, |v| v.clone()), Some(vec![0, 1, 2, 3, 4]));
+		assert_eq!(
+			events.with_host(&view, |v| v.clone()),
+			Some(vec![0, 1, 2, 3, 4])
+		);
 	}
 
 	/// 途中で失敗しても借用と実行中の印を戻し、後続の入力を捨てない。

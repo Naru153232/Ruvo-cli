@@ -55,6 +55,8 @@ export type VirtualListProps<T> =
 		 * 省略すると行ごとの大きさを中身に合わせる。
 		 */
 		itemSize?: number;
+		/** キーを保った行の配置変更にかける時間 (ms)。省略時は動かさない。 */
+		itemLayoutDuration?: number;
 		/** `itemSize` を省略したときの、まだ表示していない行の見積もり(px)。省略すると 44。 */
 		estimatedItemSize?: number;
 		/** 横に並べて横へスクロールする。 */
@@ -191,6 +193,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		numColumns,
 		columnWrapperStyle,
 		itemSize,
+		itemLayoutDuration = 0,
 		estimatedItemSize = 44,
 		horizontal = false,
 		inverted = false,
@@ -495,11 +498,18 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 	const sticky = new Set((stickyHeaderIndices ?? []).map((index) => Math.floor(index / columns)));
 
+	// 行の番号はデータ内の絶対位置。スクロールによる表示範囲の変化では変わらない。
+	const transition = keyOf && !viewport.reducedMotion && columns === 1
+		&& Number.isFinite(itemLayoutDuration) && itemLayoutDuration > 0
+		? `transform ${itemLayoutDuration}ms ease-out` : undefined;
+
 	/** 行を1つ作る。 */
 	const rowAt = (index: number): VNode => {
 		const key = keyAt(index);
 		// 固定の大きさでは中身を切り取り、そうでなければ Engine に大きさを知らせてもらう。
 		const fixedSize = fixedAt(index);
+		const animate = transition && !sticky.has(index);
+		const sizeStyle = fixedSize === undefined ? undefined : { ...along(fixedSize), overflow: "hidden" };
 		const sizing = fixedSize === undefined
 			? measuring((size) => {
 				if (sizes.get(key) !== size) {
@@ -508,7 +518,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 					setMeasured((version) => version + 1);
 				}
 			})
-			: { style: { ...along(fixedSize), overflow: "hidden" } };
+			: undefined;
 
 		return jsx(
 			"view",
@@ -517,6 +527,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 					? "ruvo-virtual-list-row ruvo-sticky-header"
 					: "ruvo-virtual-list-row",
 				...sizing,
+				style: animate ? { ...sizeStyle, transition } : sizeStyle,
+				ruvoLayoutIndex: animate ? index : undefined,
 				// 行の中のスクロールは、一覧の位置として扱わない。
 				onScroll: (event: ScrollEvent) => event.stopPropagation(),
 				children: listRow(props, items, index * columns, columns),

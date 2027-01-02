@@ -14,10 +14,10 @@ block2 = "0.6"
 dispatch2 = "0.3"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
-	"std", "NSArray", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSString", "NSValue",
+	"std", "NSDate", "NSArray", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSString", "NSValue",
 ] }
 objc2-user-notifications = { version = "0.3", default-features = false, features = [
 	"std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest",
-	"UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter",
+	"UNNotificationSound", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter",
 ] }
 ruvo-platform.workspace = true

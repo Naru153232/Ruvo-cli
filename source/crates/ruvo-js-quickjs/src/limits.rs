@@ -85,7 +85,9 @@ fn advance(clock: &Mutex<Clock>, timeout: Duration) -> bool {
 	let mut clock = clock.lock().unwrap_or_else(PoisonError::into_inner);
 	let now = Instant::now();
 
-	clock.spent += now.duration_since(clock.last).min(MAX_GAP);
+	let elapsed = now.duration_since(clock.last).min(MAX_GAP);
+
+	clock.spent += elapsed;
 	clock.last = now;
 	clock.spent >= timeout
 }

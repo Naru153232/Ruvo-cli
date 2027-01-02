@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	ت
 Connected: {}	تم الاتصال: {}
 Disconnected: {}	انقطع الاتصال: {}
 The app exited	أُغلق التطبيق
+Open the app again to reconnect (Ctrl+C to quit)	افتح التطبيق مجددًا لإعادة الاتصال (Ctrl+C للإنهاء)
+The app was opened again. Recompiling	أُعيد فتح التطبيق. تجري إعادة التجميع
 Transform error {}:\n{}	خطأ في التحويل {}:\n{}
 Warning: {}	تحذير: {}
 Error ({}) {} {}{}	خطأ ({}) {} {}{}

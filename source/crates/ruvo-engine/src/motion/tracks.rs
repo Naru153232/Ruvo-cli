@@ -69,10 +69,7 @@ impl Tracks {
 				}
 			};
 
-			values.set(
-				track.index,
-				mix(from, to, eased).unwrap_or_else(discrete),
-			);
+			values.set(track.index, mix(from, to, eased).unwrap_or_else(discrete));
 		}
 	}
 }

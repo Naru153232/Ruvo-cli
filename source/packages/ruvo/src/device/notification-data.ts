@@ -17,6 +17,15 @@ export type NotificationMessage = Readonly<{
 	at?: Date | number;
 }>;
 
+/** このアプリで識別子を付けた予約。本文やリンクは一覧に含めない。 */
+export type ScheduledNotification = Readonly<{ id: string; at: number; sound: boolean }>;
+
+/** 取り消す識別子と、新規作成または置き換える予約。 */
+export type NotificationChanges = Readonly<{
+	cancel?: readonly string[];
+	schedule?: readonly (NotificationMessage & { id: string; at: Date | number; sound?: boolean })[];
+}>;
+
 /** 押された通知。識別子やリンクを付けていなければ、その項目はない。 */
 export type NotificationPress = Readonly<{ id?: string; link?: string }>;
 
@@ -42,7 +51,7 @@ export interface PermissionManager {
 	/** 現在の許可状態を問い合わせる。 */
 	query(name: PermissionName): DeviceTask<PermissionState>;
 	/** 利用者の操作に応じて許可を求める。 */
-	request(name: PermissionName): DeviceTask<PermissionState>;
+	request(name: PermissionName, options?: { sound?: boolean }): DeviceTask<PermissionState>;
 }
 
 export interface NotificationService {
@@ -50,6 +59,10 @@ export interface NotificationService {
 	isAvailable(): boolean;
 	/** 許可を得ている場合だけ、通知を一件投稿する。`at` が先の日時なら予約する。 */
 	show(message: NotificationMessage): DeviceTask<void>;
+	/** このアプリが ID を付けた予約を取得する。 */
+	getScheduled(): DeviceTask<readonly ScheduledNotification[]>;
+	/** 予約の変更分を取り消し、再予約の順に反映する。許可画面や即時通知は出さない。 */
+	updateScheduled(changes: NotificationChanges): DeviceTask<void>;
 	/** 識別子の通知を、予約と表示済みの両方から消す。 */
 	cancel(id: string): DeviceTask<void>;
 	/** このアプリの通知をすべて消す。 */
@@ -149,4 +162,49 @@ export function validateMessage(value: unknown): ValidNotification {
 	}
 
 	return result;
+}
+
+/** 予約の変更を一件も送る前に検査し、呼び出し後の引数の変更から切り離す。 */
+export function validateChanges(changes: NotificationChanges) {
+	if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+		throw new DeviceError("invalid");
+	}
+
+	const { cancel = [], schedule = [] } = changes;
+
+	if (!Array.isArray(cancel) || !Array.isArray(schedule)) {
+		throw new DeviceError("invalid");
+	}
+
+	if (cancel.length > 64 || schedule.length > 64) {
+		throw new DeviceError("too_large");
+	}
+
+	const ids = new Set<string>();
+	/** 同じ識別子は上書きか取り消しのどちらか一回だけ。 */
+	function unique(value: unknown): string {
+		const id = validateId(value);
+
+		if (ids.has(id)) {
+			throw new DeviceError("invalid");
+		}
+
+		ids.add(id);
+		return id;
+	}
+
+	const remove = Array.from(cancel, unique);
+	const put = Array.from(schedule, (message) => {
+		const valid = validateMessage(message);
+		const id = unique(valid.id);
+		const sound = message.sound === undefined ? false : message.sound;
+
+		if (typeof sound !== "boolean" || valid.at === undefined || valid.at <= Date.now()) {
+			throw new DeviceError("invalid");
+		}
+
+		return { item: { ...valid, id, at: valid.at }, sound };
+	});
+
+	return { remove, put };
 }

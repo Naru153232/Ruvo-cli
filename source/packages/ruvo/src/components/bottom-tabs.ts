@@ -21,6 +21,8 @@ export type BottomTabItem = {
 	icon?: TabIcon;
 	/** 選んでいる間のアイコン。省略すると `icon` を使う。 */
 	selectedIcon?: TabIcon;
+	/** `selectedIcon` の別名。選択前にガラスが重なる間にも使う。 */
+	activeIcon?: TabIcon;
 	/** 押せなくする。 */
 	disabled?: boolean;
 	/** 0 と空文字は表示しない。`true` は数字のない点。 */
@@ -66,6 +68,9 @@ export type BottomAccessoryState = {
 	select: (value: string) => void;
 };
 
+/** バーの押下だけをアクセサリーからの選択と区別する。 */
+type BarState = BottomAccessoryState & { press: (value: string) => void };
+
 type TabContent = Child | ((state: BottomAccessoryState) => Child);
 
 /** 外側にタブバーがあるか。内側のバーは、画面の端の余白を重ねて入れない。 */
@@ -76,6 +81,8 @@ export type BottomTabsProps = ElementProps["view"] & {
 	/** 省略すると Router の表示中のタブに従う。 */
 	value?: string;
 	onChange?: (value: string) => void;
+	/** 選択中のタブをもう一度押したときだけ、その項目の値を渡す。 */
+	onReselect?: (name: string) => void;
 	/** 選んでいるタブの色。 */
 	tint?: string;
 	/** 選んでいないタブの色。 */
@@ -133,6 +140,13 @@ type AccessoryFrame = {
 	hostHeight: number;
 };
 
+/** 選択時の絵柄。通常と同じ静止画や SF Symbols は OS 側で再利用する。 */
+function activeIcon(item: BottomTabItem, system = false): TabIcon | undefined {
+	const dynamic = typeof item.icon === "function" && !(system && item.systemIcon);
+
+	return item.selectedIcon ?? item.activeIcon ?? (dynamic ? item.icon : undefined);
+}
+
 /** OS のタブバー。子は OS に渡す絵柄で、画面には出さない。 */
 function systemBar(
 	props: BottomTabsProps, selected: string | undefined, press: (next: string) => void, inset: boolean,
@@ -147,15 +161,14 @@ function systemBar(
 		? { position: "absolute", left: 0, right: 0, bottom: 0, height }
 		: { flexShrink: 0, height, marginTop: `${-room}px` };
 	const slot = (item: BottomTabItem, chosen: boolean): VNode => {
-		// 状態から作る関数は、`selectedIcon` がなければ選択中の絵柄も作る。
-		const source = chosen
-			? item.selectedIcon ?? (typeof item.icon === "function" ? item.icon : undefined)
-			: item.icon;
+		// ガラスが重なる前に、未選択の項目も両方の絵柄を用意する。
+		const source = chosen ? activeIcon(item, true) : item.icon;
+		const symbol = chosen ? item.selectedSystemIcon : item.systemIcon;
 
 		return jsx("view", {
 			// 色の指定がない絵柄を黒にそろえ、OS が色を付ける形として扱えるようにする。
 			style: { position: "absolute", visibility: "hidden", color: "#000000" },
-			children: source && !item.systemIcon ? iconView(source, chosen, "ruvo-bottom-icon") : null,
+			children: source && !symbol ? iconView(source, chosen, "ruvo-bottom-icon") : null,
 		}, `${item.value}:${chosen}`);
 	};
 
@@ -196,18 +209,26 @@ const SearchIcon = (): VNode => jsx("svg", {
 
 /** タブを 1 つ作る。 */
 function tab(
-	item: BottomTabItem, state: BottomTabState, props: BottomTabsProps, compact = false, glass = false,
+	item: BottomTabItem, state: BottomTabState, props: BottomTabsProps, compact = false, side = false,
 ): VNode {
 	const { selected, press } = state;
 	const { renderTab, tint, inactiveTint, labels = true } = props;
+	const glass = compact || (!side && props.appearance === "glass");
 	const color = selected ? tint : inactiveTint;
-	const source = (selected ? item.selectedIcon : undefined) ?? item.icon
+	const active = activeIcon(item);
+	const source = (selected ? active : undefined) ?? item.icon
 		?? (item.role === "search" ? jsx(SearchIcon, {}) : undefined);
+	// Ruvo が描くガラスでは押下中だけ絵柄を切り替える。選択、見出し、読み上げは変えない。
+	const preview = glass && !selected && !item.disabled && !renderTab && active
+		? iconView(active, true, "ruvo-bottom-icon ruvo-bottom-preview") : null;
+	const iconClass = preview ? "ruvo-bottom-icon ruvo-bottom-resting" : "ruvo-bottom-icon";
 	const badge = badgeText(item.badge);
 	const indicator = jsx("view", {
 		class: "ruvo-bottom-indicator",
+		style: preview && tint ? { "--ruvo-bottom-preview-tint": tint } : undefined,
 		children: [
-			source ? iconView(source, selected, "ruvo-bottom-icon") : null,
+			source ? iconView(source, selected, iconClass) : null,
+			preview,
 			item.badge === true
 				? jsx("view", { class: "ruvo-bottom-badge ruvo-bottom-dot" })
 				: badge ? jsx("text", { class: "ruvo-bottom-badge", children: badge }) : null,
@@ -220,11 +241,12 @@ function tab(
 		class: "ruvo-bottom-label", numberOfLines: compact ? 1 : undefined, children: item.label,
 	}) : null;
 
-	const name = selected ? "ruvo-bottom-tab ruvo-checked" : "ruvo-bottom-tab";
+	const name = selected ? "ruvo-bottom-tab ruvo-checked"
+		: preview ? "ruvo-bottom-tab ruvo-bottom-previewable" : "ruvo-bottom-tab";
 
 	return jsx("button", {
-		class: glass ? name + " ruvo-glass" : name,
-		"data-glass": glass ? "regular" : undefined,
+		class: compact ? name + " ruvo-glass" : name,
+		"data-glass": compact ? "regular" : undefined,
 		role: "tab",
 		"aria-selected": selected,
 		"aria-label": badge.trim() ? `${item.label} ${badge}` : item.label,
@@ -241,16 +263,21 @@ function tab(
 export function useBottomTabs(
 	items: readonly BottomTabItem[],
 	value: string | undefined, onChange: ((value: string) => void) | undefined,
-): { selected: string | undefined; press: (next: string) => void } {
+): { selected: string | undefined; press: (next: string, reselect?: BottomTabsProps["onReselect"]) => void } {
 	const routed = value === undefined ? tabRouters.get(Router) : undefined;
 
 	useRouterTabs(routed, routed ? items.map((item) => item.value) : []);
 	const selected = value ?? routed?.selected;
 
 	/** 選び直したときは、そのタブの最初の画面に戻る。 */
-	const press = (next: string): void => {
+	const press = (next: string, reselect?: BottomTabsProps["onReselect"]): void => {
 		routed?.select(next);
-		onChange?.(next);
+		// 従来の BottomTabs は再押下も onChange に渡す。指定がある場合だけ通知を分ける。
+		if (next === selected && reselect) {
+			reselect(next);
+		} else {
+			onChange?.(next);
+		}
 	};
 
 	return { selected, press };
@@ -361,13 +388,13 @@ function searchField(props: BottomTabsProps, state: BottomAccessoryState, glass:
 }
 
 /** 1件ごとの操作は、どの表示でも同じタブの選択処理を使う。 */
-function tabState(item: BottomTabItem, state: BottomAccessoryState): BottomTabState {
-	return { selected: item.value === state.selected, press: () => state.select(item.value) };
+function tabState(item: BottomTabItem, state: BarState): BottomTabState {
+	return { selected: item.value === state.selected, press: () => state.press(item.value) };
 }
 
 /** 通常のバーと縮小したバーの両方で、項目と状態を同じ順番で渡す。 */
 function customBar(
-	render: NonNullable<BottomTabsProps["renderBar"]>, items: BottomTabItem[], state: BottomAccessoryState,
+	render: NonNullable<BottomTabsProps["renderBar"]>, items: BottomTabItem[], state: BarState,
 ): VNode {
 	return jsx("view", {
 		class: "ruvo-bottom-custom",
@@ -393,17 +420,17 @@ function sidebar(props: BottomTabsProps, state: BottomAccessoryState, items: Chi
 
 /** 展開時のタブ。検索やアクセサリーを指定しただけでは OS のバーを切り替えない。 */
 function expandedBar(
-	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState, system: boolean, inset: boolean,
+	props: BottomTabsProps, visible: BottomTabItem[], state: BarState, system: boolean, inset: boolean,
 	onFrame?: (frame: AccessoryFrame) => void,
 ): VNode {
 	if (system) {
-		return systemBar({ ...props, items: visible }, state.selected, state.select, inset, onFrame);
+		return systemBar({ ...props, items: visible }, state.selected, state.press, inset, onFrame);
 	}
 
 	const side = state.layout === "side";
 	const items = props.renderBar ? customBar(props.renderBar, visible, state)
 		: visible.flatMap((item, index) => {
-			const made = tab(item, tabState(item, state), props);
+			const made = tab(item, tabState(item, state), props, false, side);
 
 			if (side && item.section && item.section !== visible[index - 1]?.section) {
 				const title = jsx("text", {
@@ -429,7 +456,7 @@ function expandedBar(
 
 /** 縮小した行でもアクセサリーの親とキーを変えず、内部の状態を引き継ぐ。 */
 function strip(
-	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState, frame: AccessoryFrame | null,
+	props: BottomTabsProps, visible: BottomTabItem[], state: BarState, frame: AccessoryFrame | null,
 ): VNode | null {
 	const accessory = slot("ruvo-bottom-accessory", props.accessory, state, true, frame);
 
@@ -440,7 +467,7 @@ function strip(
 	const current = visible.find((item) => item.value === state.selected)!;
 	const search = !state.searching && visible.find((item) => item.role === "search");
 	/** 数が少ないときにも、選択中の検索タブを二重に表示しない。 */
-	const make = (item: BottomTabItem): VNode => tab(item, tabState(item, state), props, true, true);
+	const make = (item: BottomTabItem): VNode => tab(item, tabState(item, state), props, true);
 
 	return jsx("view", {
 		class: "ruvo-bottom-strip ruvo-bottom-bar ruvo-bottom-compact",
@@ -453,7 +480,7 @@ function strip(
 
 /** 中身に重ねる場合も、キーボードや安全領域と重ならないようにする。 */
 function dock(
-	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState,
+	props: BottomTabsProps, state: BottomAccessoryState,
 	system: boolean, inset: boolean, typing: boolean, showBar: boolean,
 	row: VNode | null, frame: AccessoryFrame | null,
 ): VNode | null {
@@ -497,7 +524,7 @@ function dock(
 /** 子の下か左にタブバーを置き、内側のスクロールとキーボードに合わせて表示を変える。 */
 export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const {
-		items, value, onChange, appearance, renderTab, renderBar, renderSearch, children,
+		items, value, onChange, onReselect, appearance, renderTab, renderBar, renderSearch, children,
 		tint, inactiveTint, labels, hidden, safeArea, class: given, className, native = true,
 		accessory, search, sidebarHeader, sidebarFooter, layout = "bottom", minimizeBehavior,
 		minimizeStyle = "compact", ...rest
@@ -520,21 +547,28 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const showBar = (side || !typing) && !hidden && !minimized;
 	const system = native && appearance !== "standard" && !renderTab && !renderBar
 		&& !side && labels !== "selected" && nativeAvailable("tabBar");
-	const state: BottomAccessoryState = {
+	/** 縮小中の再押下はバーを展開し、Router の履歴を残す。 */
+	const activate = (next: string, tapped: boolean): void => {
+		if (!visible.some((item) => item.value === next && !item.disabled)) {
+			return;
+		}
+
+		expand();
+
+		if (compact && next === selected) {
+			if (tapped) {
+				onReselect?.(next);
+			}
+			return;
+		}
+
+		press(next, tapped ? onReselect : undefined);
+	};
+	const state: BarState = {
 		selected, minimized, searching: current?.role === "search",
 		layout: side ? "side" : "bottom", placement: compact ? "inline" : "expanded",
-		/** 縮小中の再押下は展開だけを行い、Router の履歴を残す。 */
-		select(next) {
-			if (!visible.some((item) => item.value === next && !item.disabled)) {
-				return;
-			}
-
-			expand();
-
-			if (!compact || next !== selected) {
-				press(next);
-			}
-		},
+		select: (next) => activate(next, false),
+		press: (next) => activate(next, true),
 	};
 	const names = [
 		"ruvo-bottom-tabs",
@@ -553,7 +587,7 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		class: "ruvo-bottom-tabs-content", onScroll,
 		children: jsx(TabScrollContext.Provider, { value: move, children: children as Child }),
 	});
-	const above = dock(props, visible, state, system, inset, typing, showBar, row, hosted ? frame : null);
+	const above = dock(props, state, system, inset, typing, showBar, row, hosted ? frame : null);
 	const bar = showBar
 		? expandedBar(props, visible, state, system, inset, hostable && row ? setFrame : undefined)
 		: null;

@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use ruvo_platform::{Paragraph, Span, TextAlign, TextPosition};
+use ruvo_platform::{Paragraph, Span, TextPosition};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::css::style::Style;
@@ -101,8 +101,8 @@ pub fn paragraph(text: &str, style: &Style, wrap: bool) -> Paragraph {
 			text: text.to_owned(),
 			style: style.text.scaled_font(),
 		}],
-		align: TextAlign::Start,
-		rtl: false,
+		align: style.text.align,
+		rtl: style.text.rtl,
 		wrap,
 		ellipsis: false,
 		max_lines: None,
@@ -508,6 +508,25 @@ pub fn utf8_offset(text: &str, utf16: usize) -> usize {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// 空欄の案内、入力済みの文字、キャレットの配置に同じ幅と行揃えを使う。
+	#[test]
+	fn input_respects_alignment() {
+		let mut style = Style::default();
+		let editor = Editor {
+			width: 120.0,
+			..Editor::default()
+		};
+
+		style.text.align = ruvo_platform::TextAlign::End;
+
+		for shown in ["", "名前"] {
+			let (paragraph, width) = editor.paragraph(shown, &style);
+
+			assert_eq!(paragraph.align, ruvo_platform::TextAlign::End);
+			assert_eq!(width, Some(120.0));
+		}
+	}
 
 	/// 変換の途中の置き換え、確定、取り消しを確認する。
 	#[test]

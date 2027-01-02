@@ -1,5 +1,5 @@
 {
-	"version": "0.1.28",
+	"version": "0.1.29",
 	"license": "MIT",
 	"publishConfig": {
 		"access": "public"
@@ -18,14 +18,14 @@
 		"bin"
 	],
 	"dependencies": {
-		"@ruvodev/source": "0.1.28"
+		"@ruvodev/source": "0.1.29"
 	},
 	"optionalDependencies": {
-		"@ruvodev/cli-darwin-arm64": "0.1.28",
-		"@ruvodev/cli-darwin-x64": "0.1.28",
-		"@ruvodev/cli-linux-x64": "0.1.28",
-		"@ruvodev/cli-linux-arm64": "0.1.28",
-		"@ruvodev/cli-win32-x64": "0.1.28",
-		"@ruvodev/cli-win32-arm64": "0.1.28"
+		"@ruvodev/cli-darwin-arm64": "0.1.29",
+		"@ruvodev/cli-darwin-x64": "0.1.29",
+		"@ruvodev/cli-linux-x64": "0.1.29",
+		"@ruvodev/cli-linux-arm64": "0.1.29",
+		"@ruvodev/cli-win32-x64": "0.1.29",
+		"@ruvodev/cli-win32-arm64": "0.1.29"
 	}
 }

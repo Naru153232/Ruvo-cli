@@ -2,7 +2,7 @@
 
 use ruvo_platform::{
 	DialogAnswer, DialogButton, DialogInput, DialogKind, DialogMoment, DialogRequest, DialogRole,
-	JsEngine, Platform, TextSystem, parse_date, parse_month, parse_time,
+	JsEngine, Platform, PopoverSpec, TextSystem, WheelColumn, parse_date, parse_month, parse_time,
 };
 use ruvo_protocol::{EngineMessage, msg};
 use serde_json::{Value, json};
@@ -22,7 +22,7 @@ const MAX_DIAGNOSTIC: usize = 4000;
 pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 	let buttons = value.get("buttons")?.as_array()?;
 
-	if buttons.is_empty() || buttons.len() > MAX_BUTTONS {
+	if buttons.len() > MAX_BUTTONS {
 		return None;
 	}
 
@@ -30,6 +30,7 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 		"alert" => DialogKind::Alert,
 		"sheet" => DialogKind::Sheet,
 		"menu" => DialogKind::Menu,
+		"popover" => DialogKind::Popover,
 		"date" => DialogKind::Date,
 		"time" => DialogKind::Time,
 		"month" => DialogKind::Month,
@@ -37,7 +38,22 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 		_ => return None,
 	};
 
+	if buttons.is_empty() != (kind == DialogKind::Popover) {
+		return None;
+	}
+
+	let popover = if kind == DialogKind::Popover {
+		let anchor = value.get("anchor")?;
+		if side(anchor.get(2)?)? <= 0.0 || side(anchor.get(3)?)? <= 0.0 {
+			return None;
+		}
+		Some(parse_popover(value.get("popover")?)?)
+	} else {
+		None
+	};
+
 	Some(DialogRequest {
+		popover,
 		id,
 		kind,
 		title: text(value, "title")?,
@@ -74,6 +90,56 @@ pub(super) fn parse(id: u32, value: &Value) -> Option<DialogRequest> {
 	})
 }
 
+/// 数値の範囲を検証し、行ごとの文字列は作らずに渡す。
+fn parse_popover(spec: &Value) -> Option<PopoverSpec> {
+	let columns = spec.get("columns")?.as_array()?;
+	let placement = text(spec, "placement")?;
+	let width = u16::try_from(spec.get("width")?.as_u64()?).ok()?;
+	let padding = u16::try_from(spec.get("padding")?.as_u64()?).ok()?;
+	let row_height = u16::try_from(spec.get("rowHeight")?.as_u64()?).ok()?;
+	if !(1..=8).contains(&columns.len())
+		|| !matches!(placement.as_str(), "" | "top" | "bottom" | "left" | "right")
+		|| !(80..=1024).contains(&width)
+		|| padding > 64
+		|| width <= 2 * padding
+		|| !(20..=100).contains(&row_height)
+	{
+		return None;
+	}
+	Some(PopoverSpec {
+		placement,
+		arrow: spec.get("arrow")?.as_bool()?,
+		width,
+		padding,
+		row_height,
+		columns: columns.iter().map(wheel_column).collect::<Option<_>>()?,
+	})
+}
+
+/// 1 列の行数と表示文字に上限を設ける。
+fn wheel_column(column: &Value) -> Option<WheelColumn> {
+	let integer = |name: &str| i32::try_from(column.get(name)?.as_i64()?).ok();
+	let min = integer("min")?;
+	let max = integer("max")?;
+	let value = integer("value")?;
+	let prefix = text(column, "prefix")?;
+	let suffix = text(column, "suffix")?;
+	if !(min..=max).contains(&value)
+		|| max.abs_diff(min) >= 10_000
+		|| prefix.len() > 128
+		|| suffix.len() > 128
+	{
+		return None;
+	}
+	Some(WheelColumn {
+		min,
+		max,
+		value,
+		prefix,
+		suffix,
+	})
+}
+
 /// 日付か時刻の値と範囲を読む。範囲の外の値は、近い端に直す。
 fn moment(value: &Value, parse: fn(&str) -> Option<i64>) -> Option<DialogMoment> {
 	let limit = |name: &str| match value.get(name) {
@@ -101,16 +167,19 @@ fn moment(value: &Value, parse: fn(&str) -> Option<i64>) -> Option<DialogMoment>
 }
 
 /// ボタン1つ分を読む。
-fn button(value: &Value) -> Option<DialogButton> {
+pub(crate) fn button(value: &Value) -> Option<DialogButton> {
 	Some(DialogButton {
 		label: text(value, "label")?,
 		role: match value.get("role").and_then(Value::as_str) {
 			Some("cancel") => DialogRole::Cancel,
 			Some("destructive") => DialogRole::Destructive,
+			_ if flag(value, "destructive") => DialogRole::Destructive,
 			_ => DialogRole::Normal,
 		},
 		disabled: flag(value, "disabled"),
 		checked: flag(value, "checked"),
+		icon: text(value, "icon").unwrap_or_default(),
+		separator_before: flag(value, "separatorBefore"),
 	})
 }
 
@@ -139,10 +208,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 警告、操作の一覧、メニューを利用者が閉じたことを伝える。ボタンの押下と同じく扱う。
 	pub fn answer_dialog(&mut self, id: u32, answer: DialogAnswer) {
 		if id == DIAGNOSTIC_ID {
-			// 1つ目が再読み込み。閉じた内容は覚えておき、同じエラーは出し直さない。
-			if answer.button == Some(0) {
-				self.diagnostic = None;
-				self.platform.send(EngineMessage::Reload);
+			// ボタンは「コピー」「再読み込み」「閉じる」の順。
+			// 閉じた内容は覚えておき、同じエラーは出し直さない。
+			match answer.button {
+				Some(0) => {
+					// OS の警告はボタンを押すと閉じるので、全文を写してから出し直す。
+					if let Some(message) = self.diagnostic.take() {
+						self.platform.write_clipboard(&message);
+						self.show_diagnostic(Some(message));
+					}
+				}
+				Some(1) => {
+					self.diagnostic = None;
+					self.platform.send(EngineMessage::Reload);
+				}
+				_ => {}
 			}
 
 			return;
@@ -173,7 +253,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		})
 	}
 
-	/// 「再読み込み」と「閉じる」のある警告でエラーを出す。`None` なら閉じる。
+	/// 「コピー」「再読み込み」「閉じる」のある警告でエラーを出す。`None` なら閉じる。
 	fn show_diagnostic(&mut self, message: Option<String>) {
 		if self.diagnostic == message {
 			return;
@@ -192,6 +272,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			role,
 			disabled: false,
 			checked: false,
+			icon: String::new(),
+			separator_before: false,
 		};
 
 		self.platform.open_dialog(DialogRequest {
@@ -200,6 +282,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			title: msg!("diagnostic.title").to_owned(),
 			message: message.chars().take(MAX_DIAGNOSTIC).collect(),
 			buttons: vec![
+				button(msg!("diagnostic.copy"), DialogRole::Normal),
 				button(msg!("diagnostic.reload"), DialogRole::Normal),
 				button(msg!("diagnostic.dismiss"), DialogRole::Cancel),
 			],
@@ -207,6 +290,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			input: None,
 			at: None,
 			anchor: None,
+			popover: None,
 			moment: DialogMoment::default(),
 		});
 	}
@@ -215,6 +299,38 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// 起点と範囲を検査し、行数に比例するデータを要求しない。
+	#[test]
+	fn reads_popover_ranges() {
+		let mut input = json!({
+			"kind":"popover", "buttons":[], "anchor":[4, 5, 60, 30],
+			"popover":{"width":280, "padding":12, "rowHeight":40, "arrow":true, "placement":"bottom",
+				"columns":[{"min":-5,"max":9994,"value":4,"suffix":"本"},{"min":0,"max":2,"value":2}]}
+		});
+		let spec = parse(7, &input).unwrap().popover.unwrap();
+		assert_eq!(spec.columns.len(), 2);
+		assert_eq!(spec.columns[0].suffix, "本");
+		for (path, invalid) in [
+			("/popover/columns/0/max", json!(9995)),
+			("/popover/columns/0/min", json!(-2147483648_i64)),
+			("/popover/columns/1/value", json!(3)),
+			("/popover/columns/1/value", json!(1.5)),
+			("/popover/columns", json!([])),
+			(
+				"/popover/columns",
+				json!(vec![input["popover"]["columns"][0].clone(); 9]),
+			),
+			("/popover/padding", json!(65)),
+			("/popover/placement", json!("diagonal")),
+			("/anchor/2", json!(0)),
+			("/anchor", Value::Null),
+		] {
+			let old = std::mem::replace(input.pointer_mut(path).unwrap(), invalid);
+			assert!(parse(7, &input).is_none(), "{path}");
+			*input.pointer_mut(path).unwrap() = old;
+		}
+	}
 
 	/// 省略した値は標準に、役割と位置は型に直す。
 	#[test]

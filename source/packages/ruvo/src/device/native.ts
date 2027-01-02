@@ -22,7 +22,7 @@ export type NativeModuleName =
 	| "contacts" | "calendar" | "photos" | "motion" | "liveActivities" | "purchases" | "review"
 	| "system" | "background" | "push" | "tabBar" | "toolbar" | "symbol"
 	| "webView" | "map" | "pdf" | "quickLook" | "appleSignIn"
-	| "windows" | "mac";
+	| "widgetActions" | "windows" | "mac";
 
 /** 続けて届く値。module と name で種類を見分ける。 */
 export type NativeEvent<T = unknown> = { module: NativeModuleName; name: string; data: T };
@@ -133,6 +133,25 @@ export function onHeldEvent<T = unknown>(
 	}
 
 	return stop;
+}
+
+/**
+ * `completeAction` まで端末に残る出来事を受け取る。受け取り口を足すたびにネイティブ側が
+ * 残りを送り直すので、同じ受け取り口には同じ出来事を一度だけ渡し、二重の保存を防ぐ。
+ */
+export function onStoredEvent<T extends { eventId: string }>(
+	module: NativeModuleName, name: string, listener: (event: T) => void,
+): () => void {
+	const seen = new Set<string>();
+
+	return onHeldEvent<T>(module, name, (event) => {
+		if (seen.has(event.eventId)) {
+			return;
+		}
+
+		seen.add(event.eventId);
+		listener(event);
+	});
 }
 
 /** 日時を、ホストが読むミリ秒にする。 */

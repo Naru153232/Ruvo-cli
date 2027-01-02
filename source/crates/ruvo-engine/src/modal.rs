@@ -74,7 +74,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&& input_available(&self.tree, saved)
 			&& focus_target(&self.tree, saved) == Some(saved)
 		{
-			self.focus(Some(saved), false);
+			// 標準シートの親へ戻る場合は、同じ欄の値と選択、表示位置をそのまま使う。
+			if let Some(parent) = top
+				&& self.tree.nodes[&parent]
+					.element()
+					.is_some_and(|el| el.flag("data-native-sheet"))
+			{
+				if self.tree.path(saved).any(|id| id == parent) {
+					self.resume_focus(saved);
+				}
+			} else {
+				self.focus(Some(saved), false);
+			}
 		}
 	}
 }

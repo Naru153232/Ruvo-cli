@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	�
 Connected: {}	เชื่อมต่อแล้ว: {}
 Disconnected: {}	ตัดการเชื่อมต่อ: {}
 The app exited	แอปปิดแล้ว
+Open the app again to reconnect (Ctrl+C to quit)	เปิดแอปอีกครั้งเพื่อเชื่อมต่อใหม่ (Ctrl+C เพื่อออก)
+The app was opened again. Recompiling	เปิดแอปอีกครั้งแล้ว กำลังคอมไพล์ใหม่
 Transform error {}:\n{}	แปลงโค้ดผิดพลาด {}:\n{}
 Warning: {}	คำเตือน: {}
 Error ({}) {} {}{}	ข้อผิดพลาด ({}) {} {}{}

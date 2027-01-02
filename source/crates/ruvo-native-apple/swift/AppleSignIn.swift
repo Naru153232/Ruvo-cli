@@ -244,7 +244,12 @@ final class AppleSignInModule: NativeModule {
 				return reply.fail(.invalid)
 			}
 
-			ASAuthorizationAppleIDProvider().getCredentialState(forUserID: user) { state, _ in
+			ASAuthorizationAppleIDProvider().getCredentialState(forUserID: user) { state, error in
+				// 照会に失敗したときの状態は使わない。通信の失敗を資格の失効と区別する。
+				guard error == nil else {
+					return reply.fail(.io)
+				}
+
 				switch state {
 				case .authorized: reply.ok("authorized")
 				case .revoked: reply.ok("revoked")

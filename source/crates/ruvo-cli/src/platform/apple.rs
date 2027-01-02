@@ -74,15 +74,32 @@ fn settings(data: &crate::package::CompiledApp, macos: bool) -> Vec<(&'static st
 ///
 /// Apple の OS はスキームだけでアプリを選ぶ。それより後ろの接頭辞は、アプリの Router が調べる。
 fn register_links(plist: &Path, data: &crate::package::CompiledApp) -> Result<()> {
-	if data.links.is_empty() {
+	let mut types = data
+		.info_plist
+		.get("CFBundleURLTypes")
+		.and_then(|v| v.as_array())
+		.cloned()
+		.unwrap_or_default();
+	let mut schemes = crate::links::schemes(data.links);
+	schemes.retain(|name| {
+		!types
+			.iter()
+			.filter_map(|item| item["CFBundleURLSchemes"].as_array())
+			.flatten()
+			.filter_map(|v| v.as_str())
+			.any(|other| other.eq_ignore_ascii_case(name))
+	});
+	if !schemes.is_empty() {
+		types.push(serde_json::json!({
+			"CFBundleTypeRole": "Viewer",
+			"CFBundleURLName": data.identifier,
+			"CFBundleURLSchemes": schemes,
+		}));
+	}
+	if types.is_empty() {
 		return Ok(());
 	}
-
-	let types = serde_json::json!([{
-		"CFBundleTypeRole": "Viewer",
-		"CFBundleURLName": data.identifier,
-		"CFBundleURLSchemes": crate::links::schemes(data.links),
-	}]);
+	let types = serde_json::Value::Array(types);
 	let result = Command::new("plutil")
 		.args(["-replace", "CFBundleURLTypes", "-json", &types.to_string()])
 		.arg(plist)
@@ -149,9 +166,12 @@ pub(super) fn package(
 
 	register_links(&plist, data)?;
 	data.write(&resources)?;
-	super::apple_assets::add(&data.branding, &app, &resources, &plist, macos, device)?;
+	super::apple_assets::add(data, &app, &resources, &plist, macos, device)?;
 	super::apple_native::add(source, data, &app, &plist, macos, device)?;
 	super::apple_widgets::add(source, data, &app, &plist, macos, device)?;
+	if !macos {
+		data.ios_resources.install(&app)?;
+	}
 	// iOS シミュレーター用は、キーチェーンの保存先をアプリごとに分ける。
 	if !macos && !device {
 		identify(&app.join("ruvo-shell-ios"), data.identifier)?;

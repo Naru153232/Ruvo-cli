@@ -257,7 +257,11 @@ final class Photos implements RuvoView.Service {
 			saved(token, uri.toString());
 		} catch (IOException | RuntimeException failure) {
 			if (uri != null) {
-				resolver.delete(uri, null, null);
+				try {
+					resolver.delete(uri, null, null);
+				} catch (RuntimeException ignored) {
+					// 後始末の失敗でアプリを落とさず、最初の失敗を返す。
+				}
 			}
 
 			int code = failure instanceof SecurityException ? RuvoView.Service.DENIED : RuvoView.Service.IO;

@@ -80,6 +80,7 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 	source!("ruvo/notifications", "device/", "notifications.ts"),
 	source!("ruvo/notification-mock", "device/", "notification-mock.ts"),
 	source!("ruvo/widgets", "device/", "widgets.ts"),
+	source!("ruvo/widget-actions", "device/", "widget-actions.ts"),
 	source!("ruvo/native", "device/", "native.ts"),
 	source!("ruvo/contacts", "device/", "contacts.ts"),
 	source!("ruvo/calendar", "device/", "calendar.ts"),

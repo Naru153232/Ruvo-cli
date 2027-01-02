@@ -330,6 +330,12 @@ pub struct ElementRef<'a> {
 }
 
 impl Node {
+	/// 仮想一覧が位置の変化だけを動かす行か。行の中身の変形とは区別する。
+	pub(crate) fn is_layout_row(&self) -> bool {
+		self.element()
+			.is_some_and(|element| element.props.contains_key("ruvoLayoutIndex"))
+	}
+
 	/// 新しいノードを作る。
 	pub(crate) fn new(content: Content) -> Self {
 		Self {
@@ -387,6 +393,11 @@ impl Node {
 }
 
 impl ElementData {
+	/// 子を画面に直接描かず、絵柄として OS の部品に渡すかを返す。
+	pub(crate) fn uses_icon_slots(&self) -> bool {
+		&*self.tag == "native" && self.text("view") == Some("tabBar")
+	}
+
 	/// OS の表示を重ねる種類か、そうする属性を持っているかを返す。
 	fn has_surface(&self) -> bool {
 		matches!(&*self.tag, "video" | "native")
@@ -559,6 +570,20 @@ impl Tree {
 		};
 
 		if self.motion_events.set_prop(id, element, name, value) {
+			return;
+		}
+
+		// 同じキーで残った行の番号が変わったときだけ、次の配置の前後を比較する。
+		// 初回の表示、画面外からの追加、計測やスクロールだけの更新では開始しない。
+		if name == "ruvoLayoutIndex" {
+			if value.is_number() {
+				if element.props.get(name).is_some_and(|old| old != value) {
+					self.reordering.push(id);
+				}
+				element.props.insert(name, value.clone());
+			} else {
+				element.props.remove(name);
+			}
 			return;
 		}
 

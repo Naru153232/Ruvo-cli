@@ -36,6 +36,7 @@ mod tests {
 			frame: Rect::default(),
 			clip: Rect::default(),
 			visible: true,
+			blocked: false,
 			lifted: false,
 		};
 		let video = |media| OverlayContent::Video {

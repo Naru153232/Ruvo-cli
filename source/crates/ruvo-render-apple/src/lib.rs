@@ -78,7 +78,9 @@ static PROVIDERS: Mutex<Vec<Arc<Surface>>> = Mutex::new(Vec::new());
 /// 参照の取り出しは一度だけ。OS の呼び出しと領域の返却中にはロックを持たない。
 fn relinquish(info: *mut c_void) {
 	let mut live = PROVIDERS.lock().unwrap_or_else(PoisonError::into_inner);
-	let found = live.iter().position(|item| Arc::as_ptr(item).cast::<c_void>() == info.cast_const());
+	let found = live
+		.iter()
+		.position(|item| Arc::as_ptr(item).cast::<c_void>() == info.cast_const());
 	let released = found.map(|index| live.swap_remove(index));
 
 	drop(live);

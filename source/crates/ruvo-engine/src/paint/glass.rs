@@ -3,7 +3,7 @@
 //! ガラスの中身と、手前の面に描いたものに重なる命令は手前に、ほかは下に置く。重ならない命令は
 //! 順番を入れ替えても見た目が変わらないので、後のガラスの背景は下の面に残り、ぼかして見える。
 
-use ruvo_platform::{Command, NodeId, Rect};
+use ruvo_platform::{Color, Command, NodeId, Rect, Scene, Size, Transform};
 
 use super::extent::drawn;
 use super::geometry::Geometry;
@@ -16,6 +16,7 @@ enum Destination {
 	Main,
 	Top,
 	Both,
+	Child(usize),
 }
 
 /// どちらの面に描くかだけを先に記録する。命令の移動は全体の描画が終わってから行う。
@@ -69,14 +70,20 @@ impl Layers {
 	}
 
 	/// ガラスも手前の描画もなければ、前回から使い回している命令列をそのまま返す。
-	pub(super) fn finish(mut self, commands: Vec<Command>) -> (Vec<Command>, Vec<Command>) {
+	pub(super) fn finish(
+		mut self,
+		commands: Vec<Command>,
+		children: &mut [(NodeId, Scene)],
+	) -> (Vec<Command>, Vec<Command>) {
 		if self.occupied.is_empty() {
 			return (commands, Vec::new());
 		}
 
 		self.route(&commands, false, None);
 
-		if !self.destinations.contains(&Destination::Top) {
+		let has_top = self.destinations.contains(&Destination::Top);
+
+		if !has_top && children.is_empty() {
 			return (commands, Vec::new());
 		}
 
@@ -90,12 +97,23 @@ impl Layers {
 					top.push(command);
 					None
 				}
+				Destination::Child(index) => {
+					children[index].1.commands.push(command);
+					None
+				}
 				Destination::Both => {
-					top.push(command.clone());
+					if has_top {
+						top.push(command.clone());
+					}
+
 					Some(command)
 				}
 			})
 			.collect();
+
+		for (_, scene) in children {
+			scene.commands.push(Command::PopTransform);
+		}
 
 		(main, top)
 	}
@@ -125,6 +143,9 @@ impl Painter<'_> {
 			}
 		}
 
+		let start = self.commands.len();
+		let overlays = self.overlays.len();
+
 		self.contents(id, node, rect, frame);
 
 		if own_group {
@@ -141,7 +162,60 @@ impl Painter<'_> {
 			let group = self.glass_container.map(|(node, _)| node);
 
 			self.layers.route(&self.commands, true, group);
+
+			// OS の子部品や別のガラスは、画像と一緒に動かせない。
+			if overlays == self.overlays.len() && self.glass_children.is_some() {
+				self.embed_glass(id, node, rect, start);
+			}
+
 			self.glass = None;
+		}
+	}
+
+	/// ガラス内部の命令だけを小さな透過面に移す。位置と重なりの判定は元の画面で済ませておく。
+	fn embed_glass(&mut self, id: NodeId, node: &Node, rect: Rect, start: usize) {
+		let Some(element) = node.element() else {
+			return;
+		};
+		let commands = &self.commands[start..];
+		let scale = self.viewport.scale;
+
+		// 祖先の効果や背景の読み取りが必要な場合と、枠が画面より大きい場合は従来の面に残す。
+		if element.text("data-glass-interactive").is_none()
+			|| element.text("data-over-native").is_some()
+			|| rect.width > self.viewport.width
+			|| rect.height > self.viewport.height
+			|| self.controls.filters != 0
+			|| self.overlays.alpha() != 1.0
+			|| self.overlays.transform().affine() != Some(Transform::IDENTITY)
+			|| !commands.iter().any(|command| drawn(command).is_some())
+			|| commands
+				.iter()
+				.any(|command| matches!(command, Command::Backdrop { .. }))
+		{
+			return;
+		}
+
+		let Some(children) = &mut self.glass_children else {
+			return;
+		};
+		let index = children.len();
+		let size = Size {
+			width: rect.width,
+			height: rect.height,
+		};
+		let shift = Transform::translate(-rect.x, -rect.y);
+		let scene = Scene {
+			size,
+			scale,
+			background: Color::TRANSPARENT,
+			commands: vec![Command::PushTransform(shift)],
+		};
+
+		children.push((id, scene));
+
+		for destination in &mut self.layers.destinations[start..] {
+			*destination = Destination::Child(index);
 		}
 	}
 

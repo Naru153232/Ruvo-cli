@@ -1,5 +1,6 @@
 // 端末とアプリの状態 : 電池、省電力、温度、通信状態、画面の明るさ、アイコン、設定画面。
 // OS ごとに使える呼び出しは docs/use/system.md の表にまとめる。
+import { onAppEvent } from "ruvo/app";
 import { callNative, nativeAvailable, onNativeEvent, promptNative } from "ruvo/native";
 import { DeviceError, host, task } from "ruvo/operation";
 import type { DeviceTask } from "ruvo/operation";
@@ -56,11 +57,12 @@ function call<T>(method: string, args?: unknown, web?: () => DeviceTask<T>): Dev
 		return web ? web() : webSystem.unavailable<T>();
 	}
 
-	return callNative<T>("system", method, args);
+	// Android の DeviceEvents は引数のない手続きでも JSON オブジェクトを読む。
+	return callNative<T>("system", method, args ?? {});
 }
 
 /** 変化を受け取り始め、戻り値で止める。 */
-function watch<T>(topic: "battery" | "power" | "connectivity", listener: (value: T) => void): () => void {
+function watch<T>(topic: "battery" | "power", listener: (value: T) => void): () => void {
 	if (onWeb()) {
 		// ブラウザは省電力と温度を知らせない。
 		return topic === "power" ? () => undefined : webSystem.watch<T>(topic, listener);
@@ -72,6 +74,107 @@ function watch<T>(topic: "battery" | "power" | "connectivity", listener: (value:
 	return () => {
 		unsubscribe();
 		void callNative("system", "unwatch", { topic }).catch(() => undefined);
+	};
+}
+
+type ConnectionListener = { receive: (value: Connectivity) => void; fail?: (code: string) => void };
+const connections = new Set<ConnectionListener>();
+let lastConnection: Connectivity | undefined;
+let stopConnection: (() => void) | undefined;
+
+/** 通信の状態が同じなら、初回通知と復帰時の照会が重なっても一度だけ知らせる。 */
+function publishConnection(value: Connectivity): void {
+	const last = lastConnection;
+
+	if (last && last.connected === value.connected && last.expensive === value.expensive
+		&& last.constrained === value.constrained && last.interfaces.join() === value.interfaces.join()) {
+		return;
+	}
+
+	lastConnection = value;
+	for (const listener of [...connections]) {
+		if (connections.has(listener)) {
+			listener.receive(value);
+		}
+	}
+}
+
+/** 通知の購読を先に開始する。復帰時に行う照会が遅れても、後から来た通知を優先する。 */
+function startConnection(): () => void {
+	const topic = "connectivity";
+	let probe: DeviceTask<Connectivity> | undefined;
+	let active = true;
+	const unsubscribe = onNativeEvent<Connectivity>("system", topic, (value) => {
+		if (active) {
+			probe?.cancel();
+			probe = undefined;
+			publishConnection(value);
+		}
+	});
+	const resume = onAppEvent("resume", () => {
+		if (!active) {
+			return;
+		}
+
+		probe?.cancel();
+		const request = callNative<Connectivity>("system", topic, {});
+
+		probe = request;
+		void request.then((value) => {
+			if (active && probe === request) {
+				probe = undefined;
+				publishConnection(value);
+			}
+		}, () => undefined);
+	});
+
+	void callNative("system", "watch", { topic }).catch((error) => {
+		if (active) {
+			connections.forEach((listener) => listener.fail?.(error?.code ?? "io"));
+		}
+	});
+	return () => {
+		active = false;
+		probe?.cancel();
+		unsubscribe();
+		resume();
+		void callNative("system", "unwatch", { topic }).catch(() => undefined);
+	};
+}
+
+/** 全購読を解除したら次回は古い値を使わず、OS の最初の通知を待つ。 */
+function stopWatchingConnection(): void {
+	stopConnection?.();
+	stopConnection = undefined;
+	lastConnection = undefined;
+	connections.clear();
+}
+
+host()?.onDispose?.(stopWatchingConnection);
+
+/** @internal System と Device.on が同じ OS の監視を使う。解除は最後の一人だけが行う。 */
+export function watchNativeConnectivity(
+	receive: (value: Connectivity) => void, fail?: (code: string) => void,
+): () => void {
+	const listener = { receive, fail };
+
+	connections.add(listener);
+	stopConnection ??= startConnection();
+	const initial = lastConnection;
+
+	if (initial) {
+		// 登録した側が解除関数を受け取ってから、まだ有効な初期値だけを届ける。
+		void Promise.resolve().then(() => {
+			if (connections.has(listener) && initial === lastConnection) {
+				receive(initial);
+			}
+		});
+	}
+
+	return () => {
+		if (connections.delete(listener) && !connections.size) {
+			stopWatchingConnection();
+		}
 	};
 }
 
@@ -127,7 +230,7 @@ export const System = {
 	onBatteryChange: (listener: (value: Battery) => void): (() => void) => watch("battery", listener),
 	onPowerChange: (listener: (value: PowerState) => void): (() => void) => watch("power", listener),
 	onConnectivityChange: (listener: (value: Connectivity) => void): (() => void) =>
-		watch("connectivity", listener),
+		onWeb() ? webSystem.watch<Connectivity>("connectivity", listener) : watchNativeConnectivity(listener),
 	/** 0 から 1。 */
 	brightness: (): DeviceTask<number> => call("brightness"),
 	setBrightness: (value: number): DeviceTask<void> =>

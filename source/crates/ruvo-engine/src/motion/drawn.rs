@@ -182,6 +182,11 @@ mod tests {
 
 		let unset = one("perspective", Value::Length(None::<Length>));
 
-		assert_eq!(Drawn::style(&mut slot, &base, unset, true).paint.perspective, None);
+		assert_eq!(
+			Drawn::style(&mut slot, &base, unset, true)
+				.paint
+				.perspective,
+			None
+		);
 	}
 }

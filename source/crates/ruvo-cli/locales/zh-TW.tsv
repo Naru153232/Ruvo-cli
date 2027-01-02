@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	�
 Connected: {}	已連線：{}
 Disconnected: {}	已斷開：{}
 The app exited	應用程式已結束
+Open the app again to reconnect (Ctrl+C to quit)	重新開啟應用程式即可重新連線（按 Ctrl+C 結束）
+The app was opened again. Recompiling	應用程式已重新開啟。正在重新編譯
 Transform error {}:\n{}	轉換錯誤 {}：\n{}
 Warning: {}	警告：{}
 Error ({}) {} {}{}	錯誤（{}）{} {}{}

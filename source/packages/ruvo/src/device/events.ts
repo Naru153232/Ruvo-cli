@@ -9,6 +9,7 @@ import { callNative, nativeAvailable, onNativeEvent } from "ruvo/native";
 import { host } from "ruvo/operation";
 import type { Fold, Insets } from "ruvo/runtime";
 import { useEffect, useRef, useState } from "ruvo/state";
+import { watchNativeConnectivity } from "ruvo/system";
 import type { Battery, Connectivity, PowerState } from "ruvo/system";
 
 /** イベントの名前と、届く値。 */
@@ -146,6 +147,10 @@ function start(key: string, source: Source): () => void {
 	if (!nativeAvailable("system")) {
 		fail("unavailable");
 		return () => undefined;
+	}
+
+	if (key === "connectivity") {
+		return watchNativeConnectivity(data, fail);
 	}
 
 	const unsubscribe = onNativeEvent("system", key, data);

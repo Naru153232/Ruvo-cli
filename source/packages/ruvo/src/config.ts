@@ -27,6 +27,14 @@ export interface PermissionMessages {
 	motion?: string;
 }
 
+/** Info.plist の配列や辞書の中でも使える値。 */
+export type InfoPlistValue =
+	| string
+	| boolean
+	| number
+	| readonly InfoPlistValue[]
+	| { readonly [key: string]: InfoPlistValue };
+
 /** Info.plist の項目。よく使う名前は補完に出る。ほかの名前も書ける。 */
 export interface InfoPlist {
 	NSMicrophoneUsageDescription?: string;
@@ -46,7 +54,9 @@ export interface InfoPlist {
 	UIStatusBarHidden?: boolean;
 	LSApplicationCategoryType?: string;
 	LSApplicationQueriesSchemes?: readonly string[];
-	[key: string]: string | boolean | readonly string[] | undefined;
+	UIDeviceFamily?: readonly (1 | 2)[];
+	MinimumOSVersion?: string;
+	[key: string]: InfoPlistValue | undefined;
 }
 
 /** 切り替え用のアイコンは 10 個まで。英小文字で始まる 40 文字以内の名前 (英小文字、数字、_) と PNG の場所。 */
@@ -77,15 +87,26 @@ interface AndroidSigning {
 	serviceAccount?: string;
 }
 
+interface IosOptions extends Overrides {
+	alternateIcons?: AlternateIcons;
+	splash?: Splash;
+	orientation?: Orientation;
+	signing?: IosSigning;
+	permissions?: PermissionMessages;
+	infoPlist?: InfoPlist;
+	/** 本体の ID で始まる拡張機能の完全な ID。既定は <appId>.widgets。 */
+	widgetBundleId?: string;
+	/** アプリ直下に同梱するデータファイルと .bundle の相対パス。 */
+	resources?: readonly string[];
+	/** App Group の UserDefaults を使う場合に利用理由を申告する。 */
+	sharedUserDefaults?: boolean;
+	/** 配布する本体で App Attest の production 環境を使う。 */
+	appAttest?: boolean;
+}
+
 export interface Config {
-	ios?: Overrides & {
-		alternateIcons?: AlternateIcons;
-		splash?: Splash;
-		orientation?: Orientation;
-		signing?: IosSigning;
-		permissions?: PermissionMessages;
-		infoPlist?: InfoPlist;
-	};
+	/** release は iOS の --release ビルドでのみ適用する。 */
+	ios?: IosOptions & { release?: IosOptions };
 	android?: Overrides & {
 		alternateIcons?: AlternateIcons;
 		splash?: Splash;
@@ -176,6 +197,8 @@ export interface Config {
 	widgets?: readonly {
 		/** 英小文字で始まる英小文字、数字、ハイフン。`Widgets.update` に渡す。 */
 		name: string;
+		/** WidgetKit の種類。省略時は name。 */
+		kind?: string;
 		/** 追加する画面で利用者に見せる名前。 */
 		title: string;
 		/** 最初の大きさ。省略すると small。 */

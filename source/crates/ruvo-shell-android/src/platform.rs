@@ -228,6 +228,7 @@ impl Platform for AndroidPlatform {
 			date: true,
 			time: true,
 			month: false,
+			popover: false,
 			steps: true,
 			color: false,
 			alert: true,

@@ -9,8 +9,8 @@ import { useRef, useState } from "ruvo/state";
 export function menuItems(title: string | undefined, items: readonly ContextMenuItem[]): string {
 	return JSON.stringify({
 		title,
-		items: items.map(({ label, disabled, destructive, checked }) => ({
-			label, disabled, destructive, checked,
+		items: items.map(({ label, disabled, destructive, checked, icon, separatorBefore }) => ({
+			label, disabled, destructive, checked, icon, separatorBefore,
 		})),
 	});
 }
@@ -29,7 +29,8 @@ type Open = {
 function buttonSpec(props: MenuButtonProps): ControlSpec | undefined {
 	const { children, items, placement, title, variant, native } = props;
 
-	if (!variant || native === false || Platform.os !== "ios" || items.length === 0
+	// 素材の参照を含むときは、開く時点で Engine が SVG を解決する経路を使う。
+	if (items.some((item) => item.icon) || !variant || native === false || Platform.os !== "ios" || items.length === 0
 		|| (placement && placement !== "auto")
 		|| (typeof children !== "string" && typeof children !== "number")) {
 		return undefined;

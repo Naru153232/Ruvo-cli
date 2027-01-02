@@ -33,7 +33,10 @@ fn attempt<R>(action: impl FnOnce() -> R) -> Option<R> {
 /// 診断中に OS が再入した場合も、診断を繰り返さない。記録には入力内容を載せない。
 #[cold]
 fn report() {
-	let _ = writeln!(std::io::stderr(), "[error] Ruvo Apple host callback panicked");
+	let _ = writeln!(
+		std::io::stderr(),
+		"[error] Ruvo Apple host callback panicked"
+	);
 
 	let _ = RECOVER.try_with(|slot| {
 		if let Ok(recover) = slot.try_borrow_mut()

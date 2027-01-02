@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -162,8 +164,18 @@ final class ClipboardData implements RuvoView.Service {
 	private void write(byte[] data) throws IOException {
 		File file = ClipImageProvider.file(activity);
 
-		try (OutputStream output = new FileOutputStream(file)) {
-			output.write(data);
+		// 別のファイルに書き終えてから差し替え、貼り付け先に書きかけの画像を読ませない。
+		File next = new File(file.getParentFile(), file.getName() + ".next");
+
+		try {
+			try (OutputStream output = new FileOutputStream(next)) {
+				output.write(data);
+			}
+
+			Files.move(next.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE);
+		} finally {
+			// 差し替えた後は存在しない。失敗したときだけ書きかけを消す。
+			next.delete();
 		}
 
 		Uri uri = Uri.parse("content://" + activity.getPackageName() + ".clipboard/image.png");

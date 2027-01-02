@@ -97,6 +97,7 @@ fn text(style: &mut Style, name: &str, from: &Style) -> bool {
 		"font-size" => font.size;
 		"font-weight" => font.weight;
 		"font-style" => font.italic;
+		"font-variant-numeric" => font.tabular_nums;
 		"letter-spacing" => font.letter_spacing;
 		"text-underline-offset" => underline_offset;
 		"text-align" => align;

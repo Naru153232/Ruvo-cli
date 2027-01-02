@@ -223,6 +223,15 @@ impl Painter<'_> {
 		// OS が面を移動し、内容は Ruvo が描く。面自体の矩形を渡すと、中身を
 		// スクロールしても位置がずれず、子やスクロールバーで印が隠れない。
 		if control.kind == ControlKind::Sheet {
+			// 標準の下シートは描画面ごと移る。背面のガラスとの重なりでシート内の
+			// ガラスを通常描画に戻さない。命令はまだ分離前なので元の描画順を保てる。
+			if self.native_glass && control.variant.is_empty() {
+				self.overlays.hide_background_glass();
+				self.layers = Default::default();
+				if let Some(children) = &mut self.glass_children {
+					children.clear();
+				}
+			}
 			self.overlays
 				.add(id, OverlayContent::Control(control), rect, screen);
 			return false;

@@ -26,7 +26,7 @@ private struct TabProps: Decodable {
 }
 
 /// TS の部品が描いた絵柄。`[幅, 高さ, 倍率, RGBA8 の base64]` で届く。
-private struct TabPicture: Decodable {
+private struct TabPicture: Decodable, Equatable {
 	let width: Int
 	let height: Int
 	let scale: Double
@@ -174,10 +174,17 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 	}
 }
 
+/// ガラスの外と内で使う画像。選択が確定する前に両方とも OS に渡す。
+private struct TabImages {
+	let normal: UIImage?
+	let active: UIImage?
+}
+
 /// TabView に見せる状態。
 @MainActor private final class TabModel: ObservableObject {
 	@Published var items: [TabItem] = []
-	@Published var images: [UIImage?] = []
+	@Published private(set) var images: [TabImages] = []
+	private var pictures: [TabPicture?] = []
 	@Published var selected = ""
 	@Published var tint: Color?
 	@Published var inactiveTint: UIColor?
@@ -185,7 +192,7 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 	@Published var accessory = false
 	var instance = 0
 	/// 欄の位置を、TabView を載せる面の座標にするための面。
-	weak var host: UIView?
+	weak var host: TabHostView?
 	/// OS が置いた欄の枠 (ウィンドウの座標) と、最後に TS に知らせた値。
 	var slot = CGRect.zero
 	private var placed: [String: Double] = [:]
@@ -219,6 +226,8 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 
 	/// 押されたタブの値を送る。選び直しも送る。
 	func select(_ value: String) {
+		defer { host?.refreshBar() }
+
 		if items.contains(where: { $0.value == value && $0.disabled == true }) {
 			// 同じ値を入れ直して、TabView の表示を戻す。
 			objectWillChange.send()
@@ -234,18 +243,50 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 		labels && inactiveTint != nil
 	}
 
-	/// 表示する画像。選んでいないタブに色の指定があれば、その色で塗る。
-	/// iOS 26 は選んでいないタブの色の設定を使わないので、画像に色を付ける。
-	func image(_ index: Int) -> UIImage? {
-		let item = items[index]
-		// 検索のタブは、絵柄の指定がなければ虫眼鏡にする。
-		let icon = picture(index) ?? (item.role == "search" ? tabSymbol("magnifyingglass", label: item.label) : nil)
+	/// 選択だけが変わったときは同じ画像を使い、ガラスの移動中に絵柄を作り直さない。
+	func updateImages(_ props: TabProps, pictures: [TabPicture?]) {
+		let tint = tabColor(props.tint)
+		let inactiveTint = tabColor(props.inactiveTint).map { UIColor($0) }
+		let labels = props.labels ?? true
 
+		guard items != props.items || self.pictures != pictures || self.tint != tint
+			|| self.inactiveTint != inactiveTint || self.labels != labels
+		else {
+			return
+		}
+
+		items = props.items
+		self.pictures = pictures
+		self.tint = tint
+		self.inactiveTint = inactiveTint
+		self.labels = labels
+		images = items.enumerated().map { index, item in
+			let slot = index * 2
+			let normal = item.icon.flatMap { tabSymbol($0, label: item.label) }
+				?? picture(slot)
+				?? (item.role == "search" ? tabSymbol("magnifyingglass", label: item.label) : nil)
+			let active = item.selectedIcon.flatMap { tabSymbol($0, label: item.label) }
+				?? picture(slot + 1) ?? normal
+
+			return TabImages(
+				normal: styled(normal, item: item, chosen: false),
+				active: styled(active, item: item, chosen: true)
+			)
+		}
+	}
+
+	/// 通常と選択中の順に届く絵柄を必要なものだけ画像にする。
+	private func picture(_ slot: Int) -> UIImage? {
+		pictures.indices.contains(slot) ? pictures[slot]?.image : nil
+	}
+
+	/// 選んでいないタブに色の指定があれば、その色で塗る。
+	/// iOS 26 は選んでいないタブの色の設定を使わないので、画像に色を付ける。
+	private func styled(_ icon: UIImage?, item: TabItem, chosen: Bool) -> UIImage? {
 		guard let color = inactiveTint else {
 			return icon
 		}
 
-		let chosen = item.value == selected
 		let colored = icon?.renderingMode == .alwaysOriginal
 
 		if !drawsLabels {
@@ -263,23 +304,16 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 		return drawn
 	}
 
-	/// 絵柄。SF Symbols の名前があれば優先する。
-	private func picture(_ index: Int) -> UIImage? {
-		let item = items[index]
-		let chosen = item.value == selected
-
-		if let name = (chosen ? item.selectedIcon : nil) ?? item.icon {
-			return tabSymbol(name, label: item.label)
+	/// OS が両方の絵柄を扱える場合は、SwiftUI 側の画像を選択のたびに差し替えない。
+	func image(_ index: Int) -> UIImage? {
+		guard images.indices.contains(index), items.indices.contains(index) else {
+			return nil
 		}
 
-		let slot = index * 2 + (chosen ? 1 : 0)
-		let normal = index * 2
+		let pair = images[index]
+		let chosen = items[index].value == selected
 
-		if slot < images.count, let image = images[slot] {
-			return image
-		}
-
-		return normal < images.count ? images[normal] : nil
+		return chosen && host?.paired != true ? pair.active : pair.normal
 	}
 }
 
@@ -411,6 +445,13 @@ private final class ClearingView: UIView {
 private final class TabHostView: UIView {
 	private let host: UIHostingController<TabsView>
 	private let model: TabModel
+	private var refreshPending = false
+	private weak var pairedBar: UITabBar?
+
+	/// 項目の増減やバーの再作成によって以前の対応が失われたら、SwiftUI の選択表示に戻す。
+	var paired: Bool {
+		pairedBar?.items?.count == model.images.count
+	}
 
 	init(model: TabModel) {
 		self.model = model
@@ -480,17 +521,78 @@ private final class TabHostView: UIView {
 		super.layoutSubviews()
 		clear(host.view)
 		model.place()
+		refreshBar()
+	}
 
-		// TabView の中の面は、後から作られる。
+	/// SwiftUI が項目を作り直した後にも画像を設定する。同じ回の更新はまとめる。
+	func refreshBar() {
+		guard !refreshPending else {
+			return
+		}
+
+		refreshPending = true
 		DispatchQueue.main.async { [weak self] in
-			if let self = self {
-				self.clear(self.host.view)
+			guard let self = self else {
+				return
+			}
+
+			self.refreshPending = false
+			self.clear(self.host.view)
+		}
+	}
+
+	/// 選択を変えずに、ガラスが通る各項目の内側を OS が描けるようにする。
+	/// 「その他」にまとめられた場合は誤った項目に割り当てず、SwiftUI の表示に任せる。
+	private func pairImages(_ bar: UITabBar) {
+		guard #available(iOS 26.0, *), let buttons = bar.items,
+			buttons.count == model.images.count
+		else {
+			pairedBar = nil
+			return
+		}
+
+		pairedBar = bar
+
+		for (index, button) in buttons.enumerated() {
+			let source = sourceIndex(for: button, at: index)
+			let pair = model.images[source]
+			let item = model.items[source]
+			let disabled = item.disabled == true && item.value != model.selected
+			let active = disabled || pair.active === pair.normal ? nil : pair.active
+
+			if button.image !== pair.normal {
+				button.image = pair.normal
+			}
+
+			if button.selectedImage !== active {
+				button.selectedImage = active
 			}
 		}
 	}
 
+	/// 検索タブは OS が別の位置に置くことがある。画像か一意の見出しで照合する。
+	private func sourceIndex(for button: UITabBarItem, at index: Int) -> Int {
+		if let image = button.image,
+			let match = model.images.firstIndex(where: { $0.normal === image || $0.active === image })
+		{
+			return match
+		}
+
+		if let title = button.title, !title.isEmpty, model.items[index].label != title {
+			let matches = model.items.indices.filter { model.items[$0].label == title }
+
+			if matches.count == 1 {
+				return matches[0]
+			}
+		}
+
+		return index
+	}
+
+	/// タブバーを見つけたら、その内部の背景は OS に任せる。
 	private func clear(_ view: UIView) {
-		if view is UITabBar {
+		if let bar = view as? UITabBar {
+			pairImages(bar)
 			return
 		}
 
@@ -524,18 +626,15 @@ private final class TabHostView: UIView {
 
 		self.model = model
 		model.instance = message.instance
-		model.items = props.items
-		model.images = (message.icons ?? []).map { $0?.image }
+		model.updateImages(props, pictures: message.icons ?? [])
 		model.selected = props.selected ?? ""
-		model.tint = tabColor(props.tint)
-		model.labels = props.labels ?? true
 		model.accessory = props.accessory ?? false
-		model.inactiveTint = tabColor(props.inactiveTint).map { UIColor($0) }
 
 		if view == nil {
 			view = TabHostView(model: model)
 		}
 
+		view?.refreshBar()
 		return view
 	}
 }

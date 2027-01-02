@@ -50,8 +50,9 @@ pub(super) fn provision(
 			"<key>com.apple.security.application-groups</key><array><string>{group}</string></array>"
 		)
 	});
-	let mut extra =
-		format!("<key>keychain-access-groups</key><array><string>$(AppIdentifierPrefix){identifier}</string></array>{shared}");
+	let mut extra = format!(
+		"<key>keychain-access-groups</key><array><string>$(AppIdentifierPrefix){identifier}</string></array>{shared}"
+	);
 
 	if data.native.apple_sign_in {
 		extra +=
@@ -68,7 +69,7 @@ pub(super) fn provision(
 		.then(|| {
 			build_stub(
 				development,
-				&format!("{identifier}.widgets"),
+				&data.widget_identifier,
 				&shared,
 				&work.join("sign-widgets"),
 			)
@@ -147,7 +148,10 @@ fn build_stub(
 	let app = derived.join("Build/Products/Debug-iphoneos/Stub.app");
 	let profile = app.join("embedded.mobileprovision");
 
-	ensure!(profile.is_file(), "Xcode did not create a provisioning profile");
+	ensure!(
+		profile.is_file(),
+		"Xcode did not create a provisioning profile"
+	);
 
 	// Xcode が実際に付けた権限を、そのまま本体に使う。
 	let granted = folder.join("granted.entitlements");

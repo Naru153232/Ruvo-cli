@@ -37,7 +37,11 @@ mod overlay;
 mod picker;
 mod picture;
 mod platform;
+mod popover;
+mod present;
 mod requests;
+#[cfg(feature = "development")]
+mod resume;
 mod screen;
 mod selection;
 #[cfg(feature = "share")]
@@ -47,10 +51,15 @@ mod startup;
 mod text_query;
 mod text_types;
 mod text_view;
+#[cfg_attr(not(feature = "development"), path = "timing_off.rs")]
+mod timing;
 mod touch;
+mod trace;
 mod transition;
 mod undo;
 mod viewport;
+#[cfg(feature = "development")]
+mod welcome;
 
 use objc2::{ClassType, MainThreadMarker};
 use objc2_foundation::NSString;
@@ -59,6 +68,10 @@ use ruvo_render_apple as surface;
 
 /// UIKit のアプリを起動する。
 pub fn run() {
+	startup::launch_mark("main");
+	// 保存先を読む前、ほかのスレッドを作る前に呼ぶ。
+	#[cfg(feature = "development")]
+	resume::restore();
 	let Some(mtm) = MainThreadMarker::new() else {
 		eprintln!("{}", msg!("thread.main_only"));
 		return;

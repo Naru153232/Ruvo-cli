@@ -70,7 +70,10 @@ fn follows_the_shown_size() {
 	let mut renderer = renderer(&asked);
 
 	load(&mut renderer, 1);
-	assert_eq!(renderer.draw(&scene(1, 100.0, 1.0)).pixels[..4], [255, 0, 0, 255]);
+	assert_eq!(
+		renderer.draw(&scene(1, 100.0, 1.0)).pixels[..4],
+		[255, 0, 0, 255]
+	);
 	assert_eq!(renderer.images[&1].width(), 256);
 	assert!(asked.borrow().is_empty());
 
@@ -107,7 +110,10 @@ fn releases_hidden_pictures_over_the_limit() {
 	assert!(!renderer.images.contains_key(&1));
 	assert!(renderer.images.contains_key(&2));
 	assert!(renderer.share_image(1, 3));
-	assert_eq!(renderer.draw(&scene(3, 100.0, 1.0)).pixels[..4], [255, 0, 0, 255]);
+	assert_eq!(
+		renderer.draw(&scene(3, 100.0, 1.0)).pixels[..4],
+		[255, 0, 0, 255]
+	);
 	assert!(Arc::ptr_eq(&renderer.images[&1], &renderer.images[&3]));
 
 	// 最後の利用者がいなくなれば、ファイルも残さない。
@@ -133,7 +139,10 @@ fn trims_only_recoverable_pictures() {
 	renderer.trim();
 	assert!(!renderer.images.contains_key(&1));
 	assert_eq!(renderer.images[&2].width(), 1024);
-	assert_eq!(renderer.draw(&scene(1, 100.0, 1.0)).pixels[..4], [255, 0, 0, 255]);
+	assert_eq!(
+		renderer.draw(&scene(1, 100.0, 1.0)).pixels[..4],
+		[255, 0, 0, 255]
+	);
 }
 
 /// 展開に失敗した写真は、持っている画素を見せ続け、見えている間は読み直さない。

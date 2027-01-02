@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	{}
 Connected: {}	Verbunden: {}
 Disconnected: {}	Getrennt: {}
 The app exited	Die App wurde beendet
+Open the app again to reconnect (Ctrl+C to quit)	Öffne die App erneut, um die Verbindung wiederherzustellen (Strg+C zum Beenden)
+The app was opened again. Recompiling	Die App wurde erneut geöffnet. Neu kompilieren
 Transform error {}:\n{}	Transformationsfehler {}:\n{}
 Warning: {}	Warnung: {}
 Error ({}) {} {}{}	Fehler ({}) {} {}{}

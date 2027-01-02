@@ -149,7 +149,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 			DialogKind::Date | DialogKind::Month => "date",
 			DialogKind::Time => "time",
 			DialogKind::Color => "color",
-			DialogKind::Alert | DialogKind::Sheet => "alert",
+			DialogKind::Alert | DialogKind::Sheet | DialogKind::Popover => "alert",
 		},
 		"title": request.title,
 		"message": request.message,
@@ -204,6 +204,7 @@ mod tests {
 			frame: area,
 			clip: area,
 			visible: true,
+			blocked: false,
 			lifted: false,
 		};
 		let items: Value = serde_json::from_str(&list(&[overlay])).expect("JSON");
@@ -234,6 +235,7 @@ mod tests {
 			frame: area,
 			clip: area,
 			visible: true,
+			blocked: false,
 			lifted: false,
 		};
 		let items: Value = serde_json::from_str(&list(&[overlay])).expect("JSON");

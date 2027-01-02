@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	Ti
 Connected: {}	Terhubung: {}
 Disconnected: {}	Terputus: {}
 The app exited	Aplikasi telah keluar
+Open the app again to reconnect (Ctrl+C to quit)	Buka aplikasi lagi untuk menyambung ulang (Ctrl+C untuk keluar)
+The app was opened again. Recompiling	Aplikasi dibuka lagi. Mengompilasi ulang
 Transform error {}:\n{}	Kesalahan transformasi {}:\n{}
 Warning: {}	Peringatan: {}
 Error ({}) {} {}{}	Kesalahan ({}) {} {}{}

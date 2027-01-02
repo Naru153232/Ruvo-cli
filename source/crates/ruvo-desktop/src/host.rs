@@ -72,7 +72,12 @@ impl Host {
 		let limits = Limits::development().with_physical_memory(os.physical_memory_bytes());
 		let decoder = os.decoder();
 		let platform = DesktopPlatform::new(os, requests.clone(), link);
-		let engine = Engine::new(platform, QuickJsEngine::with_limits(limits)?, text, viewport)?;
+		let engine = Engine::new(
+			platform,
+			QuickJsEngine::with_limits(limits)?,
+			text,
+			viewport,
+		)?;
 
 		Ok(Self::with(engine, requests, decoder))
 	}

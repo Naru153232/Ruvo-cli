@@ -50,9 +50,16 @@ fn build() -> Build {
 /// Apple の最適化版も OS からの入口で panic を受け止められる。
 #[test]
 fn apple_packages_keep_unwinding() {
-	for mode in [Optimization::Balanced, Optimization::Size, Optimization::Speed] {
+	for mode in [
+		Optimization::Balanced,
+		Optimization::Size,
+		Optimization::Speed,
+	] {
 		for (platform, expected) in [("ios", "unwind"), ("macos", "unwind"), ("web", "abort")] {
-			let mut target = Build { platform, ..build() };
+			let mut target = Build {
+				platform,
+				..build()
+			};
 
 			target.configure(mode, Default::default());
 			assert!(target.env.iter().any(|(name, value)| {

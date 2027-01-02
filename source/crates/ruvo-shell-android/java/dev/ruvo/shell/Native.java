@@ -145,6 +145,8 @@ final class Native {
 
 	/** 許可照会、許可画面、通知投稿の結果を、依頼元に一度だけ返す。 */
 	static native void notificationResult(long id, long token, int code);
+	/** アプリの通知予約の識別子、時刻、音の指定を渡す。 */
+	static native void scheduledNotifications(long id, long token, String items);
 
 	/** アプリを開いたリンクを伝える。 */
 	static native void openLink(long id, String url);

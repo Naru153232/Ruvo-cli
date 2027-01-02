@@ -23,10 +23,11 @@ use objc2_ui_kit::{
 use ruvo_platform::{Event, Lifecycle, NodeId, Platform, SemanticsNode, Time};
 
 use super::controller::RootController;
-use super::host::{Frame, Host};
+use super::host::{Frame, GlassUpdates, Host};
 use super::moving::Moving;
 use super::platform::Requests;
 use super::surface;
+use super::timing;
 
 /// Engine を借りている間に受け取った、UIKit に反映する値。
 struct Work {
@@ -38,6 +39,7 @@ struct Work {
 /// 重ねた部品の後に反映する、ガラスより手前の面と読み上げ情報。
 type After = (
 	Option<Option<CFRetained<CGImage>>>,
+	GlassUpdates,
 	Option<Vec<SemanticsNode>>,
 );
 
@@ -60,7 +62,7 @@ impl RootController {
 	pub(super) fn drive_now<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
 		let (result, work) = self.collect(action)?;
 
-		self.apply(work);
+		self.apply(work, None);
 		Some(result)
 	}
 
@@ -90,6 +92,10 @@ impl RootController {
 		let state = self.ivars();
 
 		state.frame_requested.set(false);
+		// 操作が頼んだ描画だけを記録する。
+		let _scope = timing::frame();
+
+		timing::mark("draw begin");
 		// 描いた画素と重ねた OS の部品の位置を、同じ画面の更新で反映する。
 		let _together = surface::together();
 		let redraw = state.redraw.get();
@@ -99,24 +105,43 @@ impl RootController {
 				host.forget_drawn();
 			}
 
-			host.draw()
+			timing::mark("host.draw begin");
+			let frame = host.draw();
+
+			timing::mark("host.draw end");
+			frame
 		}) else {
 			return self.pause_idle_clock();
 		};
-		let after = frame.map(|frame| self.present(frame));
+		let after = self.apply(work, frame);
 
-		self.apply(work);
+		if let Some((top, children, nodes)) = after {
+			self.show_glass_children(children);
 
-		if let Some((top, nodes)) = after {
 			if let Some(top) = top {
 				self.show_glass_top(top);
 			}
 
+			timing::mark("glass end");
 			self.start_transition();
 
 			// スクロール中は読み上げ情報を作り直さない。
 			if let Some(nodes) = nodes {
+				let started = super::trace::enabled().then(super::trace::now);
+
 				self.text_view().sync_accessibility(nodes);
+				timing::mark("accessibility end");
+
+				if let Some(started) = started {
+					super::trace::log(format_args!(
+						"accessibility {:.2}ms",
+						super::trace::millis(started)
+					));
+				}
+			}
+
+			if super::trace::enabled() {
+				super::trace::log(format_args!("layers-set"));
 			}
 		}
 
@@ -139,6 +164,8 @@ impl RootController {
 
 			if let Some(image) = &frame.image {
 				surface::present(&layer, image);
+				#[cfg(not(feature = "development"))]
+				self.finish_launch();
 			}
 
 			if let Some(front) = &frame.moving {
@@ -157,7 +184,7 @@ impl RootController {
 			link.presented();
 		}
 
-		(frame.top, frame.nodes)
+		(frame.top, frame.children, frame.nodes)
 	}
 
 	/// 続きの描画の依頼がなければ、画面更新の時計を止める。
@@ -182,20 +209,41 @@ impl RootController {
 	}
 
 	/// 依頼を UIKit に反映する。ここからは UIKit が Engine を読み返してもよい。
-	fn apply(&self, work: Work) {
-		let Work { requests, back } = work;
+	fn apply(&self, work: Work, frame: Option<Frame>) -> Option<After> {
+		let Work { mut requests, back } = work;
+		let sheets = requests.overlays.as_mut().map(super::sheet::take_all);
+		// 背面のガラスや入力欄を差し替える前に、新しい面が必要とする写しだけを取る。
+		let snapshot = sheets
+			.as_deref()
+			.and_then(|panels| self.sheet_snapshot(panels));
+		let after = frame.map(|frame| {
+			let after = self.present(frame);
 
-		self.sync_back(back);
-
-		let changed = requests.overlays.is_some();
-		let mut sheet = None;
-		let leaving = requests.overlays.map(|mut list| {
-			sheet = super::sheet::take(&mut list);
-			self.apply_overlays(list)
+			timing::mark("present end");
+			after
 		});
 
-		if changed {
-			self.sync_sheet(sheet);
+		self.sync_back(back);
+		let changed = requests.overlays.is_some();
+		let leaving = requests.overlays.map(|list| {
+			let leaving = self.apply_overlays(list);
+
+			timing::mark("overlays end");
+			leaving
+		});
+		if let Some(sheets) = sheets {
+			let depth = self.ivars().sheets.borrow().len();
+
+			timing::mark("sync_sheet begin");
+			self.sync_sheet(sheets, snapshot);
+			timing::mark("sync_sheet end");
+			// 入力先の変更が届く場合は、閉じた子のキーボードを出し直さない。
+			if self.ivars().sheets.borrow().len() < depth
+				&& requests.text_input.is_none()
+				&& !self.ivars().typing.get()
+			{
+				self.restore_input();
+			}
 		}
 
 		if let Some(time) = requests.wake {
@@ -225,8 +273,7 @@ impl RootController {
 		}
 
 		if let Some(result) = requests.update {
-			self.text_view()
-				.set_status(result.as_ref().err().map(String::as_str));
+			self.show_status(result.as_ref().err().map(String::as_str));
 		}
 
 		if requests.frame {
@@ -277,6 +324,7 @@ impl RootController {
 
 		#[cfg(feature = "services")]
 		ruvo_services_apple::apply_services!(self, requests);
+		after
 	}
 
 	/// OS 固有の機能を Swift のライブラリに渡す。画面は弱参照で借り、閉じた画面を生かさない。
@@ -384,6 +432,7 @@ impl RootController {
 		}
 
 		self.ivars().frame_requested.set(true);
+		timing::request_frame();
 
 		if let Some(link) = &*self.ivars().display_link.borrow()
 			&& link.isPaused()

@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	Kh
 Connected: {}	Đã kết nối: {}
 Disconnected: {}	Đã ngắt kết nối: {}
 The app exited	Ứng dụng đã thoát
+Open the app again to reconnect (Ctrl+C to quit)	Mở lại ứng dụng để kết nối lại (Ctrl+C để thoát)
+The app was opened again. Recompiling	Ứng dụng đã được mở lại. Đang biên dịch lại
 Transform error {}:\n{}	Lỗi chuyển đổi {}:\n{}
 Warning: {}	Cảnh báo: {}
 Error ({}) {} {}{}	Lỗi ({}) {} {}{}

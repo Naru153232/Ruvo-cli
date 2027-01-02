@@ -481,7 +481,10 @@ pub fn update_sdk(root: &Path, source: &Path) {
 			.zip(number(VERSION))
 			.is_some_and(|(have, cli)| have < cli);
 		// 開発版の SDK を先に写し終えた場合も、アプリの古い固定値とロックを更新する。
-		let pin = dep.spec.strip_prefix("npm:@ruvodev/core@").unwrap_or(dep.spec);
+		let pin = dep
+			.spec
+			.strip_prefix("npm:@ruvodev/core@")
+			.unwrap_or(dep.spec);
 		let stale_pin = installed.is_some()
 			&& ((pin.starts_with("<=") && managed(&package))
 				|| number(pin)

@@ -347,11 +347,46 @@ impl TextView {
 	/// 説明を表示中かを返す。
 	#[cfg(feature = "development")]
 	pub fn has_status(&self) -> bool {
-		self.ivars().status.borrow().is_some()
+		self.ivars().status.borrow().is_some() || self.has_welcome()
+	}
+
+	/// ロゴ入りの案内を表示中かを返す。
+	#[cfg(feature = "development")]
+	pub fn has_welcome(&self) -> bool {
+		self.ivars().welcome.borrow().is_some()
+	}
+
+	/// ロゴ入りの案内を表示し、文を入れ替える。
+	#[cfg(feature = "development")]
+	pub fn set_welcome(&self, message: &str) {
+		// ビューの操作で UIKit が呼び返しても重ならないよう、借用を終えてから直す。
+		let shown = self.ivars().welcome.borrow().clone();
+		let welcome = shown.unwrap_or_else(|| {
+			let welcome = super::welcome::Welcome::new(self.mtm());
+
+			self.ivars().welcome.replace(Some(welcome.clone()));
+			self.addSubview(welcome.view());
+			welcome
+		});
+
+		welcome.set_message(message);
+		welcome.layout(self.bounds());
+		self.refresh_accessibility();
 	}
 
 	/// 直前の画面を操作できるよう、説明をセーフエリアの上端だけに表示する。`None` で消す。
 	pub fn set_status(&self, message: Option<&str>) {
+		// エラーや最初の画面が届いたら、案内は役目を終える。
+		#[cfg(feature = "development")]
+		{
+			let welcome = self.ivars().welcome.take();
+
+			if let Some(welcome) = welcome {
+				welcome.view().removeFromSuperview();
+				self.refresh_accessibility();
+			}
+		}
+
 		let Some(message) = message else {
 			let shown = self.ivars().status.take();
 
@@ -392,6 +427,15 @@ impl TextView {
 
 	/// 回転時にノッチやセンサーの下へ説明を移す。
 	pub fn layout_status(&self) {
+		#[cfg(feature = "development")]
+		{
+			let welcome = self.ivars().welcome.borrow().clone();
+
+			if let Some(welcome) = welcome {
+				welcome.layout(self.bounds());
+			}
+		}
+
 		let shown = self.ivars().status.borrow().clone();
 
 		if let Some(label) = shown {

@@ -10,6 +10,7 @@
 
 pub mod cpp;
 pub mod dependencies;
+pub mod ios_link;
 pub mod jvm;
 pub mod reuse;
 pub mod swift;
@@ -171,7 +172,12 @@ impl NativeCode {
 	}
 
 	/// 作った結果を変える入力のハッシュ。
-	fn fingerprint(&self, languages: &[NativeLanguage], artifact: &Path) -> Result<String> {
+	fn fingerprint(
+		&self,
+		platform: &str,
+		languages: &[NativeLanguage],
+		artifact: &Path,
+	) -> Result<String> {
 		let mut hash = Sha256::new();
 		// 長さを先に書いて、区切りがずれた別の入力が同じ値にならないようにする。
 		let mut feed = |data: &[u8]| {
@@ -186,6 +192,10 @@ impl NativeCode {
 		feed(&[u8::from(self.location)]);
 
 		feed(self.name.as_bytes());
+
+		if platform == "ios" && !self.sources(&[NativeLanguage::Swift]).is_empty() {
+			ios_link::Link::load(&self.root)?.fingerprint(&mut feed);
+		}
 
 		for widget in &self.widgets {
 			feed(format!("{widget:?}").as_bytes());
@@ -241,7 +251,7 @@ impl NativeCode {
 		build: impl FnOnce(&Path) -> Result<()>,
 	) -> Result<PathBuf> {
 		let parent = self.root.join(".ruvo/native").join(platform);
-		let target = parent.join(self.fingerprint(languages, artifact)?);
+		let target = parent.join(self.fingerprint(platform, languages, artifact)?);
 
 		if target.is_dir() {
 			return Ok(target);

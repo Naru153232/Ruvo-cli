@@ -91,8 +91,12 @@ pub struct Engine<P, J, T> {
 	controls_moved: bool,
 	/// OS のガラスより手前に描く命令。ガラスがなければ空。
 	top: Scene,
+	/// ホストがガラスごとに中身を表示できるときだけ、要素番号と描画命令を持つ。
+	glass_children: Option<Vec<(NodeId, Scene)>>,
 	/// 手前の面に分けた動いている画面。
 	front: Option<ruvo_platform::Front>,
+	/// 直前の描画での、手前の面の採否の理由。
+	front_note: Option<crate::paint::FrontNote>,
 	pub(crate) input: Input,
 	/// 行の大きさの通知。
 	pub(crate) measures: Measures,
@@ -247,7 +251,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			diagnostic: None,
 			controls_moved: false,
 			top: Scene::default(),
+			glass_children: None,
 			front: None,
+			front_note: None,
 			input: Input::default(),
 			measures: Default::default(),
 			image_results: Default::default(),
@@ -315,6 +321,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"dialogs": {
 				"alert": dialogs.alert, "sheet": dialogs.sheet, "menu": dialogs.menu,
 				"date": dialogs.date, "time": dialogs.time, "steps": dialogs.steps,
+				"popover": dialogs.popover,
 				"month": dialogs.month,
 				"color": dialogs.color,
 				"maxButtons": crate::dialog::MAX_BUTTONS,
@@ -704,7 +711,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 次の描画か JS の呼び出しが要るかを返す。背面にいる間はどちらも休む。
-	pub(crate) fn needs_frame(&self) -> bool {
+	pub fn needs_frame(&self) -> bool {
 		!self.background && (self.js_frame || self.needs_paint())
 	}
 
@@ -879,9 +886,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.front.as_ref()
 	}
 
+	/// 直前の描画で、動いている画面を手前の面に分けたかどうかの理由。対象がなければ `None`。
+	pub fn front_note(&self) -> Option<(&'static str, f32, f32)> {
+		self.front_note
+	}
+
 	/// 直前の画面で、OS のガラスより手前の面に描くもの。ガラスがなければ None。
 	pub fn glass_layer(&self) -> Option<&Scene> {
 		(!self.top.commands.is_empty()).then_some(&self.top)
+	}
+
+	/// ガラスの変形に中身を追従させるホストが、初回の描画前に呼ぶ。
+	pub fn enable_glass_children(&mut self) {
+		self.glass_children.get_or_insert_default();
+	}
+
+	/// 個々のガラスの左上を原点として描く中身。前回から消えたものはホストが外す。
+	pub fn glass_children(&self) -> &[(NodeId, Scene)] {
+		self.glass_children.as_deref().unwrap_or_default()
 	}
 
 	/// 支援技術や開発時の明示的な変更を1枚に反映する。
@@ -968,7 +990,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			scene,
 			overlays,
 			top,
+			glass_children,
 			front,
+			front_note,
 			..
 		} = painted;
 
@@ -985,6 +1009,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			commands: top,
 		};
 
+		self.glass_children = glass_children;
+		self.front_note = front_note;
 		self.replace_scene(scene, top, front);
 		self.update_overlays(overlays);
 		self.dirty = false;
@@ -1014,7 +1040,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 今の要素から描画命令を作る。`commands` は使い回す領域。
 	fn paint(&mut self, now: Time, commands: Vec<ruvo_platform::Command>) -> crate::paint::Painted {
-		paint(self.painter(now, commands))
+		let embed = self.glass_children.is_some();
+		let mut painter = self.painter(now, commands);
+
+		// メニューのプレビューなど、1 枚にまとめる描画では中身を分けない。
+		painter.glass_children = embed.then(Vec::new);
+		paint(painter)
 	}
 
 	/// 描画命令を作り始める状態を用意する。
@@ -1038,6 +1069,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			overlays: Default::default(),
 			native_glass: self.platform.supports_glass(),
 			glass: None,
+			glass_children: None,
 			glass_container: None,
 			blend: None,
 			layers: Default::default(),
@@ -1045,6 +1077,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			controls: crate::paint::Controls::new(self.covered.clone(), self.tintable.clone()),
 			separates: self.platform.separates_moving(),
 			moving: None,
+			front_note: None,
 		}
 	}
 
@@ -1141,7 +1174,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.dirty |= changed;
 		self.tree.revealed.clear();
 		let reordered = std::mem::take(&mut self.tree.reordering);
-		let positions = self.reorder_positions(&reordered);
+		let (positions, list_rows) = self.reorder_positions(&reordered);
 
 		let mut restyler = Restyler {
 			tree: &mut self.tree,
@@ -1169,6 +1202,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			self.measures.note_scrolls(moved);
 			self.clamp_scroll();
+			// 仮想一覧は先頭行の補正や末尾の制限を済ませ、画面上で動く距離だけを使う。
+			self.settle_rows(list_rows, now);
 			self.measure_rows();
 		} else if self.tree.needs_overflow && overflow::update(&mut self.tree) {
 			// 変形が変わると、配置が同じでもスクロールできる範囲が変わる。

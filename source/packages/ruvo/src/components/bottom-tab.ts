@@ -42,6 +42,7 @@ export function useBottomTabView(
 		label: entry.title ?? entry.name,
 		icon: entry.icon,
 		selectedIcon: entry.selectedIcon,
+		activeIcon: entry.activeIcon,
 		badge: entry.badge,
 		role: entry.role,
 		section: entry.section,

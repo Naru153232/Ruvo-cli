@@ -7,7 +7,7 @@ import UIKit
 final class SystemModule: NativeModule {
 	let name = "system"
 	private var observers: [String: [NSObjectProtocol]] = [:]
-	private var monitor: NWPathMonitor?
+	var monitor: NWPathMonitor?
 	private var volume: NSKeyValueObservation?
 
 	/// この OS に固有の操作と、未対応の手続きへの応答を処理する。
@@ -193,8 +193,7 @@ final class SystemModule: NativeModule {
 				center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main, using: send),
 			]
 		case "connectivity":
-			monitor = Self.watchConnectivity()
-			observers[topic] = []
+			watchConnectivity()
 		case "brightness":
 			observe(topic, [UIScreen.brightnessDidChangeNotification]) {
 				Double(Bridge.scene()?.screen.brightness ?? UIScreen.main.brightness)

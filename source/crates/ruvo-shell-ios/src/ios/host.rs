@@ -7,6 +7,7 @@
 
 use ruvo_platform::msg;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 #[cfg(feature = "native")]
@@ -30,6 +31,9 @@ const IMAGE_BYTES: usize = 96 * 1024 * 1024;
 
 pub type IosEngine = AppleEngine<IosPlatform, ParleyText>;
 
+/// ガラスごとに置く画像。差し替える分だけを渡し、消すときは None とする。
+pub(super) type GlassUpdates = Vec<(NodeId, Option<CFRetained<CGImage>>)>;
+
 /// UIKit に渡す一画面分の値。ホストからの借用を残さない。
 pub(super) struct Frame {
 	pub transition: Option<String>,
@@ -37,6 +41,7 @@ pub(super) struct Frame {
 	pub moving: Option<Prepared>,
 	pub top: Option<Option<CFRetained<CGImage>>>,
 	pub nodes: Option<Vec<SemanticsNode>>,
+	pub children: GlassUpdates,
 }
 
 /// 動いている Engine と描画先。
@@ -52,6 +57,8 @@ pub struct Host {
 	/// 画面が動いている間の、表示中の下の面とガラスより手前の面。同じ命令なら描き直さない。
 	base: Option<Scene>,
 	top: Option<Scene>,
+	/// ガラスの中身だけが変わったときも、前回と異なる分だけ描く。
+	children: HashMap<NodeId, (Scene, bool)>,
 	/// レイヤーの画素を信用できず、命令が同じでも次に全部を描くか。
 	stale: bool,
 }
@@ -79,9 +86,10 @@ impl Host {
 			ruvo_platform::message::set_language(&language.to_string());
 		}
 
-		let engine = super::build_mode::engine(platform, text, viewport)?;
+		let mut engine = super::build_mode::engine(platform, text, viewport)?;
 		let mut renderer = CpuRenderer::new();
 
+		engine.enable_glass_children();
 		renderer.set_decoder(Rc::new(super::picture::decode_again));
 		renderer.set_image_limit(IMAGE_BYTES);
 
@@ -94,6 +102,7 @@ impl Host {
 			moving: None,
 			base: None,
 			top: None,
+			children: HashMap::new(),
 			stale: true,
 		})
 	}
@@ -183,8 +192,12 @@ impl Host {
 
 	/// 画面を描く。写しの作成とレイヤーへの反映は、借用が解けてから画面側で行う。
 	pub(super) fn draw(&mut self) -> Option<Frame> {
+		let traced = super::trace::enabled().then(super::trace::now);
+
 		self.engine.enable_scroll_layer();
 		self.engine.frame_for_display()?;
+
+		let engine_ms = traced.map(super::trace::millis);
 
 		// 途中で失敗して戻ったときは、次の描画で全部を描き直す。
 		let stale = std::mem::replace(&mut self.stale, true);
@@ -196,6 +209,7 @@ impl Host {
 			Some(_) => stale || self.base.as_ref() != Some(scene),
 			None => changed,
 		};
+		let painted = traced.map(|_| super::trace::now());
 		let image = if redraws {
 			self.renderer.set_scroll_layer(self.engine.scroll_layer());
 
@@ -210,6 +224,11 @@ impl Host {
 		} else {
 			None
 		};
+		let base_ms = painted.map(super::trace::millis);
+		let moving_started = traced.map(|_| super::trace::now());
+		// 描き直す前に比べて、手前の面の画素を作り直すかを記録する。
+		let front_redraws = traced.is_some()
+			&& front.is_some_and(|front| self.moving.as_ref() != Some(&front.scene));
 		let moving = match front {
 			Some(front) => Some(Prepared::new(&mut self.renderer, &mut self.moving, front)?),
 			None => {
@@ -224,12 +243,41 @@ impl Host {
 
 		self.stale = false;
 
+		if let (Some(engine_ms), Some(base_ms), Some(moving_started)) =
+			(engine_ms, base_ms, moving_started)
+		{
+			super::trace::log(format_args!(
+				"draw engine={engine_ms:.2}ms base={base_ms:.2}ms base_redraw={redraws} \
+				 front={:.2}ms front_redraw={front_redraws} offset={:?} commands={} \
+				 front_commands={} note={:?}",
+				super::trace::millis(moving_started),
+				front.map(|front| (front.offset.x, front.offset.y)),
+				scene.commands.len(),
+				front.map_or(0, |front| front.scene.commands.len()),
+				self.engine.front_note(),
+			));
+		}
+
 		Some(Frame {
 			transition: self.engine.take_transition(),
 			image,
 			moving,
 			top: self.glass_top(changed),
-			nodes: (!self.engine.defer_semantics()).then(|| self.engine.semantics()),
+			children: self.glass_images(stale),
+			nodes: (!self.engine.defer_semantics()).then(|| {
+				let started = super::trace::enabled().then(super::trace::now);
+				let nodes = self.engine.semantics();
+
+				if let Some(started) = started {
+					super::trace::log(format_args!(
+						"semantics {:.2}ms nodes={}",
+						super::trace::millis(started),
+						nodes.len()
+					));
+				}
+
+				nodes
+			}),
 		})
 	}
 
@@ -239,6 +287,45 @@ impl Host {
 		let image = surface::image(&mut self.renderer, &scene)?;
 
 		Some((image, scene.size, scene.scale))
+	}
+
+	/// UIKit に預けた画像はそのまま残る。スクロールだけで固定ボタンの画像を作り直さない。
+	fn glass_images(&mut self, stale: bool) -> GlassUpdates {
+		let mut updates = Vec::new();
+		let children = self.engine.glass_children();
+
+		for (id, scene) in children {
+			if let Some((last, seen)) = self.children.get_mut(id) {
+				*seen = true;
+
+				if !stale && last == scene {
+					continue;
+				}
+			}
+
+			let image = surface::image(&mut self.renderer, scene);
+
+			if image.is_some() {
+				self.children.insert(*id, (scene.clone(), true));
+			} else {
+				self.stale = true;
+			}
+
+			updates.push((*id, image));
+		}
+
+		// 今回も表示した印を消しながら、消えたガラスだけを外す。
+		self.children.retain(|id, (_, seen)| {
+			let keep = std::mem::take(seen);
+
+			if !keep {
+				updates.push((*id, None));
+			}
+
+			keep
+		});
+
+		updates
 	}
 
 	/// OS のガラスより手前の面を描く。前のままでよければ None、ガラスがなければ中の値が None。

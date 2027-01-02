@@ -13,6 +13,8 @@ const DEVELOPMENT_IDENTIFIER: &str = "dev.ruvo.shell";
 /// シミュレーター向けのときだけ、リンカーに埋め込むファイルを渡す。
 fn main() {
 	println!("cargo:rerun-if-changed=build.rs");
+	// 最低 OS を変更したら共有のビルド先でも実行ファイルを再リンクする。
+	println!("cargo:rerun-if-env-changed=IPHONEOS_DEPLOYMENT_TARGET");
 
 	let value = |name: &str| env::var(name).unwrap_or_default();
 	let simulator = value("CARGO_CFG_TARGET_OS") == "ios"

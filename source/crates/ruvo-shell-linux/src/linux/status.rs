@@ -7,7 +7,10 @@
 //! Wayland と X11 には文字を出す共通の部品がないので、Engine と同じ部品で描く。Engine が
 //! 動かなくても表示できるように、Engine は通さない。
 
-use ruvo_platform::{Color, Paragraph, Point, Scene, Size, Span, TextAlign, TextStyle, TextSystem};
+use arboard::Clipboard;
+use ruvo_platform::{
+	Color, Paragraph, Point, Scene, Size, Span, TextAlign, TextStyle, TextSystem, msg,
+};
 use ruvo_render_cpu::CpuRenderer;
 use ruvo_text_parley::ParleyText;
 
@@ -25,6 +28,7 @@ const BUTTON_HEIGHT: f32 = 44.0;
 /// エラーの画面で押されたボタン。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press {
+	Copy,
 	Dismiss,
 	Reload,
 }
@@ -39,6 +43,10 @@ pub struct Status {
 	screen: (f32, f32),
 	/// アプリの画面を一度でも表示したか。
 	shown: bool,
+	/// 表示中のエラーを写し終えたか。
+	copied: bool,
+	/// 写した文字は、これを持っている間だけほかのアプリに渡せる。
+	clipboard: Option<Clipboard>,
 	/// 説明があるときだけ持つ。フォントの一覧に時間とメモリを使うためである。
 	painter: Option<Painter>,
 }
@@ -77,6 +85,7 @@ impl Status {
 	pub fn fail(&mut self, message: &str) {
 		self.message = Some(message.to_owned());
 		self.error = true;
+		self.copied = false;
 	}
 
 	/// エラーが画面を覆っているか。覆っている間は、下のアプリに操作を渡さない。
@@ -84,7 +93,7 @@ impl Status {
 		self.error && self.message.is_some()
 	}
 
-	/// 押した位置のボタンを返す。左が「閉じる」、右が「再読み込み」。
+	/// 押した位置のボタンを返す。左から「閉じる」「コピー」「再読み込み」。
 	pub fn press(&mut self, x: f32, y: f32) -> Option<Press> {
 		let (width, height) = self.screen;
 
@@ -92,11 +101,35 @@ impl Status {
 			return None;
 		}
 
-		if x < width / 2.0 {
+		if x < width / 3.0 {
 			self.message = None;
 			Some(Press::Dismiss)
+		} else if x < width * 2.0 / 3.0 {
+			self.copy();
+			Some(Press::Copy)
 		} else {
 			Some(Press::Reload)
+		}
+	}
+
+	/// エラーの全文をクリップボードに写す。Engine が動かなくても使えるよう、自分でつなぐ。
+	fn copy(&mut self) {
+		let Some(message) = &self.message else {
+			return;
+		};
+
+		if self.clipboard.is_none() {
+			match Clipboard::new() {
+				Ok(clipboard) => self.clipboard = Some(clipboard),
+				Err(error) => eprintln!("[warn] {}", msg!("clipboard.use", error)),
+			}
+		}
+
+		if let Some(clipboard) = &mut self.clipboard {
+			match clipboard.set_text(message.as_str()) {
+				Ok(()) => self.copied = true,
+				Err(error) => eprintln!("[warn] {}", msg!("clipboard.write", error)),
+			}
 		}
 	}
 
@@ -120,7 +153,7 @@ impl Status {
 		);
 
 		if self.error {
-			painter.draw_error(message, target);
+			painter.draw_error(message, self.copied, target);
 		} else {
 			painter.draw(message, target);
 		}
@@ -143,8 +176,8 @@ impl Painter {
 		}
 	}
 
-	/// エラーを画面全体に描き、下の端にボタンを2つ並べる。
-	fn draw_error(&mut self, message: &str, target: Target<'_>) {
+	/// エラーを画面全体に描き、下の端にボタンを3つ並べる。
+	fn draw_error(&mut self, message: &str, copied: bool, target: Target<'_>) {
 		let screen = Size {
 			width: target.width as f32 / target.scale,
 			height: target.height as f32 / target.scale,
@@ -186,9 +219,17 @@ impl Painter {
 		// 長い説明がボタンに重ならないよう、ボタンの帯は別の画像で上書きする。
 		let japanese = language().is_some_and(|language| language.starts_with("ja"));
 		let labels = if japanese {
-			["閉じる", "再読み込み"]
+			[
+				"閉じる",
+				if copied {
+					"コピー済み"
+				} else {
+					"コピー"
+				},
+				"再読み込み",
+			]
 		} else {
-			["Dismiss", "Reload"]
+			["Dismiss", if copied { "Copied" } else { "Copy" }, "Reload"]
 		};
 
 		scene.commands = Vec::new();
@@ -197,11 +238,16 @@ impl Painter {
 			height: screen.height - top,
 		};
 
-		for (label, x) in labels.iter().zip([MARGIN, screen.width / 2.0 + MARGIN]) {
+		let column = screen.width / 3.0;
+
+		for (label, x) in labels
+			.iter()
+			.zip([MARGIN, column + MARGIN, column * 2.0 + MARGIN])
+		{
 			let button = format!("[ {label} ]");
 
 			self.text
-				.layout(&paragraph(&button), Some(screen.width / 2.0 - MARGIN * 2.0))
+				.layout(&paragraph(&button), Some(column - MARGIN * 2.0))
 				.draw(Point { x, y: PADDING }, &mut scene.commands);
 		}
 

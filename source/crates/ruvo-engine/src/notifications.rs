@@ -21,8 +21,15 @@ pub(super) struct Notifications {
 struct Pending {
 	id: u64,
 	token: u64,
-	posting: bool,
+	answer: Answer,
 	_owner: Arc<()>,
+}
+
+/// 許可状態、受付、一覧の応答を取り違えない。
+enum Answer {
+	Permission,
+	Receipt,
+	List,
 }
 
 /// バッジに指定できる最大の数。
@@ -140,6 +147,20 @@ fn parse(args: &[Value], now_ms: u64) -> Result<NotificationAction, DeviceError>
 	match args {
 		[Value::String(method)] if method == "query" => Ok(Query),
 		[Value::String(method)] if method == "request" => Ok(Request),
+		[Value::String(method)] if method == "requestSound" => Ok(RequestSound),
+		[Value::String(method)] if method == "scheduled" => Ok(ListScheduled),
+		[Value::String(method), Value::String(id)] if method == "unschedule" && valid_id(id) => {
+			Ok(Unschedule(id.clone()))
+		}
+		[Value::String(method), value, Value::Bool(sound)] if method == "schedule" => {
+			let item = notice(value, now_ms)?;
+
+			if item.id.is_none() || item.at.is_none() {
+				return Err(DeviceError::Invalid);
+			}
+
+			Ok(Schedule(item, *sound))
+		}
 		[
 			Value::String(method),
 			Value::String(title),
@@ -212,8 +233,7 @@ impl Notifications {
 		Ok(())
 	}
 
-	/// 権限確認、投稿と予約は実際の押下から合わせて一度だけ。状態照会、取り消し、バッジの変更では
-	/// 権限を求めない。
+	/// 権限の要求と従来の投稿は押下ごとに一度だけ。未来の予約は OS 側でも許可を確認する。
 	fn start(
 		&mut self,
 		platform: &mut impl Platform,
@@ -227,7 +247,10 @@ impl Notifications {
 
 		use NotificationAction::*;
 		let action = parse(args, wall_clock_ms())?;
-		let quiet = matches!(action, Query | Cancel(_) | Badge(_));
+		let quiet = matches!(
+			action,
+			Query | Cancel(_) | Badge(_) | ListScheduled | Schedule(..) | Unschedule(_)
+		);
 
 		if !quiet && !gesture.take_prompt() {
 			return Err(DeviceError::Denied);
@@ -239,7 +262,11 @@ impl Notifications {
 
 		self.last_token += 1;
 		let token = self.last_token;
-		let posting = !matches!(action, Query | Request);
+		let answer = match action {
+			Query | Request | RequestSound => Answer::Permission,
+			ListScheduled => Answer::List,
+			_ => Answer::Receipt,
+		};
 		let owner = Arc::new(());
 
 		platform.start_notification(NotificationRequest {
@@ -250,7 +277,7 @@ impl Notifications {
 		self.pending = Some(Pending {
 			id,
 			token,
-			posting,
+			answer,
 			_owner: owner,
 		});
 		Ok(())
@@ -268,12 +295,22 @@ impl Notifications {
 		let Some(job) = self.pending.take_if(|job| job.token == token) else {
 			return Ok(false);
 		};
-		let result = result.and_then(|answer| match (job.posting, answer) {
-			(true, Posted) => Ok(None),
-			(false, Granted) => Ok(Some("granted".to_owned())),
-			(false, Prompt) => Ok(Some("prompt".to_owned())),
-			(false, Denied) => Ok(Some("denied".to_owned())),
-			(true, Denied) => Err(DeviceError::Denied),
+		let result = result.and_then(|answer| match (job.answer, answer) {
+			(Answer::Receipt, Posted) => Ok(None),
+			(Answer::List, Scheduled(items))
+				if items.len() <= 64
+					&& items
+						.iter()
+						.all(|(id, at, _)| valid_id(id) && *at < (1 << 53)) =>
+			{
+				serde_json::to_string(&items)
+					.map(Some)
+					.map_err(|_| DeviceError::Io)
+			}
+			(Answer::Permission, Granted) => Ok(Some("granted".to_owned())),
+			(Answer::Permission, Prompt) => Ok(Some("prompt".to_owned())),
+			(Answer::Permission, Denied) => Ok(Some("denied".to_owned())),
+			(Answer::Receipt | Answer::List, Denied) => Err(DeviceError::Denied),
 			_ => Err(DeviceError::Io),
 		});
 

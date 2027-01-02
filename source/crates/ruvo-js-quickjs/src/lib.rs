@@ -255,9 +255,7 @@ fn stopped(error: &CaughtError<'_>) -> Option<&'static str> {
 			}
 		}
 		// 確保の失敗がアプリまで捕捉できる例外として届いた場合も、不足した環境では続けない。
-		CaughtError::Exception(error) if is_out_of_memory(error) => {
-			Some(msg!("js.memory_limit"))
-		}
+		CaughtError::Exception(error) if is_out_of_memory(error) => Some(msg!("js.memory_limit")),
 		_ => None,
 	}
 }

@@ -1,6 +1,6 @@
 //! 下からのシート、全画面、中央の確認画面、左右の引き出しを UIKit の画面で見せる。
 //!
-//! SDK はシートの左上か、全画面・確認画面・引き出しの面に `sheet` という印を付ける。開く前の
+//! SDK はシート・全画面・確認画面・引き出しの面に `sheet` という印を付ける。開く前の
 //! 画面の写しを残してから、描画面を UIKit の画面へ移す。指、入力、重ねた部品は描画面と一緒に
 //! 動くので、Engine は通常と同じに扱える。
 //! シートを閉じたら、描画面を元の場所へ戻す。
@@ -20,8 +20,8 @@ use objc2_ui_kit::{
 };
 use ruvo_platform::{Control, ControlEvent, NodeId, Point, PointerPhase, Rect};
 
-pub(super) use ruvo_shell_ios::presentation::take;
-use ruvo_shell_ios::presentation::{Kind, heights};
+pub(super) use ruvo_shell_ios::presentation::take_all;
+use ruvo_shell_ios::presentation::{Kind, heights, sheet_motion};
 
 use super::controller::RootController;
 use cover::Cover;
@@ -51,6 +51,14 @@ pub struct Sheet {
 	/// 今の止まる高さの番号。
 	index: usize,
 	phase: Phase,
+	/// UIKit に表示を断られ、出し直しを待っている。
+	refused: bool,
+	/// メニューと重なって UIKit が退場を始めず、やり直しを待っている。
+	stuck: bool,
+	/// 何回目の退場か。前の回の遅い完了で、今の退場を終わらせない。
+	round: u32,
+	/// 今の退場を起こした操作の番号。やり直しと完了の記録に使い、退場が終われば空にする。
+	operations: Vec<u32>,
 }
 
 /// [`SheetScreen`] が持つ状態。
@@ -203,8 +211,8 @@ impl RootController {
 	/// 背景を押したときは、現在の表示で閉じる操作を受け付けている場合にだけ知らせる。
 	fn request_close(&self, sender: &SheetScreen) {
 		let node = {
-			let slot = self.ivars().sheet.borrow();
-			let Some(sheet) = slot.as_ref() else {
+			let slot = self.ivars().sheets.borrow();
+			let Some(sheet) = slot.last() else {
 				return;
 			};
 
@@ -219,17 +227,16 @@ impl RootController {
 		};
 
 		self.drive(move |host| {
-			host.engine
-				.control_event(node, ControlEvent::Change(1.0));
+			host.engine.control_event(node, ControlEvent::Change(1.0));
 		});
 	}
 
 	/// 利用者が閉じた。描画面を戻してから、アプリに知らせる。
 	fn sheet_dismissed(&self, sender: &SheetScreen) {
 		let node = {
-			let mut slot = self.ivars().sheet.borrow_mut();
+			let mut slot = self.ivars().sheets.borrow_mut();
 			let Some(sheet) = slot
-				.as_mut()
+				.last_mut()
 				.filter(|sheet| sheet.phase == Phase::Open && std::ptr::eq(&*sheet.screen, sender))
 			else {
 				return;
@@ -241,17 +248,16 @@ impl RootController {
 
 		self.restore_canvas();
 		self.drive(move |host| {
-			host.engine
-				.control_event(node, ControlEvent::Change(1.0));
+			host.engine.control_event(node, ControlEvent::Change(1.0));
 		});
 	}
 
 	/// 利用者が選んだ高さをアプリに知らせる。値は番号に 2 を足して、閉じる通知と分ける。
 	fn detent_selected(&self, sender: &SheetScreen, index: usize) {
 		let node = {
-			let mut slot = self.ivars().sheet.borrow_mut();
+			let mut slot = self.ivars().sheets.borrow_mut();
 			let Some(sheet) = slot
-				.as_mut()
+				.last_mut()
 				.filter(|sheet| sheet.phase == Phase::Open && std::ptr::eq(&*sheet.screen, sender))
 			else {
 				return;
@@ -269,8 +275,8 @@ impl RootController {
 
 	/// シートが開いている間の、移す前の安全な範囲。
 	pub(super) fn sheet_insets(&self) -> Option<UIEdgeInsets> {
-		(self.ivars().sheet.try_borrow().ok())?
-			.as_ref()
+		(self.ivars().sheets.try_borrow().ok())?
+			.first()
 			.map(|sheet| sheet.insets)
 	}
 
@@ -278,8 +284,8 @@ impl RootController {
 	///
 	/// いちばん高い位置の上向き、中身をスクロールした後の下向き、横向きは、中身の操作にする。
 	pub(super) fn sheet_allows(&self, recognizer: &UIGestureRecognizer) -> Option<bool> {
-		let slot = self.ivars().sheet.try_borrow().ok()?;
-		let sheet = slot.as_ref().filter(|sheet| sheet.phase == Phase::Open)?;
+		let slot = self.ivars().sheets.try_borrow().ok()?;
+		let sheet = slot.last().filter(|sheet| sheet.phase == Phase::Open)?;
 
 		if sheet.screen.ivars().kind != Kind::Sheet
 			|| !recognizer.isKindOfClass(UIPanGestureRecognizer::class())
@@ -295,16 +301,38 @@ impl RootController {
 
 		// SAFETY: 上で UIPanGestureRecognizer だと確かめた。ビューの座標の速さを返す。
 		let velocity: CGPoint = unsafe { msg_send![recognizer, velocityInView: &**canvas] };
+		// SAFETY: 同じ認識器の、描画面の座標の移動量を返す。
+		let moved: CGPoint = unsafe { msg_send![recognizer, translationInView: &**canvas] };
 		// SAFETY: 同じ認識器の、描画面の座標の位置を返す。
 		let at: CGPoint = unsafe { msg_send![recognizer, locationInView: &**canvas] };
 		let at = Point {
 			x: at.x as f32,
 			y: at.y as f32,
 		};
+		let motion = sheet_motion((velocity.x, velocity.y), (moved.x, moved.y));
+
+		// 下へ引く指は、触れ始めた位置の中身を調べる。固定した見出しに、本文のスクロールを当てはめない。
+		let start = Point {
+			x: at.x - moved.x as f32,
+			y: at.y - moved.y as f32,
+		};
+		let scrolled = self
+			.ivars()
+			.events
+			.with_host(self, |host| host.engine.scrolled_at(start))
+			.unwrap_or(sheet.control.at_min);
+		#[cfg(feature = "development")]
+		eprintln!(
+			"[sheet] at ({}, {}), velocity ({}, {}), moved ({}, {}), scrolled {}",
+			at.x, at.y, velocity.x, velocity.y, moved.x, moved.y, scrolled
+		);
+
+		// 向きが分からないうちは断らない。断ると、その指ではシートを引けなくなる。
+		let (x, y) = motion?;
 		// スクロールの移動量は、指の動きと逆の向き。
 		let travel = Point {
-			x: -velocity.x as f32,
-			y: -velocity.y as f32,
+			x: -x as f32,
+			y: -y as f32,
 		};
 		// 回す一覧などの上の指は、シートではなく中身の操作にする。
 		let held = self
@@ -323,13 +351,13 @@ impl RootController {
 			.get(sheet.index)
 			.is_none_or(|height| *height >= tallest);
 
-		Some(if velocity.y.abs() <= velocity.x.abs() {
+		Some(if y.abs() <= x.abs() {
 			false
-		} else if velocity.y < 0.0 {
+		} else if y < 0.0 {
 			!at_top
 		} else {
-			// at_min は、中身が先頭から離れている印。
-			!sheet.control.at_min
+			// 指の下の中身が先頭から離れていれば、中身を戻す操作にする。
+			!scrolled
 		})
 	}
 }

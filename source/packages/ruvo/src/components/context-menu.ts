@@ -18,6 +18,7 @@ import { hasDialog, openDialog } from "ruvo/native-dialog";
 import { styleText } from "ruvo/props";
 import type { SystemButtonProps } from "ruvo/system-button";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
+import { trace } from "ruvo/runtime";
 import { useExitValue } from "ruvo/timer";
 
 export type ContextMenuItem = {
@@ -28,6 +29,10 @@ export type ContextMenuItem = {
 	destructive?: boolean;
 	/** 選択中の印を付ける。 */
 	checked?: boolean;
+	/** iOS の標準メニュー用の単色アイコン。import した SVG または SVG の文字列。 */
+	icon?: string;
+	/** この項目の前でメニューのグループを分ける。 */
+	separatorBefore?: boolean;
 };
 
 export type { MenuPlacement } from "ruvo/menu-layout";
@@ -53,6 +58,8 @@ export type ContextMenuProps = ElementProps["view"] & {
 	 * `false` でプレビューを出さず、OS のメニューを開く。`"dropdown"` では使わない。
 	 */
 	preview?: Child;
+	/** 長押しのプレビューを押し、メニューが閉じ終わったときに一度だけ呼ぶ。 */
+	onPreviewPress?: () => void;
 } & Parts<"overlay" | "panel" | "title" | "item" | "preview">;
 
 /** `width` と `height` は、下に開くときの基準の要素の大きさ。 */
@@ -73,6 +80,7 @@ type Lifted = {
 	children: Child;
 	/** `preview` で指定した中身。元の要素の大きさにせず、中身の大きさで出す。 */
 	custom: boolean;
+	onPreviewPress?: () => void;
 };
 
 /** 画面の端とメニューの間に残す幅。 */
@@ -187,6 +195,7 @@ export function useMenu(
 	const closed = useRef(onClose);
 	/** Ruvo が描いて開いているか。描き直す前の重ねた開閉を数えない。 */
 	const drawn = useRef(false);
+	const pendingPreview = useRef<(() => void) | undefined>(undefined);
 
 	// 画面の回転やキーボードで基準のボタンも動く。閉じた後の古い応答で開き直さない。
 	useEffect(() => {
@@ -239,7 +248,7 @@ export function useMenu(
 
 	/** 行を持たないメニューは開かない。行を自分で描く部品は、空の面もそのまま出す。 */
 	const blocked = (): boolean =>
-		(items.length === 0 && !look) || shut.current !== null || drawn.current;
+		(items.length === 0 && !look) || shut.current !== null || drawn.current || !!pendingPreview.current;
 
 	/** `point` は OS のメニューを開く点。`anchor` は Ruvo が描くときの位置。 */
 	const show = (point: Position, anchor: Position): void => {
@@ -247,7 +256,7 @@ export function useMenu(
 			return;
 		}
 
-		if (native === false || anchor.side || !hasDialog("menu")) {
+		if (native === false || (anchor.side && !(native && Platform.os === "ios")) || !hasDialog("menu")) {
 			drawn.current = true;
 			setAt(anchor);
 			onOpen?.();
@@ -265,16 +274,18 @@ export function useMenu(
 				? undefined
 				: [anchor.x, anchor.y, anchor.width, anchor.height!],
 			cancelable: true,
-			buttons: items.map(({ label, disabled, destructive, checked }) => ({
-				label, disabled, checked, role: destructive ? "destructive" : undefined,
+			buttons: items.map(({ label, disabled, destructive, checked, icon, separatorBefore }) => ({
+				label, disabled, checked, icon, separatorBefore, role: destructive ? "destructive" : undefined,
 			})),
-		}, ({ button }) => {
+		}, ({ button, operation }) => {
 			shut.current = null;
 			setNativeOpen(false);
 			closed.current?.();
 
 			if (button !== null) {
+				trace(operation, "onPress begin");
 				actions[button]?.();
+				trace(operation, "onPress end");
 			}
 		});
 
@@ -335,6 +346,15 @@ export function useMenu(
 	const [shown, exit] = useExitValue(at, CLOSING);
 	const closing = at === null;
 
+	// 複製した子の押下は通さず、退場が終わった後に開いた時の処理を一度だけ実行する。
+	useLayoutEffect(() => {
+		if (!shown && pendingPreview.current) {
+			const press = pendingPreview.current;
+			pendingPreview.current = undefined;
+			press();
+		}
+	}, [shown]);
+
 	const lifted = shown?.lifted;
 	const placed = lifted && !lifted.custom
 		? arrange(lifted.box, items.length, title !== undefined, viewport)
@@ -343,12 +363,20 @@ export function useMenu(
 		? "ruvo-overlay ruvo-menu-overlay ruvo-menu-lifted"
 		: "ruvo-overlay ruvo-menu-overlay";
 
-	/** 浮かせたプレビュー。押すと背景と同じく閉じる。 */
+	/** 浮かせたプレビュー。操作の指定がなければ背景と同じく閉じる。 */
 	const lifting = lifted
 		? jsx("view", {
 			class: "ruvo-menu-preview",
 			style: placed?.preview,
-			pointerEvents: "none",
+			pointerEvents: lifted.onPreviewPress ? "box-only" : "none",
+			role: lifted.onPreviewPress ? "button" : undefined,
+			onPress: lifted.onPreviewPress ? (event: ClickEvent) => {
+				event.stopPropagation();
+				if (drawn.current && !closing) {
+					pendingPreview.current = lifted.onPreviewPress;
+					close();
+				}
+			} : undefined,
 			children: lifted.custom
 				? lifted.children
 				: jsx("view", {
@@ -416,7 +444,7 @@ export function useMenu(
 export const ContextMenu: Component<ContextMenuProps> = (props) => {
 	const {
 		items, title, onOpen, onClose, native, children, onContextMenu, onPress,
-		preview, placement, mode = "context", class: given, className, ...rest
+		preview, onPreviewPress, placement, mode = "context", class: given, className, ...rest
 	} = props;
 	const { anchor, attach, measure } = useAnchor(rest.ref);
 	// iOS の標準メニューは基準の子に重なることがある。MenuButton と長押しの既定値は保つ。
@@ -425,7 +453,10 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 		items, title, onOpen, onClose, native: native ?? !anchored, placement,
 	}, anchor);
 	/** 開いた OS のメニューの項目の処理。開いた後に項目が変わっても取り違えない。 */
-	const chosen = useRef<((() => void) | undefined)[]>([]);
+	const chosen = useRef<{
+		actions: ReturnType<typeof menuActions>;
+		preview?: () => void;
+	} | null>(null);
 
 	if (mode === "dropdown") {
 		const scope: Record<string, unknown> = { ruvoFocusScope: true };
@@ -460,15 +491,25 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 	const offered: Record<string, unknown> = {
 		// 空の文字列は、外側の OS のメニューをこの中で開かせない印。
 		ruvoContextMenu: system && items.length > 0 ? menuItems(title, items) : "",
+		ruvoMenuPreviewPress: system && !!onPreviewPress,
 		onMenuOpen: () => {
-			chosen.current = menuActions(items);
-			onOpen?.();
+			if (!chosen.current) {
+				chosen.current = { actions: menuActions(items), preview: onPreviewPress };
+				onOpen?.();
+			}
 		},
-		onMenuClose: ({ index }: { index: number | null }) => {
+		onMenuClose: ({ index, preview: pressed }: { index: number | null; preview?: boolean }) => {
+			const pending = chosen.current;
+			if (!pending) {
+				return;
+			}
+			chosen.current = null;
 			onClose?.();
 
-			if (index !== null) {
-				chosen.current[index]?.();
+			if (pressed) {
+				pending.preview?.();
+			} else if (index !== null) {
+				pending.actions[index]?.();
 			}
 		},
 	};
@@ -507,6 +548,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 					className: className ?? given,
 					style: rest.style,
 					children: preview ?? children,
+					onPreviewPress,
 					custom: preview !== undefined && preview !== null,
 				});
 			});

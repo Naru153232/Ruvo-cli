@@ -23,17 +23,30 @@ struct Element: Decodable {
 	var align: String?
 	var color: [String]?
 	var lines: Int?
+	/// 押すと開く URL。
+	var href: String?
+	/// 押すと JS に届けるボタンの名前。
+	var action: String?
 }
 
 /// 保存されるファイルの中身。
 private struct Content: Decodable {
 	var version: Int
 	var root: Element
+	/// 日時ごとの中身。日時の順。
+	var timeline: [Step]?
+}
+
+/// その日時 (1970 年からのミリ秒) から出す中身。
+private struct Step: Decodable {
+	var date: Double
+	var root: Element
 }
 
 extension Element {
-	/// アプリが最後に保存した中身を読む。まだないか、読めない版なら nil。
-	static func load(_ name: String) -> Element? {
+	/// アプリが最後に保存した中身を、出し始める日時の順に読む。まだないか、読めない版なら nil。
+	/// 先頭は今出すもので、過ぎた分は省く。
+	static func load(_ name: String, now: Date) -> [(Date, Element)]? {
 		guard let file = folder()?.appendingPathComponent(name + ".json"),
 			let data = try? Data(contentsOf: file),
 			let content = try? JSONDecoder().decode(Content.self, from: data),
@@ -42,7 +55,14 @@ extension Element {
 			return nil
 		}
 
-		return content.root
+		guard let steps = content.timeline, !steps.isEmpty else {
+			return [(now, content.root)]
+		}
+
+		let dated = steps.map { (Date(timeIntervalSince1970: $0.date / 1000), $0.root) }
+		let current = dated.last { $0.0 <= now } ?? dated[0]
+
+		return [(now, current.1)] + dated.filter { $0.0 > now }
 	}
 
 	/// アプリがまだ一度も中身を送っていないときに、アプリの名前を表示する。
@@ -60,15 +80,15 @@ extension Element {
 
 	/// 本体と同じ決まりで、このアプリの保存先を求める。
 	private static func folder() -> URL? {
-		let suffix = ".widgets"
-
-		guard let id = Bundle.main.bundleIdentifier, id.hasSuffix(suffix), let home = home() else {
+		guard let id = Bundle.main.object(forInfoDictionaryKey: "RuvoHostBundleIdentifier") as? String,
+			!id.isEmpty, let home = home()
+		else {
 			return nil
 		}
 
 		return URL(fileURLWithPath: home, isDirectory: true)
 			.appendingPathComponent("Library/Application Support/dev.ruvo.widgets", isDirectory: true)
-			.appendingPathComponent(String(id.dropLast(suffix.count)), isDirectory: true)
+			.appendingPathComponent(id, isDirectory: true)
 	}
 
 	/// サンドボックスの中のホームではなく、アプリの本体と共有する起点を返す。

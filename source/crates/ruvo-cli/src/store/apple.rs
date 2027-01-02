@@ -78,12 +78,7 @@ pub fn development_account(root: &Path, config: &Config, interactive: bool) -> R
 }
 
 /// 指定、前回の値、Xcode のログインの順にチームを決める。
-fn choose_account(
-	root: &Path,
-	config: &Config,
-	interactive: bool,
-	free: bool,
-) -> Result<Account> {
+fn choose_account(root: &Path, config: &Config, interactive: bool, free: bool) -> Result<Account> {
 	let key = api_key(root, config)?;
 	let app = config.app_id.as_deref().unwrap_or_default();
 	// 無料のチームをストア向けに使わないように、分けて覚える。
@@ -94,8 +89,7 @@ fn choose_account(
 	};
 	let email = value("RUVO_APPLE_ID", &config.signing.ios.apple_id);
 
-	if let Some(team) =
-		value("RUVO_APPLE_TEAM_ID", &config.signing.ios.team_id)
+	if let Some(team) = value("RUVO_APPLE_TEAM_ID", &config.signing.ios.team_id)
 		.or_else(|| recall(&remembered))
 		.or_else(|| recall(&format!("appleTeam:{app}")))
 	{
@@ -207,7 +201,10 @@ fn xcode_teams(email: Option<&str>, include_free: bool) -> Vec<(String, String)>
 				.is_some_and(|value| value.as_bool() == Some(true) || value.as_i64() == Some(1));
 			let id = text("teamID");
 
-			if (include_free || !free) && valid_team(id) && !teams.iter().any(|(known, _)| known == id) {
+			if (include_free || !free)
+				&& valid_team(id)
+				&& !teams.iter().any(|(known, _)| known == id)
+			{
 				teams.push((id.to_owned(), text("teamName").to_owned()));
 			}
 		}

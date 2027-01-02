@@ -8,7 +8,7 @@ mod tracks;
 
 use std::rc::Rc;
 
-use ruvo_platform::Time;
+use ruvo_platform::{Point, Time};
 
 pub(crate) use drawn::Next;
 use drawn::{Drawn, Values};
@@ -72,11 +72,11 @@ enum Progress {
 
 impl NodeMotion {
 	/// 並べ替えは元へ戻る動きではないため、遷移の反転で時間を短くしない。
-	pub(crate) fn settle_y(
+	pub(crate) fn settle_row(
 		&mut self,
 		base: &Style,
 		shown: &Style,
-		offset: f32,
+		offset: Point,
 		now: Time,
 		changes: &mut Changes,
 	) -> bool {
@@ -85,7 +85,10 @@ impl NodeMotion {
 			return false;
 		};
 
-		if !offset.is_finite() || spec.timing.duration + spec.timing.delay <= 0.0 {
+		if !offset.x.is_finite()
+			|| !offset.y.is_finite()
+			|| spec.timing.duration + spec.timing.delay <= 0.0
+		{
 			return false;
 		}
 
@@ -101,16 +104,17 @@ impl NodeMotion {
 
 		let mut ops = shown.paint.transform.clone();
 
-		// X、奥行き、回転などはアプリの指定をそのまま引き継ぎ、縦の差だけを外側に足す。
+		// 奥行きや回転などはそのまま引き継ぎ、再配置による差だけを外側に足す。
 		if let [TransformOp::Translate(x, y, z)] = ops.as_mut_slice() {
-			y.px += offset;
+			x.px += offset.x;
+			y.px += offset.y;
 			if *x == Length::ZERO && *y == Length::ZERO && *z == 0.0 {
 				ops.clear();
 			}
-		} else if offset != 0.0 {
+		} else if offset != Point::default() {
 			ops.insert(
 				0,
-				TransformOp::Translate(Length::ZERO, Length::px(offset), 0.0),
+				TransformOp::Translate(Length::px(offset.x), Length::px(offset.y), 0.0),
 			);
 		}
 
@@ -152,14 +156,22 @@ impl NodeMotion {
 
 	/// 動きの軽減では、進行中と始めたばかりの遷移を、次の計算で行き先まで進める。
 	pub(crate) fn finish_transitions(&mut self, now: Time) {
-		for running in self.active.iter_mut().flat_map(|active| &mut active.transitions) {
+		for running in self
+			.active
+			.iter_mut()
+			.flat_map(|active| &mut active.transitions)
+		{
 			running.start = finished_start(&running.timing, 1.0, now);
 		}
 	}
 
 	/// 動きの途中で使い回す領域を手放す。見せているスタイルは残す。
 	pub(crate) fn release_spare_memory(&mut self) {
-		if let Some(drawn) = self.active.as_mut().and_then(|active| active.drawn.as_mut()) {
+		if let Some(drawn) = self
+			.active
+			.as_mut()
+			.and_then(|active| active.drawn.as_mut())
+		{
 			drawn.release_spare_memory();
 		}
 	}
@@ -187,7 +199,11 @@ impl NodeMotion {
 		if let Some(active) = &mut self.active {
 			active.transitions.retain(|running| {
 				let name = PROPERTIES[running.property].name;
-				let keep = new.motion.transitions.iter().any(|spec| covers(&spec.property, name));
+				let keep = new
+					.motion
+					.transitions
+					.iter()
+					.any(|spec| covers(&spec.property, name));
 
 				if !keep {
 					changes.transition(running, Some(now));
@@ -282,7 +298,9 @@ impl NodeMotion {
 
 		// 同名のアニメーションが複数あれば、末尾の指定から一対一で引き継ぐ。
 		for spec in specs.iter().rev() {
-			let previous = old.iter().rposition(|playing| playing.spec.name == spec.name);
+			let previous = old
+				.iter()
+				.rposition(|playing| playing.spec.name == spec.name);
 			let playing = Playing::new(spec, previous.map(|at| &old[at]), now, reduced);
 			let Some(tracks) = tracks(&spec.name, playing.draws(now)) else {
 				continue;
@@ -614,7 +632,10 @@ mod tests {
 
 		assert_eq!((shown.paint.opacity, next), (0.25, Next::Frame));
 		motion.start_transitions(&one, &zero, &shown, 25.0, &mut changes);
-		assert_eq!(motion.sample(&zero, 37.5, &mut changes).0.paint.opacity, 0.125);
+		assert_eq!(
+			motion.sample(&zero, 37.5, &mut changes).0.paint.opacity,
+			0.125
+		);
 		let (shown, next) = motion.sample(&zero, 50.0, &mut changes);
 
 		assert_eq!((shown.paint.opacity, next), (0.0, Next::Still));
@@ -625,19 +646,25 @@ mod tests {
 	fn play(spec: AnimationSpec, now: Time, reduced: bool) -> (NodeMotion, Rc<Style>) {
 		let mut motion = NodeMotion::default();
 
-		motion.set_animations(&[spec], now, reduced, &mut Changes::default(), |_, needed| {
-			let mut tracks = Tracks::default();
-			let mut frame = Style::default();
+		motion.set_animations(
+			&[spec],
+			now,
+			reduced,
+			&mut Changes::default(),
+			|_, needed| {
+				let mut tracks = Tracks::default();
+				let mut frame = Style::default();
 
-			for at in [0.0, 1.0] {
-				if needed {
-					frame.paint.opacity = at;
-					tracks.record(at, &frame, |name| name == "opacity");
+				for at in [0.0, 1.0] {
+					if needed {
+						frame.paint.opacity = at;
+						tracks.record(at, &frame, |name| name == "opacity");
+					}
 				}
-			}
 
-			Some(tracks)
-		});
+				Some(tracks)
+			},
+		);
 		(motion, Rc::new(Style::default()))
 	}
 

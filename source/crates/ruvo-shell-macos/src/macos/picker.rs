@@ -6,7 +6,7 @@ use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly, Message};
 use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel};
-use objc2_foundation::{NSArray, NSString};
+use objc2_foundation::{NSArray, NSData, NSString};
 use ruvo_platform::{DeviceError, PickKind, ServiceReply};
 use ruvo_services_apple::files;
 
@@ -95,9 +95,7 @@ impl HostView {
 			(false, _, _) => Err(DeviceError::Cancelled),
 			(true, None, _) => Err(DeviceError::Io),
 			(true, Some(path), None) => files::read(&path),
-			(true, Some(path), Some(data)) => std::fs::write(path, data)
-				.map(|()| ServiceReply::Done)
-				.map_err(|_| DeviceError::Io),
+			(true, Some(path), Some(data)) => export(&path, data),
 		};
 
 		self.service_result(token, result);
@@ -114,5 +112,17 @@ impl HostView {
 		if let (Some(picking), Some(window)) = (current, self.window()) {
 			window.endSheet(&picking.panel);
 		}
+	}
+}
+
+/// 選ばれた場所に書き出す。別のファイルに書き終えてから差し替えるので、途中で失敗しても、
+/// 前からあるファイルは壊れない。サンドボックスの中でも、OS が一時ファイルの場所を用意する。
+fn export(path: &std::path::Path, data: &[u8]) -> Result<ServiceReply, DeviceError> {
+	let path = NSString::from_str(path.to_str().ok_or(DeviceError::Io)?);
+
+	if NSData::with_bytes(data).writeToFile_atomically(&path, true) {
+		Ok(ServiceReply::Done)
+	} else {
+		Err(DeviceError::Io)
 	}
 }

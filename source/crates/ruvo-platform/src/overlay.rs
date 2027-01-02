@@ -17,6 +17,8 @@ pub struct Overlay {
 	pub clip: Rect,
 	/// 偽なら隠す。手前に固定の要素が重なったときや、透明なときに偽になる。
 	pub visible: bool,
+	/// 透明なモーダルの背後で表示を保ち、操作と読み上げだけを止める。
+	pub blocked: bool,
 	/// 手前の面に分けた、動いている画面の中の表示。手前の面よりも上に重ねる。
 	pub lifted: bool,
 }

@@ -94,25 +94,35 @@ extension SystemModule {
 		]
 	}
 
-	/// 今の通信状態を一度だけ調べる。
+	/// 開始前の currentPath は使わず、最初の通知で一度だけ返す。
 	private func connectivity(_ reply: Reply) {
+		guard reply.isPending else {
+			return
+		}
+
 		let probe = NWPathMonitor()
 
-		probe.pathUpdateHandler = { path in
-			probe.cancel()
-			reply.ok(Self.describe(path))
+		// 返事が保留中の間だけ監視を保持する。中止後の通知は捨てる。
+		reply.onCancel = { probe.cancel() }
+		probe.pathUpdateHandler = { [weak probe, weak reply] path in
+			probe?.cancel()
+			reply?.ok(Self.describe(path))
 		}
-		probe.start(queue: DispatchQueue.global(qos: .utility))
+		probe.start(queue: .main)
 	}
 
-	/// 通信状態の変化を通知し始める。監視の停止は購読を管理する側が受け持つ。
-	static func watchConnectivity() -> NWPathMonitor {
-		let monitor = NWPathMonitor()
+	/// 開始・停止と同じキューで順に通知し、停止した監視からの遅い通知は捨てる。
+	func watchConnectivity() {
+		monitor?.cancel()
+		let active = NWPathMonitor()
 
-		monitor.pathUpdateHandler = { path in
+		monitor = active
+		active.pathUpdateHandler = { [weak self, weak active] path in
+			guard let active = active, self?.monitor === active else {
+				return
+			}
 			Bridge.emit("system", "connectivity", Self.describe(path))
 		}
-		monitor.start(queue: DispatchQueue.global(qos: .utility))
-		return monitor
+		active.start(queue: .main)
 	}
 }

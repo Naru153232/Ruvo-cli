@@ -1,15 +1,38 @@
 //! macOS と iOS の配布版に、アプリのアイコンと起動画面を入れる。
 //!
-//! 画像の変換は OS 付属の `sips`、iOS の起動画面の素材は Xcode の `actool` を使う。
+//! 画像の変換は OS 付属の `sips`、iOS の起動画面には Xcode の `actool` と `ibtool` を使う。
 
 use std::fs;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::branding::{Branding, Splash};
+use crate::package::CompiledApp;
+
+/// 素材カタログと起動画面の両方に、本体と同じ対象を渡す。
+fn ios_options<'a>(data: &'a CompiledApp) -> Vec<&'a str> {
+	let minimum = data
+		.info_plist
+		.get("MinimumOSVersion")
+		.and_then(Value::as_str)
+		.unwrap_or("15.0");
+	let family = data
+		.info_plist
+		.get("UIDeviceFamily")
+		.and_then(Value::as_array);
+	let mut options = vec!["--minimum-deployment-target", minimum];
+	for (number, name) in [(1, "iphone"), (2, "ipad")] {
+		if family.is_none_or(|ids| ids.iter().any(|id| id.as_u64() == Some(number))) {
+			options.extend(["--target-device", name]);
+		}
+	}
+	options
+}
 
 /// iOS のアイコンのファイル名と一辺の画素数。
 const IOS_ICONS: [(&str, u32); 4] = [
@@ -21,16 +44,17 @@ const IOS_ICONS: [(&str, u32); 4] = [
 
 /// 署名の前に素材を置き、Info.plist から参照させる。指定がなければ何も変えない。
 pub(super) fn add(
-	branding: &Branding,
+	data: &CompiledApp,
 	app: &Path,
 	resources: &Path,
 	plist: &Path,
 	macos: bool,
 	device: bool,
 ) -> Result<()> {
+	let branding = &data.branding;
 	// App Store へ送る版は、アイコンも起動画面も一つの素材カタログにまとめる。
 	if device {
-		return ios_catalog(branding, app, plist);
+		return ios_catalog(branding, app, plist, &ios_options(data));
 	}
 
 	if let Some(icon) = &branding.icon {
@@ -45,7 +69,7 @@ pub(super) fn add(
 	if let Some(splash) = &branding.splash
 		&& !macos
 	{
-		ios_splash(splash, app, plist)?;
+		ios_splash(splash, app, plist, &ios_options(data))?;
 	}
 
 	Ok(())
@@ -121,17 +145,17 @@ fn ios_icon(icon: &Path, alternates: &[(String, PathBuf)], app: &Path, plist: &P
 }
 
 /// シミュレーター向けの起動画面を作る。
-fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
+fn ios_splash(splash: &Splash, app: &Path, plist: &Path, options: &[&str]) -> Result<()> {
 	let work = tempfile::tempdir()?;
 	let catalog = new_catalog(work.path())?;
 	let screen = splash_assets(splash, &catalog)?;
 
-	run(&mut actool(&catalog, app, "iphonesimulator"))?;
+	run(&mut actool(&catalog, app, "iphonesimulator", options))?;
 	ensure!(
 		app.join("Assets.car").is_file(),
 		"Cannot create the launch screen assets"
 	);
-	set(plist, "UILaunchScreen", &screen)
+	screen.install(app, plist, work.path(), "iphonesimulator", options)
 }
 
 /// 大文字小文字を区別しないディスクでも、別名 appicon が既定の画像を上書きしないようにする。
@@ -148,7 +172,7 @@ fn primary_icon_name(alternates: &[(String, PathBuf)]) -> &'static str {
 }
 
 /// 実機向けのアイコンと起動画面を作る。App Store が求める大きさは actool が 1 枚から作る。
-fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
+fn ios_catalog(branding: &Branding, app: &Path, plist: &Path, options: &[&str]) -> Result<()> {
 	let icon = branding.icon.as_ref().context("icon is missing")?;
 	let work = tempfile::tempdir()?;
 	let catalog = new_catalog(work.path())?;
@@ -167,7 +191,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.transpose()?;
 	let partial = work.path().join("partial.plist");
 
-	let mut command = actool(&catalog, app, "iphoneos");
+	let mut command = actool(&catalog, app, "iphoneos", options);
 
 	for (name, _) in &branding.alternates {
 		command.args(["--alternate-app-icon", name]);
@@ -189,7 +213,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.arg(plist))?;
 
 	if let Some(screen) = screen {
-		set(plist, "UILaunchScreen", &screen)?;
+		screen.install(app, plist, work.path(), "iphoneos", options)?;
 	}
 
 	Ok(())
@@ -229,13 +253,109 @@ fn new_catalog(work: &Path) -> Result<PathBuf> {
 	Ok(catalog)
 }
 
+/// 起動画面に流用するアイコンの一辺。3 倍の解像度で 120 ポイント。
+const SPLASH_ICON_PIXELS: u32 = 360;
+
+/// 以前の起動画面と同じ名前で別の素材を参照しないよう、色と画像に共通の識別子を作る。
+/// 入力の場所や変換時のメタデータに左右されないよう、縮小前の PNG と変換条件を使う。
+fn splash_id(splash: &Splash) -> Result<String> {
+	let mut hash = Sha256::new();
+	hash.update(splash.color.to_ascii_uppercase());
+	if let Some(image) = &splash.image {
+		let resize_to = if splash.from_icon {
+			SPLASH_ICON_PIXELS
+		} else {
+			0
+		};
+		hash.update(resize_to.to_le_bytes());
+		std::io::copy(&mut fs::File::open(image)?, &mut hash)?;
+	}
+
+	let mut id = format!("{:x}", hash.finalize());
+	id.truncate(24);
+	Ok(id)
+}
+
+/// 色だけなら plist を使い、画像を置くときは寸法と配置を Storyboard に記録する。
+enum LaunchScreen {
+	Color(String),
+	Storyboard { name: String, source: String },
+}
+
+impl LaunchScreen {
+	/// 素材カタログの変換が終わったら、対応する起動画面を署名前に組み込む。
+	fn install(
+		self,
+		app: &Path,
+		plist: &Path,
+		work: &Path,
+		sdk: &str,
+		options: &[&str],
+	) -> Result<()> {
+		let (name, source) = match self {
+			Self::Color(color) => {
+				return set(plist, "UILaunchScreen", &json!({ "UIColorName": color }));
+			}
+			Self::Storyboard { name, source } => (name, source),
+		};
+		let input = work.join(format!("{name}.storyboard"));
+		let compiled = app.join(format!("{name}.storyboardc"));
+		fs::write(&input, source)?;
+		run(Command::new("xcrun")
+			.args(["--sdk", sdk, "ibtool", "--errors", "--warnings"])
+			.args(options)
+			.arg("--compile")
+			.arg(&compiled)
+			.arg(input))?;
+		ensure!(
+			compiled.join("Info.plist").is_file(),
+			"Cannot compile the launch storyboard"
+		);
+
+		// ホストの空の辞書を残すと、画像なしの起動画面も同時に指定される。
+		run(Command::new("plutil")
+			.args(["-remove", "UILaunchScreen"])
+			.arg(plist))?;
+		run(Command::new("plutil")
+			.args(["-replace", "UILaunchStoryboardName", "-string", &name])
+			.arg(plist))
+	}
+}
+
+/// 素材名は CLI が作ったものだけを使う。PNG の実寸から 3 倍解像度での表示寸法を決める。
+fn storyboard(id: &str, image: &str, color: &str, rgb: &str, png: &Path) -> Result<LaunchScreen> {
+	let mut decoder = png::Decoder::new(BufReader::new(fs::File::open(png)?));
+	let info = decoder.read_header_info()?;
+	let width = f64::from(info.width) / 3.0;
+	let height = f64::from(info.height) / 3.0;
+	let part = |at: usize| u8::from_str_radix(&rgb[at..at + 2], 16).map(|v| f64::from(v) / 255.0);
+	let source = format!(
+		include_str!("launch_screen.xml"),
+		image = image,
+		color = color,
+		width = width,
+		height = height,
+		left = (393.0 - width) / 2.0,
+		top = (852.0 - height) / 2.0,
+		red = part(1)?,
+		green = part(3)?,
+		blue = part(5)?,
+	);
+	Ok(LaunchScreen::Storyboard {
+		name: format!("RuvoLaunch-{id}"),
+		source,
+	})
+}
+
 /// 背景色と画像を素材カタログに加え、起動画面の指定を返す。
-fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
+fn splash_assets(splash: &Splash, catalog: &Path) -> Result<LaunchScreen> {
 	let info = json!({"author": "xcode", "version": 1});
+	let id = splash_id(splash)?;
+	let color_name = format!("RuvoSplash-{id}");
 	let part = |start: usize| format!("0x{}", &splash.color[start..start + 2]);
 
 	write_contents(
-		&catalog.join("RuvoSplash.colorset"),
+		&catalog.join(format!("{color_name}.colorset")),
 		&json!({
 			"colors": [{"idiom": "universal", "color": {
 				"color-space": "srgb",
@@ -245,10 +365,9 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 		}),
 	)?;
 
-	let mut screen = json!({"UIColorName": "RuvoSplash"});
-
 	if let Some(image) = &splash.image {
-		let set = catalog.join("RuvoSplashImage.imageset");
+		let image_name = format!("RuvoSplashImage-{id}");
+		let set = catalog.join(format!("{image_name}.imageset"));
 
 		write_contents(
 			&set,
@@ -257,21 +376,26 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 				"info": info,
 			}),
 		)?;
-		// アイコンは 120 ポイント (3 倍で 360 画素) にして中央に置く。
 		if splash.from_icon {
-			resize(image, &set.join("image.png"), 360)?;
+			resize(image, &set.join("image.png"), SPLASH_ICON_PIXELS)?;
 		} else {
 			fs::copy(image, set.join("image.png"))?;
 		}
 
-		screen["UIImageName"] = json!("RuvoSplashImage");
+		return storyboard(
+			&id,
+			&image_name,
+			&color_name,
+			&splash.color,
+			&set.join("image.png"),
+		);
 	}
 
-	Ok(screen)
+	Ok(LaunchScreen::Color(color_name))
 }
 
 /// 素材カタログを変換する `actool` を作る。
-fn actool(catalog: &Path, app: &Path, platform: &str) -> Command {
+fn actool(catalog: &Path, app: &Path, platform: &str, options: &[&str]) -> Command {
 	let mut command = Command::new("xcrun");
 
 	command
@@ -280,8 +404,7 @@ fn actool(catalog: &Path, app: &Path, platform: &str) -> Command {
 		.arg("--compile")
 		.arg(app)
 		.args(["--platform", platform])
-		.args(["--target-device", "iphone", "--target-device", "ipad"])
-		.args(["--minimum-deployment-target", "15.0"]);
+		.args(options);
 	command
 }
 

@@ -7,7 +7,7 @@ import type { Scope } from "ruvo/reactive";
 import { diffProps, styleText } from "ruvo/props";
 import { collectCleanups, moveRef, releaseHooks } from "ruvo/references";
 import { mark, runPass, track, updateProvider } from "ruvo/render-pass";
-import { runtime, setFlush } from "ruvo/runtime";
+import { runtime, setFlush, trace } from "ruvo/runtime";
 import type { Hooks, Instance, Pass, State, StateCell, Work } from "ruvo/runtime";
 import { runComponent, state } from "ruvo/state";
 
@@ -37,6 +37,7 @@ function commitTree(pass: Pass): void {
 
 	if (pass.ops.length) {
 		runtime.engine!.commit(pass.ops);
+		trace(runtime.traced, "render commit");
 	}
 
 	runtime.tree = tree;

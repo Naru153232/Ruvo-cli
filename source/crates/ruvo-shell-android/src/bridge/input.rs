@@ -287,3 +287,22 @@ pub extern "system" fn open_notification<'a>(
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
+
+/// このビューが持つ通知予約の応答を UI スレッドで完了する。
+#[cfg(feature = "notifications")]
+#[jni_mangle("dev.ruvo.shell.Native")]
+pub extern "system" fn scheduled_notifications<'a>(
+	mut env: EnvUnowned<'a>,
+	_class: JClass<'a>,
+	id: jlong,
+	token: jlong,
+	items: JString<'a>,
+) {
+	env.with_env(|env| -> Result<()> {
+		let items = items.try_to_string(env)?;
+
+		with_host(id, |host| host.scheduled_notifications(token, &items));
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}

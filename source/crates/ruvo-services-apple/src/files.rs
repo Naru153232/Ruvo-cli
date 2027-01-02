@@ -33,7 +33,13 @@ pub fn temporary(token: u64, name: &str, data: &[u8]) -> Result<PathBuf, DeviceE
 	let path = folder.join(name);
 
 	fs::create_dir_all(&folder).map_err(|_| DeviceError::Io)?;
-	fs::write(&path, data).map_err(|_| DeviceError::Io)?;
+
+	if fs::write(&path, data).is_err() {
+		// 呼び出し元にはパスが渡らないので、書きかけの内容はここで消す。
+		discard(&path);
+		return Err(DeviceError::Io);
+	}
+
 	Ok(path)
 }
 

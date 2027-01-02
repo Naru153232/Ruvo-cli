@@ -501,6 +501,17 @@ fn is_inner(tree: &Tree, node: &Node) -> bool {
 		.is_some_and(|parent| is_part(parent.tag()))
 }
 
+/// ネイティブ部品の絵柄は二重に描かないよう、入れ物から下を非表示にしている。
+/// 最初に見える祖先がその部品のときだけ、別の描画先に渡す SVG を用意する。
+fn is_native_icon(tree: &Tree, id: NodeId) -> bool {
+	tree.path(id)
+		.skip(1)
+		.filter_map(|parent| tree.get(parent))
+		.find(|parent| !parent.style.text.hidden)
+		.and_then(Node::element)
+		.is_some_and(ElementData::uses_icon_slots)
+}
+
 /// 文書を作り直すときの、新しい文書の大きさを返す。今の絵をそのまま使えるなら `None`。
 ///
 /// `viewBox` があれば、同じ比の枠には拡大と縮小だけで合うので、作り直さない。
@@ -535,7 +546,7 @@ fn next_frame(tree: &Tree, id: NodeId, state: &SvgState) -> Option<Size> {
 	}
 
 	// 一度表示した子には以前の枠が残る。親が隠れていれば再表示まで描き直す印を残す。
-	if node.style.text.hidden || !is_laid_out(tree, id) {
+	if (node.style.text.hidden && !is_native_icon(tree, id)) || !is_laid_out(tree, id) {
 		return None;
 	}
 

@@ -13,10 +13,58 @@ use ruvo_platform::msg;
 
 mod ffi;
 
+use std::cell::Cell;
 use std::ptr;
 
 use ffi::{ContextRef, NO_VALUE, OwnedText, ValueRef};
 use ruvo_platform::{JsEngine, ScriptError};
+
+thread_local! {
+	/// 計測の行の届け先。開発版のホストだけが指定する。
+	static TRACE: Cell<Option<fn(&str)>> = const { Cell::new(None) };
+}
+
+/// この後に作る実行環境に、呼んだ時点で `sink` に届く `__ruvoTrace` を置く。
+pub fn set_trace(sink: fn(&str)) {
+	TRACE.set(Some(sink));
+}
+
+/// `__ruvoTrace` の本体。文字列の引数を一つ受け取る。
+///
+/// # Safety
+/// JavaScriptCore が、有効な実行環境と `count` 個の引数を渡して呼ぶ。
+unsafe extern "C" fn traced(
+	context: ContextRef,
+	_function: ValueRef,
+	_this: ValueRef,
+	count: usize,
+	arguments: *const ValueRef,
+	_exception: *mut ValueRef,
+) -> ValueRef {
+	if count > 0
+		&& let Some(sink) = TRACE.get()
+	{
+		// SAFETY: count が 1 以上なので先頭を読める。値はこの呼び出しの間有効である。
+		// 文字列と確かめてから複製するので、変換で JS は動かない。
+		let text = unsafe {
+			let value = *arguments;
+
+			ffi::JSValueIsString(context, value)
+				.then(|| ffi::JSValueToStringCopy(context, value, ptr::null_mut()))
+				.and_then(|text| OwnedText::from_raw(text))
+		};
+
+		if let Some(text) = text {
+			let line = text.to_string();
+
+			// C の呼び出し元へ panic を伝えない。
+			let _ = std::panic::catch_unwind(|| sink(&line));
+		}
+	}
+
+	// SAFETY: context は呼び出しの間有効である。
+	unsafe { ffi::JSValueMakeUndefined(context) }
+}
 
 /// JS の実行環境。
 ///
@@ -35,7 +83,34 @@ impl JscEngine {
 			return Err(message(msg!("js.context")));
 		}
 
-		Ok(Self { context })
+		let engine = Self { context };
+
+		if TRACE.get().is_some() {
+			engine.install_trace();
+		}
+
+		Ok(engine)
+	}
+
+	/// グローバルに `__ruvoTrace` を置く。
+	fn install_trace(&self) {
+		let name = OwnedText::new("__ruvoTrace");
+
+		// SAFETY: context は有効で、name は呼び出しの間有効である。作った関数はすぐ
+		// グローバルに持たせるので、GC で消えない。
+		unsafe {
+			let function =
+				ffi::JSObjectMakeFunctionWithCallback(self.context, name.as_ptr(), traced);
+
+			ffi::JSObjectSetProperty(
+				self.context,
+				ffi::JSContextGetGlobalObject(self.context),
+				name.as_ptr(),
+				function,
+				0,
+				ptr::null_mut(),
+			);
+		}
 	}
 
 	/// JavaScriptCore を呼び、例外があればその値を `Err` で返す。

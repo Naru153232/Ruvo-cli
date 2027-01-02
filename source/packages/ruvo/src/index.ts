@@ -83,7 +83,7 @@ export type { BottomSheetProps, SheetDetent } from "ruvo/bottom-sheet";
 export { SwipeActions } from "ruvo/swipe-actions";
 export type { SwipeAction, SwipeActionsProps } from "ruvo/swipe-actions";
 export { Popover, Tooltip } from "ruvo/popover";
-export type { PopoverProps, TooltipProps } from "ruvo/popover";
+export type { PopoverProps, PopoverWheelColumn, PopoverWheels, TooltipProps } from "ruvo/popover";
 export { Pager } from "ruvo/pager";
 export type { PagerProps } from "ruvo/pager";
 export { Label, Link } from "ruvo/label";

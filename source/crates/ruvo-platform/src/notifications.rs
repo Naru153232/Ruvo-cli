@@ -7,6 +7,14 @@ use std::sync::Weak;
 pub enum NotificationAction {
 	Query,
 	Request,
+	/// 利用者が音を有効にする操作をした場合に限り、音の許可も求める。
+	RequestSound,
+	/// アプリが識別子を付けた予約の日時と音だけを読む。
+	ListScheduled,
+	/// 未来の予約をひとつ置き換える。許可画面や即時通知は出さない。
+	Schedule(Notice, bool),
+	/// 表示済みの通知を残して予約だけを取り消す。
+	Unschedule(String),
 	Show {
 		title: String,
 		body: String,
@@ -35,12 +43,14 @@ pub struct Notice {
 }
 
 /// 許可状態の返答と、OS が投稿、予約、取り消し、バッジの変更を受け付けたことを区別する。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotificationOutcome {
 	Prompt,
 	Granted,
 	Denied,
 	Posted,
+	/// 本文やリンクを含めず、識別子、UNIX 時刻（ミリ秒）、通知音の指定を返す。
+	Scheduled(Vec<(String, u64, bool)>),
 }
 
 /// ホストから JS の入力 ID を直接使わず、Engine が生成した番号を照合する。

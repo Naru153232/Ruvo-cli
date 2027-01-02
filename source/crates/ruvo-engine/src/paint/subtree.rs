@@ -29,9 +29,8 @@ pub fn paint_subtree(mut painter: Painter<'_>, id: NodeId) -> Option<Scene> {
 ///
 /// 画素数の丸め方は描画側に合わせる。各辺は 1 画素以上で、16 ビットに収まる長さにする。
 fn fit_scale(size: Size, scale: f32) -> f32 {
-	let pixels = |scale: f32| {
-		(size.width * scale).round().max(1.0) * (size.height * scale).round().max(1.0)
-	};
+	let pixels =
+		|scale: f32| (size.width * scale).round().max(1.0) * (size.height * scale).round().max(1.0);
 	let mut fit = scale
 		.min(f32::from(u16::MAX) / size.width.max(size.height))
 		.min((MAX_CONTENT_PIXELS / (size.width * size.height)).sqrt());
@@ -81,7 +80,7 @@ pub fn paint_page(mut painter: Painter<'_>, page: NativePage, margin: f32) -> Op
 
 /// 上下の命令を1枚にまとめ、描いた範囲の大きさを返す。
 fn finish(painter: Painter<'_>, background: Color) -> Scene {
-	let (mut commands, top) = painter.layers.finish(painter.commands);
+	let (mut commands, top) = painter.layers.finish(painter.commands, &mut []);
 
 	commands.extend(top);
 	Scene {

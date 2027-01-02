@@ -2,63 +2,75 @@
 // ウィジェットの一覧を持つ入口は、CLI が設定ファイルから作る。
 import SwiftUI
 import WidgetKit
+#if RUVO_ACTIONS && os(iOS)
+import AppIntents
+#endif
 
 /// ある時点の中身。
 struct Entry: TimelineEntry {
 	let date: Date
+	/// ボタンの出来事に付ける、データの名前。
+	let name: String
 	let root: Element
 }
 
-/// 保存された中身を 1 件だけ渡す。次の更新は、アプリが頼んだときだけ行う。
+/// 保存された中身と、その日時ごとの予定を渡す。次の読み直しは、アプリが頼んだときだけ行う。
 struct Provider: TimelineProvider {
-	let name: String
+	let variants: [(WidgetFamily, String)]
 	let application: String
 
 	/// 読み込みの間に見せる形を返す。
 	func placeholder(in context: Context) -> Entry {
-		entry()
+		entries(context.family)[0]
 	}
 
 	/// 追加する画面の見本を返す。
 	func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-		completion(entry())
+		completion(entries(context.family)[0])
 	}
 
-	/// 最後に保存された中身を、次の依頼まで表示し続ける。
+	/// 予定の日時に OS が中身を切り替える。最後のものは、次の依頼まで表示し続ける。
 	func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-		completion(Timeline(entries: [entry()], policy: .never))
+		completion(Timeline(entries: entries(context.family), policy: .never))
 	}
 
-	/// 保存された中身を読む。
-	private func entry() -> Entry {
-		Entry(date: Date(), root: Element.load(name) ?? .placeholder(application))
+	/// 実際の表示サイズに対応するデータだけを読む。
+	private func entries(_ family: WidgetFamily) -> [Entry] {
+		let name = variants.first { $0.0 == family }?.1 ?? variants.first?.1 ?? ""
+		let now = Date()
+		let steps = Element.load(name, now: now) ?? [(now, Element.placeholder(application))]
+
+		return steps.map { Entry(date: $0.0, name: name, root: $0.1) }
 	}
 }
 
-/// 設定ファイルの 1 件に対応するウィジェットを作る。
+/// 同じ種類のサイズをまとめたウィジェットを作る。
 func makeWidget(
-	_ name: String, title: String, family: WidgetFamily, application: String
+	_ kind: String, title: String, variants: [(WidgetFamily, String)], application: String
 ) -> some WidgetConfiguration {
 	StaticConfiguration(
-		kind: name, provider: Provider(name: name, application: application)
+		kind: kind, provider: Provider(variants: variants, application: application)
 	) { entry in
-		RootView(root: entry.root)
+		RootView(root: entry.root, name: entry.name)
 	}
 	.configurationDisplayName(title)
-	.supportedFamilies([family])
+	.supportedFamilies(variants.map { $0.0 })
 	.contentMarginsDisabled()
 }
 
 /// 一番外側の要素。背景は、OS が外したり変えたりできる形で渡す。
 struct RootView: View {
 	let root: Element
+	let name: String
 
 	@Environment(\.colorScheme) private var scheme
 
 	var body: some View {
 		let back = color(root.background, scheme)
-		let content = ElementView(element: root, parentRow: nil)
+		let content = ElementView(element: root, parentRow: nil, name: name)
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			// 小さいウィジェットは Link が効かないので、一番外側の href は全体の行き先にする。
+			.widgetURL(root.href.flatMap { URL(string: $0) })
 
 		if #available(iOS 17.0, macOS 14.0, *) {
 			content.containerBackground(back, for: .widget)
@@ -73,15 +85,17 @@ struct ElementView: View {
 	let element: Element
 	/// 親が横に並べるか。一番外側では nil。
 	let parentRow: Bool?
+	let name: String
 
 	@Environment(\.colorScheme) private var scheme
 	/// 文字サイズの設定。1 では丸めの影響が大きいので、100 に掛けた値を使う。
 	@ScaledMetric(relativeTo: .body) var percent: CGFloat = 100
 
 	/// 要素の指定だけを受け取る。
-	init(element: Element, parentRow: Bool?) {
+	init(element: Element, parentRow: Bool?, name: String) {
 		self.element = element
 		self.parentRow = parentRow
+		self.name = name
 	}
 
 	var body: some View {
@@ -92,10 +106,42 @@ struct ElementView: View {
 			.clipShape(RoundedRectangle(cornerRadius: isRoot ? 0 : element.radius ?? 0))
 			.frame(width: width, height: height)
 
+		pressable(labelled(box))
+	}
+
+	/// 読み上げる名前があれば、子をまとめて一つにする。
+	@ViewBuilder private func labelled(_ box: some View) -> some View {
 		if let label = element.label {
 			box.accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: label))
 		} else {
 			box
+		}
+	}
+
+	/// action があればボタン (iOS 17 以降)、href があればリンクにする。
+	@ViewBuilder private func pressable(_ view: some View) -> some View {
+		#if RUVO_ACTIONS && os(iOS)
+		if #available(iOS 17.0, *), let action = element.action {
+			Button(intent: RuvoWidgetActionIntent(widget: name, actionId: action)) {
+				view
+			}
+			.buttonStyle(.plain)
+		} else {
+			linked(view)
+		}
+		#else
+		linked(view)
+		#endif
+	}
+
+	/// 一番外側の href は RootView の widgetURL が受け持つ。
+	@ViewBuilder private func linked(_ view: some View) -> some View {
+		if parentRow != nil, let url = element.href.flatMap({ URL(string: $0) }) {
+			Link(destination: url) {
+				view
+			}
+		} else {
+			view
 		}
 	}
 
@@ -131,7 +177,7 @@ struct ElementView: View {
 			ForEach(children.indices, id: \.self) { index in
 				let child = children[index]
 
-				ElementView(element: child, parentRow: row)
+				ElementView(element: child, parentRow: row, name: name)
 					.layoutValue(
 						key: FlexItem.self,
 						value: FlexItem(grow: child.grow ?? false, cross: child.cross ?? "stretch")

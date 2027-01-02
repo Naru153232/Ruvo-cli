@@ -203,6 +203,9 @@ export default function App() {
 | `ruvo/websocket` | `Socket.connect(url, { onOpen, onMessage, onError, onClose })` で `wss://` の文字列を送受信（`docs/use/websocket.md`） |
 | `ruvo/camera` `ruvo/location` `ruvo/notifications` | カメラ、位置、通知 |
 | `ruvo/widgets` | ホーム画面のウィジェット。`<WidgetElement name="today" title="今日" size="small">` を必要な数だけ返す部品を作り、`src/index.ts` の `render()` の隣で `registerWidget(HomeWidgets)` と登録する。設定は不要。中で `useState` と `useEffect` を使える |
+| `ruvo/widgets` の追加 | `Widgets.updateTimeline(name, [{ date, content }])` で日時ごとの中身を先に送る。`<WidgetLink href="...">` は押すとその URL で開く |
+| `ruvo/widget-actions` | `<WidgetButton action="present">` と `WidgetActions.onAction` / `completeAction` (iOS 17 以降) |
+| `ruvo/live-activities` のボタンと予約 | `content.actions` (4 個まで) と `onAction` / `completeAction`。`start` の `startsAt` と `alert` で予約 (iOS 26 以降、`canSchedule()`)。`staleTitle` / `staleSubtitle` |
 | `ruvo/window` `ruvo/menu` | デスクトップのウィンドウとメニュー |
 | `ruvo/background-tasks` | バックグラウンド処理（iOS、Android、macOS、Windows、Linux） |
 | `ruvo/windows-os` | 通知領域、閉じても動かし続けるなど |

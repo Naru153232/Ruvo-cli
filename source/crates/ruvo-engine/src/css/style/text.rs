@@ -127,6 +127,7 @@ impl InheritedStyle {
 			size,
 			weight,
 			italic,
+			tabular_nums,
 			line_height,
 			letter_spacing,
 			color: _,
@@ -152,6 +153,7 @@ impl InheritedStyle {
 			&& *size == other.font.size
 			&& *weight == other.font.weight
 			&& *italic == other.font.italic
+			&& *tabular_nums == other.font.tabular_nums
 			&& *line_height == other.font.line_height
 			&& *letter_spacing == other.font.letter_spacing
 			&& *decorations == other.font.decorations

@@ -43,11 +43,13 @@ ruvo_host_apple::guarded_class!(
 			_application: &UIApplication,
 			_options: Option<&AnyObject>,
 		) -> bool {
+			super::startup::launch_mark("delegate-start");
 			#[cfg(feature = "notifications")]
 			ruvo_notifications_apple::listen(self.mtm());
 
 			#[cfg(feature = "native")]
 			ruvo_native_apple::launch();
+			super::startup::launch_mark("delegate-ready");
 
 			true
 		}
@@ -129,6 +131,7 @@ ruvo_host_apple::guarded_class!(
 				return;
 			};
 			let mtm = self.mtm();
+			super::startup::launch_mark("scene-connect");
 			let controller = RootController::new(mtm);
 			let window = UIWindow::initWithWindowScene(UIWindow::alloc(mtm), scene);
 			window.setRootViewController(Some(&controller));

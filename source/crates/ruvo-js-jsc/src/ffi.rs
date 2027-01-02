@@ -23,6 +23,15 @@ opaque!(Context, Value, Text);
 pub type ContextRef = *mut Context;
 /// 値。`JSValueRef` と `JSObjectRef` に対応する。
 pub type ValueRef = *mut Value;
+/// JS から呼ばれる関数。`JSObjectCallAsFunctionCallback` に対応する。
+pub type Callback = unsafe extern "C" fn(
+	ContextRef,
+	ValueRef,
+	ValueRef,
+	usize,
+	*const ValueRef,
+	*mut ValueRef,
+) -> ValueRef;
 /// UTF-16 の文字列。`JSStringRef` に対応する。
 pub type TextRef = *mut Text;
 
@@ -74,6 +83,23 @@ unsafe extern "C" {
 		exception: *mut ValueRef,
 	) -> TextRef;
 
+	/// `undefined` を返す。
+	pub fn JSValueMakeUndefined(context: ContextRef) -> ValueRef;
+	/// 呼ばれると `callback` を実行する関数を作る。
+	pub fn JSObjectMakeFunctionWithCallback(
+		context: ContextRef,
+		name: TextRef,
+		callback: Callback,
+	) -> ValueRef;
+	/// オブジェクトのプロパティを設定する。
+	pub fn JSObjectSetProperty(
+		context: ContextRef,
+		object: ValueRef,
+		name: TextRef,
+		value: ValueRef,
+		attributes: u32,
+		exception: *mut ValueRef,
+	);
 	/// 指定されたオブジェクトが関数として呼び出せるかを調べる。
 	pub fn JSObjectIsFunction(context: ContextRef, object: ValueRef) -> bool;
 	/// オブジェクトのプロパティを取得し、取得時の例外も受け取る。

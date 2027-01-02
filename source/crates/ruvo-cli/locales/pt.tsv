@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	N�
 Connected: {}	Conectado: {}
 Disconnected: {}	Desconectado: {}
 The app exited	O app foi encerrado
+Open the app again to reconnect (Ctrl+C to quit)	Abra o app novamente para reconectar (Ctrl+C para sair)
+The app was opened again. Recompiling	O app foi aberto novamente. Recompilando
 Transform error {}:\n{}	Erro de transformação {}:\n{}
 Warning: {}	Aviso: {}
 Error ({}) {} {}{}	Erro ({}) {} {}{}

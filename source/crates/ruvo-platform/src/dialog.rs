@@ -9,6 +9,8 @@ pub enum DialogKind {
 	Sheet,
 	/// 指定した位置から出るメニュー。
 	Menu,
+	/// 起点に付けた吹き出し。
+	Popover,
 	/// 日付の選択。答えの文字は `YYYY-MM-DD`。
 	Date,
 	/// 時刻の選択。答えの文字は `HH:MM`。
@@ -37,6 +39,10 @@ pub struct DialogButton {
 	pub disabled: bool,
 	/// メニューの項目に、選択中の印を付ける。
 	pub checked: bool,
+	/// OS のメニューに渡す単色の SVG。未指定は空。
+	pub icon: String,
+	/// この項目の前から別のグループにする。
+	pub separator_before: bool,
 }
 
 /// 警告の中の、1行の入力欄。
@@ -152,6 +158,27 @@ pub fn format_datetime(seconds: i64) -> String {
 	format!("{}T{}", format_date(seconds), format_time(seconds))
 }
 
+/// 範囲から必要な行だけ作る数値の列。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WheelColumn {
+	pub min: i32,
+	pub max: i32,
+	pub value: i32,
+	pub prefix: String,
+	pub suffix: String,
+}
+
+/// OS が起点のそばに置く面と、その中の選択肢。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PopoverSpec {
+	pub placement: String,
+	pub arrow: bool,
+	pub width: u16,
+	pub padding: u16,
+	pub row_height: u16,
+	pub columns: Vec<WheelColumn>,
+}
+
 /// 表示の依頼。
 #[derive(Clone, Debug, PartialEq)]
 pub struct DialogRequest {
@@ -171,6 +198,7 @@ pub struct DialogRequest {
 	pub anchor: Option<[f32; 4]>,
 	/// 日付と時刻の選択の値。ほかの種類では使わない。
 	pub moment: DialogMoment,
+	pub popover: Option<PopoverSpec>,
 }
 
 impl DialogRequest {
@@ -200,6 +228,7 @@ pub struct DialogSupport {
 	pub alert: bool,
 	pub sheet: bool,
 	pub menu: bool,
+	pub popover: bool,
 	pub date: bool,
 	pub time: bool,
 	pub month: bool,

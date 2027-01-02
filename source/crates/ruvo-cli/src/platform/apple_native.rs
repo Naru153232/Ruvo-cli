@@ -23,15 +23,28 @@ const IOS_VERSION: &str = "15.0";
 const MACOS_VERSION: &str = "12.0";
 
 /// 機能の名前と、その Swift のファイル、型の名前。
-const MODULES: [(&str, &[&str], &str); 14] = [
+const MODULES: [(&str, &[&str], &str); 15] = [
 	("contacts", &["Contacts.swift"], "ContactsModule"),
 	("calendar", &["Calendar.swift"], "CalendarModule"),
 	("photos", &["Photos.swift"], "PhotosModule"),
 	("motion", &["Motion.swift"], "MotionModule"),
 	(
 		"liveActivities",
-		&["LiveActivityAttributes.swift", "LiveActivities.swift"],
+		&[
+			"LiveActivityAttributes.swift",
+			"Actions.swift",
+			"LiveActivities.swift",
+		],
 		"LiveActivitiesModule",
+	),
+	(
+		"widgetActions",
+		&[
+			"LiveActivityAttributes.swift",
+			"Actions.swift",
+			"WidgetActions.swift",
+		],
+		"WidgetActionsModule",
 	),
 	("purchases", &["Purchases.swift"], "PurchasesModule"),
 	("review", &["Review.swift"], "ReviewModule"),
@@ -174,7 +187,10 @@ pub(super) fn add(
 	}
 
 	for (key, value) in data.info_plist {
-		set(plist, key, value)?;
+		// URL は register_links が Router の指定と合わせて登録済み。
+		if key != "CFBundleURLTypes" {
+			set(plist, key, value)?;
+		}
 	}
 
 	Ok(())
@@ -232,12 +248,17 @@ pub(super) fn develop(
 			// 共用のアプリと同じ識別子の拡張機能にする。
 			let extension = super::apple_widgets::Extension {
 				identifier: "dev.ruvo.shell",
+				bundle_id: "dev.ruvo.shell.widgets",
+				minimum: IOS_VERSION,
+				family: None,
 				name: &code.name,
 				version: "1.0",
 				widgets: &code.widgets,
 			};
 
-			super::apple_widgets::install(source, &extension, &app, &plist, false, false, None)?;
+			super::apple_widgets::install(
+				source, &extension, &app, &plist, false, false, false, None,
+			)?;
 		}
 
 		super::apple::sign(&app)
@@ -256,6 +277,14 @@ fn set(plist: &Path, key: &str, value: &Value) -> Result<()> {
 	match value {
 		Value::String(text) => command.args(["-string", text]),
 		Value::Bool(flag) => command.args(["-bool", if *flag { "YES" } else { "NO" }]),
+		Value::Number(number) => command.args([
+			if number.is_f64() {
+				"-float"
+			} else {
+				"-integer"
+			},
+			&number.to_string(),
+		]),
 		other => command.args(["-json", &other.to_string()]),
 	};
 
@@ -327,12 +356,42 @@ fn install(
 	fs::write(&registry, registry_source(&constructors, &views))?;
 	files.push(registry);
 	fs::create_dir_all(library.parent().unwrap_or(&folder))?;
-	compile(&files, macos, device.is_some(), names, &library)?;
+	// WidgetKit、macOS、標準機能だけのライブラリにはアプリ固有のリンク指定を渡さない。
+	let link = match code {
+		Some(code) if !macos => native::ios_link::Link::load(code.root())?,
+		_ => Default::default(),
+	};
+
+	// Swift のモジュールは元の SDK から読み、実行に必要なファイルだけを本体に置く。
+	super::ios_frameworks::embed(&link.embedded, &folder, device.is_some())?;
+
+	let minimum = device
+		.and_then(|app| app.info_plist.get("MinimumOSVersion"))
+		.and_then(Value::as_str)
+		.unwrap_or(IOS_VERSION);
+	compile(
+		&files,
+		macos,
+		device.is_some(),
+		names,
+		&library,
+		&link,
+		minimum,
+	)?;
+	// ボタンの App Intent の一覧は、OS がアプリの直下から読む。署名より前に移す。
+	let metadata = library
+		.parent()
+		.map(|folder| folder.join(super::apple_intents::METADATA));
+
+	if let Some(metadata) = metadata.filter(|path| path.is_dir()) {
+		crate::cache::copy_artifact(&metadata, &app.join(super::apple_intents::METADATA))?;
+		fs::remove_dir_all(metadata)?;
+	}
 
 	if let Some(data) = device {
 		fs::write(
 			framework.join("Info.plist"),
-			framework_info(data, "RuvoNative"),
+			framework_info(data, "RuvoNative", minimum),
 		)?;
 	}
 
@@ -369,7 +428,7 @@ fn registry_source(constructors: &[String], views: &[String]) -> String {
 }
 
 /// 実機向けの framework の説明。
-pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
+pub(super) fn framework_info(data: &CompiledApp, name: &str, minimum: &str) -> String {
 	let identifier = format!("{}.{}", data.identifier, name.to_ascii_lowercase());
 	let body: String = [
 		("CFBundleIdentifier", identifier.as_str()),
@@ -379,7 +438,7 @@ pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
 		("CFBundleInfoDictionaryVersion", "6.0"),
 		("CFBundleShortVersionString", data.version),
 		("CFBundleVersion", "1"),
-		("MinimumOSVersion", IOS_VERSION),
+		("MinimumOSVersion", minimum),
 	]
 	.iter()
 	.map(|(key, value)| format!("\t<key>{key}</key><string>{}</string>\n", escape(value)))
@@ -400,6 +459,8 @@ fn compile(
 	device: bool,
 	names: &[&str],
 	library: &Path,
+	link: &native::ios_link::Link,
+	minimum: &str,
 ) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
@@ -409,7 +470,7 @@ fn compile(
 	let (sdk, target) = if macos {
 		("macosx", format!("{arch}-apple-macos{MACOS_VERSION}"))
 	} else if device {
-		("iphoneos", format!("arm64-apple-ios{IOS_VERSION}"))
+		("iphoneos", format!("arm64-apple-ios{minimum}"))
 	} else {
 		(
 			"iphonesimulator",
@@ -424,9 +485,12 @@ fn compile(
 		options.extend(["-D", "RUVO_MAP_LOCATION"]);
 	}
 
-	if names.contains(&"liveActivities") {
+	let intents = !macos && (names.contains(&"liveActivities") || names.contains(&"widgetActions"));
+
+	if intents {
 		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
 		options.extend(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"]);
+		options.extend(["-Xlinker", "-weak_framework", "-Xlinker", "AppIntents"]);
 	}
 
 	if device {
@@ -446,6 +510,8 @@ fn compile(
 
 	key.apple(sdk)?;
 	key.feed(options.join("\n"));
+	key.feed(if intents { "intents" } else { "" });
+	link.fingerprint(|part| key.feed(part));
 	key.feed(name.as_encoded_bytes());
 
 	for file in files {
@@ -458,10 +524,31 @@ fn compile(
 		command
 			.args(["--sdk", sdk, "swiftc"])
 			.args(&options)
+			.args(&link.arguments)
 			.arg("-o")
 			.arg(stage.join(name))
 			.args(files);
-		native::compile(&mut command, "Install Xcode")
+		let work = tempfile::tempdir()?;
+
+		if intents {
+			command.args(super::apple_intents::options(work.path())?);
+		}
+
+		native::compile(&mut command, "Install Xcode")?;
+
+		if intents {
+			super::apple_intents::extract(&super::apple_intents::Build {
+				work: work.path(),
+				sdk,
+				triple: &target,
+				module: swift::MODULE,
+				sources: files,
+				binary: &stage.join(name),
+				output: stage,
+			});
+		}
+
+		Ok(())
 	})
 }
 

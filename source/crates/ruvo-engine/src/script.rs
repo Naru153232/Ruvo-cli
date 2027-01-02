@@ -177,13 +177,7 @@ pub fn advance(js: &mut impl JsEngine, function: &str, now: Time) -> Result<(), 
 
 impl Scripts {
 	/// 次に評価するモジュールを集める。土台の再起動中に失敗しても今回の差分を残す。
-	pub fn stage(
-		&mut self,
-		modules: Vec<Module>,
-		removed: Vec<String>,
-		full: bool,
-		restart: bool,
-	) {
+	pub fn stage(&mut self, modules: Vec<Module>, removed: Vec<String>, full: bool, restart: bool) {
 		let mut removed: HashSet<String> = removed.into_iter().collect();
 		let mut waiting = std::mem::take(&mut self.failed);
 

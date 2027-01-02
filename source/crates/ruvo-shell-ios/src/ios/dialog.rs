@@ -12,17 +12,18 @@ use objc2::{DefinedClass, MainThreadOnly, Message, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSDate, NSString, NSTimeZone};
 use objc2_ui_kit::{
-	UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIBarButtonItem,
-	UIColor, UIContextMenuConfigurationElementOrder, UIDatePicker, UIDatePickerMode,
-	UIDatePickerStyle, UIModalPresentationStyle, UINavigationController, UIPopoverArrowDirection,
-	UISheetPresentationControllerDetent, UITextField, UITraitEnvironment, UIUserInterfaceIdiom,
-	UIViewAutoresizing, UIViewController,
+	NSObjectUIAccessibility, UIAlertAction, UIAlertActionStyle, UIAlertController,
+	UIAlertControllerStyle, UIBarButtonItem, UIColor, UIContextMenuConfigurationElementOrder,
+	UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UIModalPresentationStyle,
+	UINavigationController, UIPopoverArrowDirection, UISheetPresentationControllerDetent,
+	UITextField, UITraitEnvironment, UIUserInterfaceIdiom, UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
 use super::color_dialog::ColorScreen;
 use super::controller::RootController;
 use super::menu::{self, MenuButton};
+use super::popover::PopoverScreen;
 
 /// 開いている表示。
 #[derive(Clone)]
@@ -31,12 +32,28 @@ enum Shown {
 	Picker(Retained<UINavigationController>),
 	Menu(Retained<MenuButton>),
 	Color(ColorScreen),
+	Popover(PopoverScreen),
 }
 
 /// 開いている表示と、結果に付ける番号。
 pub struct Open {
 	id: u32,
 	shown: Shown,
+	/// UIKit に断られ、出し直しを待っている。置き換えや取り消しで、依頼と一緒に消える。
+	refused: bool,
+}
+
+impl Open {
+	/// 表示に使う画面。メニューは画面を持たない。
+	fn screen(&self) -> Option<&UIViewController> {
+		Some(match &self.shown {
+			Shown::Alert(alert) => alert,
+			Shown::Picker(screen) => screen,
+			Shown::Popover(popover) => &popover.screen,
+			Shown::Color(color) => &color.screen,
+			Shown::Menu(_) => return None,
+		})
+	}
 }
 
 /// 使える種類を返す。
@@ -53,8 +70,18 @@ pub fn supported() -> DialogSupport {
 		date: true,
 		time: true,
 		color: true,
+		popover: true,
 		steps: true,
 	}
+}
+
+/// UIKit がメニューを見せるために重ねる画面か。選択を伝える時点では、閉じる途中で残ることがある。
+pub(super) fn is_menu(screen: &UIViewController) -> bool {
+	screen
+		.class()
+		.name()
+		.to_bytes()
+		.starts_with(b"_UIContextMenu")
 }
 
 /// 空でない文字列だけを渡す。
@@ -68,7 +95,7 @@ impl RootController {
 		let left = self.ivars().dialog.borrow().as_ref().map(|open| open.id);
 
 		if let Some(id) = left {
-			self.close_dialog(id);
+			self.dismiss_dialog(id);
 			self.finish_dialog(id, DialogAnswer::default());
 		}
 
@@ -77,6 +104,20 @@ impl RootController {
 			DialogKind::Menu => self.open_menu(request),
 			DialogKind::Date | DialogKind::Time | DialogKind::Month => self.open_moment(request),
 			DialogKind::Color => self.open_color(request),
+			DialogKind::Popover => {
+				let Some(popover) = PopoverScreen::new(self, request) else {
+					let id = request.id;
+					self.drive(move |host| host.engine.answer_dialog(id, DialogAnswer::default()));
+					return;
+				};
+				let screen = popover.screen.clone();
+				*self.ivars().dialog.borrow_mut() = Some(Open {
+					id: request.id,
+					shown: Shown::Popover(popover),
+					refused: false,
+				});
+				self.present_screen(&screen, true, None);
+			}
 		}
 	}
 
@@ -178,9 +219,9 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id,
 			shown: Shown::Alert(alert.clone()),
+			refused: false,
 		});
-		self.top_screen()
-			.presentViewController_animated_completion(&alert, true, None);
+		self.present_screen(&alert, true, None);
 	}
 
 	/// 日付は暦、時刻と年月は回す輪で選ぶ画面を、下から出す。
@@ -279,9 +320,9 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id,
 			shown: Shown::Picker(screen.clone()),
+			refused: false,
 		});
-		self.top_screen()
-			.presentViewController_animated_completion(&screen, true, None);
+		self.present_screen(&screen, true, None);
 	}
 
 	/// 色を選ぶ画面を開く。
@@ -292,9 +333,9 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id: request.id,
 			shown: Shown::Color(color),
+			refused: false,
 		});
-		self.top_screen()
-			.presentViewController_animated_completion(&screen, true, None);
+		self.present_screen(&screen, true, None);
 	}
 
 	/// 今いちばん手前にある画面。共有や撮影の画面の上にも出せるようにする。
@@ -303,6 +344,7 @@ impl RootController {
 
 		while let Some(next) = top.presentedViewController()
 			&& !next.isBeingDismissed()
+			&& !is_menu(&next)
 		{
 			top = next;
 		}
@@ -314,29 +356,32 @@ impl RootController {
 	fn open_menu(&self, request: &DialogRequest) {
 		let id = request.id;
 		let [x, y] = request.at.unwrap_or_default();
-		let menu = menu::build(
-			self,
-			&request.title,
-			&request.buttons,
-			move |controller, index| {
-				controller.finish_dialog(
-					id,
-					DialogAnswer {
-						button: Some(index),
-						text: String::new(),
-					},
-				);
-			},
-		);
+		// UIKit は一時ボタンの位置からメニューを広げる。起点のボタン自体を覆わないよう、
+		// ドロップダウンでは上下の空きが広い側に、元と同じ幅の細い枠を置く。
+		let [left, top, width, height] = match request.anchor {
+			Some([left, top, width, height]) => {
+				let bottom = top + height;
+				let below = self.text_view().bounds().size.height as f32 - bottom;
+				let edge = if top > below { top - 5.0 } else { bottom + 4.0 };
 
-		// 元の要素の枠があれば、ボタンを重ねて OS に位置を決めさせる。
-		let [left, top, width, height] = request.anchor.unwrap_or([x, y, 1.0, 1.0]);
+				[left, edge, width.max(1.0), 1.0]
+			}
+			None => [x, y, 1.0, 1.0],
+		};
 		let frame = CGRect::new(
 			CGPoint::new(f64::from(left), f64::from(top)),
 			CGSize::new(f64::from(width), f64::from(height)),
 		);
 		let button = MenuButton::new(self, frame, Some(id));
 
+		let menu = menu::build(
+			&*button,
+			&request.title,
+			&request.buttons,
+			MenuButton::choose,
+		);
+
+		button.setIsAccessibilityElement(false, self.mtm());
 		button.setMenu(Some(&menu));
 		button.setShowsMenuAsPrimaryAction(true);
 		button.setPreferredMenuElementOrder(UIContextMenuConfigurationElementOrder::Fixed);
@@ -344,12 +389,82 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id,
 			shown: Shown::Menu(button.clone()),
+			refused: false,
 		});
-		button.performPrimaryAction();
+		super::timing::mark_for(id, "menu open requested");
+		button.present();
+	}
+
+	/// SDK が開閉を判定する前に、終了中の一時メニューの応答を済ませる。
+	pub(super) fn finish_closed_menu(&self) {
+		// 閉じた知らせが届かないままの一時ボタンと、待っている表示を、次の操作で片付ける。
+		let retiring = self.ivars().retiring.borrow().clone();
+
+		for button in retiring {
+			button.finish_if_closed();
+		}
+
+		self.retry_blocked_later();
+
+		if let Some(button) = self.menu_button() {
+			button.finish_if_closed();
+		}
+	}
+
+	/// 開いているメニューの一時ボタン。
+	pub(super) fn menu_button(&self) -> Option<Retained<MenuButton>> {
+		match self
+			.ivars()
+			.dialog
+			.borrow()
+			.as_ref()
+			.map(|open| &open.shown)
+		{
+			Some(Shown::Menu(button)) => Some(button.clone()),
+			_ => None,
+		}
+	}
+
+	/// 出し直しを待つダイアログの画面。
+	pub(super) fn refused_dialog(&self) -> Option<Retained<UIViewController>> {
+		let slot = self.ivars().dialog.borrow();
+		let screen = slot.as_ref().filter(|open| open.refused)?.screen()?;
+
+		screen
+			.presentingViewController()
+			.is_none()
+			.then(|| screen.retain())
+	}
+
+	/// この画面のダイアログに、出し直しを待つかを記録する。
+	pub(super) fn set_dialog_refused(&self, screen: &UIViewController, refused: bool) {
+		if let Some(open) = self.ivars().dialog.borrow_mut().as_mut()
+			&& open.screen().is_some_and(|own| std::ptr::eq(own, screen))
+		{
+			open.refused = refused;
+		}
 	}
 
 	/// 開いた表示を、アプリに答えずに閉じる。
 	pub(super) fn close_dialog(&self, id: u32) {
+		self.dismiss_dialog(id);
+		// 開く前の取り消しでは UIKit から終了通知が届かない。SDK に答えずに解放する。
+		// UIKit に断られた画面も、依頼ごと捨てる。
+		let removed = self.ivars().dialog.borrow_mut().take_if(|open| {
+			open.id == id
+				&& (open.refused || matches!(open.shown, Shown::Popover(_) | Shown::Menu(_)))
+		});
+		if let Some(Open {
+			shown: Shown::Menu(button),
+			..
+		}) = removed
+		{
+			button.detach();
+		}
+	}
+
+	/// UIKit から表示を外す。別の依頼で置き換えた場合の通知は呼び出し側が行う。
+	fn dismiss_dialog(&self, id: u32) {
 		// 閉じる途中で答えが届くことがあるので、借用を終えてから閉じる。
 		let shown = self
 			.ivars()
@@ -366,6 +481,11 @@ impl RootController {
 			Some(Shown::Picker(screen)) => {
 				screen.dismissViewControllerAnimated_completion(true, None);
 			}
+			Some(Shown::Popover(popover)) => {
+				popover
+					.screen
+					.dismissViewControllerAnimated_completion(false, None);
+			}
 			Some(Shown::Color(color)) => {
 				color
 					.screen
@@ -377,6 +497,24 @@ impl RootController {
 				}
 			}
 			None => {}
+		}
+	}
+
+	/// メニューの選択を伝える。閉じる動きを止めないように、ボタンは呼び出し側が後で外す。
+	pub(super) fn answer_menu(&self, id: u32, answer: DialogAnswer) {
+		let open = self
+			.ivars()
+			.dialog
+			.borrow_mut()
+			.take_if(|open| open.id == id);
+
+		if let Some(open) = open {
+			if let Shown::Menu(button) = open.shown {
+				self.ivars().retiring.borrow_mut().push(button);
+			}
+
+			super::timing::mark_for(id, "answer_menu");
+			self.answer_operation(id, answer);
 		}
 	}
 
@@ -392,9 +530,29 @@ impl RootController {
 		};
 
 		if let Shown::Menu(button) = open.shown {
-			button.removeFromSuperview();
+			button.detach();
+			self.answer_operation(id, answer);
+		} else {
+			self.drive(move |host| host.engine.answer_dialog(id, answer));
+		}
+	}
+
+	/// 答えを Engine に渡す。項目を選んだときだけ、反映と次の描画まで計測の続きにする。
+	fn answer_operation(&self, id: u32, answer: DialogAnswer) {
+		if answer.button.is_none() {
+			self.drive(move |host| host.engine.answer_dialog(id, answer));
+			return;
 		}
 
-		self.drive(move |host| host.engine.answer_dialog(id, answer));
+		self.in_order(move |screen| {
+			let _scope = super::timing::cause(id);
+
+			screen.drive_now(|host| {
+				// この中で、SDK の受信、項目の処理、再評価、commit まで進む。
+				super::timing::mark("answer_dialog begin");
+				host.engine.answer_dialog(id, answer);
+				super::timing::mark("answer_dialog end");
+			});
+		});
 	}
 }

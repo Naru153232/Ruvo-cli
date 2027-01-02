@@ -29,6 +29,7 @@ export type Engine = {
 			alert: boolean; sheet: boolean; menu: boolean; date?: boolean; time?: boolean; month?: boolean;
 			/** 時刻の選択で、分の刻みを指定できる。 */
 			steps?: boolean;
+			popover?: boolean;
 			color?: boolean;
 			/** 1 つの文字列の UTF-8 バイト数と、キャンセルを含むボタン数の上限。 */
 			maxTextBytes?: number;
@@ -167,6 +168,8 @@ export type Instance =
 	  };
 
 export type Runtime = {
+	/** 今配っている OS のメニューの選択の番号。配り終えるまで持つ。 */
+	traced?: number;
 	nextId: number;
 	/** 値が変わるとルート以下を破棄し、全コンポーネントを作り直す。 */
 	rootKey?: number;
@@ -214,6 +217,23 @@ const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 // globalThis に置き、このモジュールが再評価されても id を再利用せず、画面も忘れない。
 const host = globalThis as typeof globalThis & { __ruvoRuntime?: Runtime };
+/** 記録する関数がある開発版の iOS か。ほかでは、記録のための状態を持たない。 */
+export function tracing(): boolean {
+	return typeof (globalThis as { __ruvoTrace?: unknown }).__ruvoTrace === "function";
+}
+
+/**
+ * メニュー操作の段階を記録する。時刻は、記録する関数を置いた開発版の iOS が付ける。
+ * 操作の番号がないときと、ほかの環境では何もしない。
+ */
+export function trace(operation: number | undefined, step: string): void {
+	if (operation === undefined) {
+		return;
+	}
+
+	(globalThis as { __ruvoTrace?: (line: string) => void }).__ruvoTrace?.(`op=${operation} js ${step}`);
+}
+
 export const runtime: Runtime = (host.__ruvoRuntime ??= {
 	nextId: 1,
 	element: null,
@@ -304,7 +324,9 @@ function settle(errors: unknown[]): void {
 		}
 
 		if (runtime.dirty) {
+			trace(runtime.traced, "render begin");
 			runAll([() => runtime.flush?.()], errors);
+			trace(runtime.traced, "render end");
 		}
 
 		runEffects(errors);
@@ -372,6 +394,12 @@ export function batch<T>(work: () => T): T {
 		settle(errors);
 	} finally {
 		runtime.busy = false;
+
+		// 例外でも番号を残さず、後の無関係な処理を記録しない。
+		if (runtime.traced !== undefined) {
+			trace(runtime.traced, errors.length ? "batch failed" : "batch end");
+			runtime.traced = undefined;
+		}
 	}
 
 	raise(errors);

@@ -17,8 +17,11 @@ ruvo-render-cpu.workspace = true
 ruvo-svg.workspace = true
 ruvo-text-parley.workspace = true
 png = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 [dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+base64 = "0.22"
 ruvo-compiler = { path = "../ruvo-compiler" }
 serde_json.workspace = true
 tempfile = "3"

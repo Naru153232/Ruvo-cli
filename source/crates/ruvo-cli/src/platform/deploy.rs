@@ -122,8 +122,7 @@ fn android_devices(requested: Option<&str>) -> Result<Vec<Device>> {
 			let id = fields.next()?;
 
 			// 許可していない端末 (unauthorized) と offline は使えない。
-			if fields.next()? != "device"
-				|| (id.starts_with("emulator-") && requested != Some(id))
+			if fields.next()? != "device" || (id.starts_with("emulator-") && requested != Some(id))
 			{
 				return None;
 			}
@@ -143,13 +142,8 @@ fn android_devices(requested: Option<&str>) -> Result<Vec<Device>> {
 
 /// 実機の CPU。配布版は、この CPU 向けに作る。
 fn android_abi(serial: &str) -> Result<Abi> {
-	let abi = run(Command::new(adb()?).args([
-		"-s",
-		serial,
-		"shell",
-		"getprop",
-		"ro.product.cpu.abi",
-	]))?;
+	let abi =
+		run(Command::new(adb()?).args(["-s", serial, "shell", "getprop", "ro.product.cpu.abi"]))?;
 
 	match abi.as_str() {
 		"arm64-v8a" => Ok(Abi::Arm64),
@@ -182,7 +176,14 @@ impl Device {
 			]))
 		} else {
 			run(Command::new("xcrun")
-				.args(["devicectl", "device", "install", "app", "--device", &self.id])
+				.args([
+					"devicectl",
+					"device",
+					"install",
+					"app",
+					"--device",
+					&self.id,
+				])
 				.arg(output.join("Ruvo.app")))?;
 			run(Command::new("xcrun").args([
 				"devicectl",

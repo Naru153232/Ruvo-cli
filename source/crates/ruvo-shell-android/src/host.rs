@@ -720,6 +720,18 @@ impl Host {
 		self.engine.complete_capture(token, result);
 	}
 
+	/// 予約の一覧を読み、期限切れの要求や型が異なる応答を混ぜない。
+	#[cfg(feature = "notifications")]
+	pub(crate) fn scheduled_notifications(&mut self, token: i64, items: &str) {
+		let result = serde_json::from_str(items)
+			.map(ruvo_platform::NotificationOutcome::Scheduled)
+			.map_err(|_| ruvo_platform::DeviceError::Io);
+
+		if token > 0 {
+			self.engine.complete_notification(token as u64, result);
+		}
+	}
+
 	/// LocalNotifications と共通の番号だけを結果に変換し、OS の文面は返さない。
 	#[cfg(feature = "notifications")]
 	pub(crate) fn notification_result(&mut self, token: i64, code: i32) {

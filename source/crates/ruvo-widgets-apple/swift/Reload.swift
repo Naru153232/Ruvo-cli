@@ -41,10 +41,14 @@ private final class Changed {
 	}
 }
 
+/// 保存名から WidgetKit の登録名を引く。名前を兼用する場合は項目を持たない。
+private let kinds = Bundle.main.object(forInfoDictionaryKey: "RuvoWidgetKinds") as? [String: String] ?? [:]
+
 /// 指定した名前のウィジェットに、保存し直した表示データを読ませる。メインスレッドで呼ぶ。
 @_cdecl("ruvo_widgets_reload")
 public func reload(_ name: UnsafePointer<CChar>) {
-	let kind = String(cString: name)
+	let key = String(cString: name)
+	let kind = kinds[key] ?? key
 
 	WidgetCenter.shared.reloadTimelines(ofKind: kind)
 	Changed.shared.insert(kind)

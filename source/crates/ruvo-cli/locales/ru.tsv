@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	Н
 Connected: {}	Подключено: {}
 Disconnected: {}	Отключено: {}
 The app exited	Приложение завершило работу
+Open the app again to reconnect (Ctrl+C to quit)	Откройте приложение снова, чтобы переподключиться (Ctrl+C для выхода)
+The app was opened again. Recompiling	Приложение снова открыто. Повторная компиляция
 Transform error {}:\n{}	Ошибка преобразования {}:\n{}
 Warning: {}	Предупреждение: {}
 Error ({}) {} {}{}	Ошибка ({}) {} {}{}

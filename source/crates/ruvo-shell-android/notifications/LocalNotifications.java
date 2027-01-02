@@ -24,6 +24,10 @@ final class LocalNotifications implements RuvoView.Notifications {
 	private static final int CANCEL = 4;
 	private static final int CANCEL_ALL = 5;
 	private static final int BADGE = 6;
+	private static final int LIST = 7;
+	private static final int UNSCHEDULE = 8;
+	private static final int SCHEDULE = 9;
+	private static final int SCHEDULE_SOUND = 10;
 	private static final int PROMPT = 0;
 	private static final int GRANTED = 1;
 	private static final int DENIED = 2;
@@ -127,7 +131,17 @@ final class LocalNotifications implements RuvoView.Notifications {
 				return;
 			}
 
-			if (action == CANCEL) {
+			if (action == LIST) {
+				String items = NotificationReceiver.list(activity);
+
+				pending = 0;
+				Native.scheduledNotifications(view.hostId(), token, items);
+				view.flush();
+				return;
+			} else if (action == UNSCHEDULE) {
+				NotificationReceiver.unschedule(activity, NotificationReceiver.tag(id));
+				result = POSTED;
+			} else if (action == CANCEL) {
 				NotificationReceiver.cancel(activity, id);
 				result = POSTED;
 			} else if (action == CANCEL_ALL) {
@@ -143,6 +157,16 @@ final class LocalNotifications implements RuvoView.Notifications {
 				activity.requestPermissions(
 						new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQUEST_CODE);
 				return;
+			} else if (action == SCHEDULE || action == SCHEDULE_SOUND) {
+				// 設定照会中に期限を過ぎても、即時の投稿には切り替えない。
+				if (result != GRANTED) {
+					result = DENIED;
+				} else if (id.isEmpty() || at <= System.currentTimeMillis()) {
+					result = FAILED;
+				} else {
+					result = NotificationReceiver.schedule(activity, id, title, body, link,
+							badge, at, action == SCHEDULE_SOUND) ? POSTED : FAILED;
+				}
 			} else if (action == SHOW || action == POST) {
 				result = result == GRANTED
 						? post(title, body, id, link, badge, at)
@@ -168,12 +192,12 @@ final class LocalNotifications implements RuvoView.Notifications {
 	/** 日時があれば予約し、なければすぐに出す。同じ識別子の予約と表示は置き換える。 */
 	private int post(String title, String body, String id, String link, int badge, long at) {
 		if (at > System.currentTimeMillis()) {
-			return NotificationReceiver.schedule(activity, id, title, body, link, badge, at)
+			return NotificationReceiver.schedule(activity, id, title, body, link, badge, at, false)
 					? POSTED : FAILED;
 		}
 
 		NotificationReceiver.unschedule(activity, NotificationReceiver.tag(id));
-		return NotificationReceiver.show(activity, id, title, body, link, badge) ? POSTED : DENIED;
+		return NotificationReceiver.show(activity, id, title, body, link, badge, false) ? POSTED : DENIED;
 	}
 
 	/** 関係する OS 応答だけを処理し、決定の有無だけをアプリ専用領域に覚える。 */

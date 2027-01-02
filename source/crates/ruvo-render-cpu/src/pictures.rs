@@ -478,13 +478,7 @@ struct Needs<'a> {
 
 impl Needs<'_> {
 	/// 命令を順に調べる。`areas` がなければ、すべて見えるとみなす。`place` は描ける範囲。
-	fn measure(
-		&mut self,
-		commands: &[Command],
-		areas: Option<&[Area]>,
-		place: Area,
-		base: Affine,
-	) {
+	fn measure(&mut self, commands: &[Command], areas: Option<&[Area]>, place: Area, base: Affine) {
 		let mut transforms = vec![base];
 		let mut index = 0;
 

@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::fs::File;
-use std::io::{BufReader, Cursor};
+use std::io::BufReader;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -10,7 +10,7 @@ use ruvo_platform::{ImageId, LogLevel, Platform, Time};
 use ruvo_protocol::EngineMessage;
 use ruvo_render_cpu::ImageBatch;
 
-use crate::picture::read_png;
+use crate::picture::{read_picture, read_png};
 
 /// Engineの依頼と、その処理に使う値。
 #[derive(Default)]
@@ -89,13 +89,13 @@ impl Platform for HeadlessPlatform {
 			.push(id, result.map(Into::into));
 	}
 
-	/// PNGの中身を読む。ほかの形式は断る。
+	/// PNG と JPEG の中身を読む。ほかの形式は断る。
 	fn load_image_data(&mut self, id: ImageId, data: &[u8]) -> bool {
-		if !data.starts_with(b"\x89PNG") {
+		if !data.starts_with(b"\x89PNG") && !data.starts_with(b"\xff\xd8\xff") {
 			return false;
 		}
 
-		let result = read_png(Cursor::new(data)).map(Into::into);
+		let result = read_picture(data).map(Into::into);
 
 		self.requests
 			.borrow_mut()

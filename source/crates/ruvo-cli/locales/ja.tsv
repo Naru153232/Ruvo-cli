@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	{}
 Connected: {}	接続しました: {platform}
 Disconnected: {}	切断されました: {platform}
 The app exited	アプリが終了しました
+Open the app again to reconnect (Ctrl+C to quit)	アプリをもう一度開くと再接続します (Ctrl+C で終了)
+The app was opened again. Recompiling	アプリがもう一度開かれました。再コンパイルします
 Transform error {}:\n{}	変換エラー {code}:\n{error}
 Warning: {}	注意: {}
 Error ({}) {} {}{}	エラー ({platform}) {place} {}{stack}

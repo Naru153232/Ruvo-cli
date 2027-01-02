@@ -452,14 +452,20 @@ impl Restyler<'_> {
 			&new.motion.animations[..]
 		};
 
-		motion.set_animations(animations, self.now, reduced, &mut changes, |name, needed| {
-			let keyframes = self.keyframes(id, name)?;
+		motion.set_animations(
+			animations,
+			self.now,
+			reduced,
+			&mut changes,
+			|name, needed| {
+				let keyframes = self.keyframes(id, name)?;
 
-			Some(match needed {
-				true => self.frames(keyframes, &new, &parent, root_size, query),
-				false => Tracks::default(),
-			})
-		});
+				Some(match needed {
+					true => self.frames(keyframes, &new, &parent, root_size, query),
+					false => Tracks::default(),
+				})
+			},
+		);
 		let (shown, next) = motion.sample(&new, self.now, &mut changes);
 
 		self.tree.motion_events.queue(id, changes);
@@ -533,7 +539,7 @@ impl Restyler<'_> {
 		}
 
 		// 色や不透明度だけの変化では、配置済みのスクロール範囲は変わらない。
-		self.tree.needs_overflow |= crate::overflow::changes(&old, &shown);
+		self.tree.needs_overflow |= crate::overflow::changes(node, &old, &shown);
 
 		// 子のない装飾の回転や色だけの動きは、ほかの要素の読み上げ位置を変えない。
 		if self.tree.visual_only {

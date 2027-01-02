@@ -61,6 +61,8 @@ pub struct NativeModules {
 	pub tab_bar: bool,
 	/// OS 標準のツールバー。
 	pub toolbar: bool,
+	/// ウィジェットのボタン (`ruvo/widget-actions`)。
+	pub widget_actions: bool,
 	/// ガラスの板。
 	/// SF Symbols の絵柄。
 	pub symbol: bool,
@@ -84,7 +86,8 @@ impl NativeFeatures {
 	/// `svg` 要素を作るコードがあれば、SVG の処理を有効にする。要素は素材なしでも描けるため。
 	/// npm のアイコン部品はタグ名を配列などに持つので、同じ文字列があれば使うとみなす。
 	pub(crate) fn mark_code(&mut self, code: &str) {
-		self.svg |= ["\"svg\"", "'svg'", "`svg`"]
+		// メニューのアイコンは実行時に SVG の文字列を組み立てることもある。
+		self.svg |= ["<svg", "\"svg\"", "'svg'", "`svg`"]
 			.iter()
 			.any(|tag| code.contains(tag));
 	}
@@ -106,7 +109,7 @@ impl NativeFeatures {
 
 impl NativeModules {
 	/// SDK のモジュール名と、ホストの機能名の対応。
-	pub const SDK: [(&'static str, &'static str); 18] = [
+	pub const SDK: [(&'static str, &'static str); 19] = [
 		("ruvo/contacts", "contacts"),
 		("ruvo/calendar", "calendar"),
 		("ruvo/photos", "photos"),
@@ -125,6 +128,7 @@ impl NativeModules {
 		("ruvo/preview", "quickLook"),
 		("ruvo/apple-sign-in", "appleSignIn"),
 		("ruvo/toolbar", "toolbar"),
+		("ruvo/widget-actions", "widgetActions"),
 	];
 
 	/// SDK のモジュールを使うなら、その機能を有効にする。
@@ -163,6 +167,7 @@ impl NativeModules {
 			"pdf" => &mut self.pdf,
 			"quickLook" => &mut self.quick_look,
 			"appleSignIn" => &mut self.apple_sign_in,
+			"widgetActions" => &mut self.widget_actions,
 			_ => &mut self.push,
 		}
 	}
@@ -188,6 +193,7 @@ impl NativeModules {
 			self.quick_look,
 			self.apple_sign_in,
 			self.toolbar,
+			self.widget_actions,
 		];
 
 		Self::SDK

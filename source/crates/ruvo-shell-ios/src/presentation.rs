@@ -15,18 +15,33 @@ pub enum Kind {
 	Right,
 }
 
-/// 開いている面のうち最前面のものを優先する。退場中の印も含め、印自体は部品にしない。
-/// 動画のレイヤーを含む他の部品は、順番を変えずに一覧に残す。
-pub fn take<T>(list: &mut Vec<(Overlay, T)>) -> Option<Overlay> {
+/// 奥から手前の順で表示指示を取り出す。背面に隠れた親の印も残す。
+pub fn take_all<T>(list: &mut Vec<(Overlay, T)>) -> Vec<Overlay> {
 	list.extract_if(.., |(overlay, _)| {
 		matches!(&overlay.content, OverlayContent::Control(c) if c.kind == ControlKind::Sheet)
 	})
-	.max_by_key(|(overlay, _)| {
-		let open = matches!(&overlay.content, OverlayContent::Control(c) if c.text != "closing");
-
-		(open, overlay.visible)
-	})
 	.map(|(overlay, _)| overlay)
+	.collect()
+}
+
+/// 開いている面のうち最前面のものを優先する。退場中の印も含め、印自体は部品にしない。
+/// 動画のレイヤーを含む他の部品は、順番を変えずに一覧に残す。
+pub fn take<T>(list: &mut Vec<(Overlay, T)>) -> Option<Overlay> {
+	let mut panels = take_all(list);
+	let index = foremost(&panels)?;
+	Some(panels.swap_remove(index))
+}
+
+/// 退場中の面より開いている面、背後の面より見える面を優先する。
+pub fn foremost(panels: &[Overlay]) -> Option<usize> {
+	panels
+		.iter()
+		.enumerate()
+		.max_by_key(|(_, panel)| {
+			let open = matches!(&panel.content, OverlayContent::Control(c) if c.text != "closing");
+			(open, panel.visible)
+		})
+		.map(|(index, _)| index)
 }
 
 /// 止まる高さを読む。中身の高さが分かる前の 0 があるときは空にする。
@@ -71,6 +86,15 @@ pub fn opening(control: &Control, frame: Rect) -> Option<(Kind, usize)> {
 	ready.then_some((kind, 0))
 }
 
+/// シートを引くかを決める指の向き。速さが 0 なら移動量を使い、どちらも 0 なら `None`。
+///
+/// UIKit の認識器が、指が動いていても速さ 0 で尋ねる場合に備える。
+pub fn sheet_motion(velocity: (f64, f64), moved: (f64, f64)) -> Option<(f64, f64)> {
+	[velocity, moved]
+		.into_iter()
+		.find(|(x, y)| *x != 0.0 || *y != 0.0)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -90,6 +114,7 @@ mod tests {
 				frame,
 				clip: frame,
 				visible: true,
+				blocked: false,
 				lifted: false,
 			}
 		};
@@ -144,5 +169,13 @@ mod tests {
 		control.variant = "unknown".into();
 		control.text = "1".into();
 		assert_eq!(opening(&control, frame), None);
+	}
+
+	/// 速さ 0 で尋ねられても、移動量から向きを決める。
+	#[test]
+	fn sheet_motion_falls_back_to_movement() {
+		assert_eq!(sheet_motion((0.0, 500.0), (0.0, 10.0)), Some((0.0, 500.0)));
+		assert_eq!(sheet_motion((0.0, 0.0), (0.0, 10.0)), Some((0.0, 10.0)));
+		assert_eq!(sheet_motion((0.0, 0.0), (0.0, 0.0)), None);
 	}
 }

@@ -14,10 +14,11 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use parley::setting::Tag;
 use parley::{
-	Alignment, AlignmentOptions, BaseDirection, FontContext, FontFamily, FontStyle, FontWeight,
-	Language, LayoutContext, LineHeight, StyleRunBuilder, TextStyle as ParleyStyle, TextWrapMode,
-	WhiteSpaceCollapse,
+	Alignment, AlignmentOptions, BaseDirection, FontContext, FontFamily, FontFeature, FontFeatures,
+	FontStyle, FontVariation, FontVariations, FontWeight, Language, LayoutContext, LineHeight,
+	StyleRunBuilder, TextStyle as ParleyStyle, TextWrapMode, WhiteSpaceCollapse,
 };
 use ruvo_platform::{
 	Color, Exclusion, FontFace, FontFaceSource, Paragraph, Span, TextAlign, TextLayout, TextStyle,
@@ -140,17 +141,17 @@ impl ParleyText {
 
 		// 最初の書式は、行の最小の高さを決める。
 		if has_boxes {
-			builder.push_style(
-				parley_style(base_style(paragraph), language, paragraph.wrap),
-				None,
-			);
+			let base = base_style(paragraph);
+			let optical = optical_size(base);
+			builder.push_style(parley_style(base, language, paragraph.wrap, &optical), None);
 			owners.push(None);
 		}
 
 		for (index, item) in paragraph.boxes.iter().enumerate() {
+			let optical = optical_size(&item.style);
 			let style = ParleyStyle {
 				vertical_align: vertical_align(item.align),
-				..parley_style(&item.style, language, paragraph.wrap)
+				..parley_style(&item.style, language, paragraph.wrap, &optical)
 			};
 			let parent = item.parent.map(|parent| box_styles[parent]);
 
@@ -161,7 +162,8 @@ impl ParleyText {
 		let mut start = 0;
 
 		for span in &paragraph.spans {
-			let base = parley_style(&span.style, language, paragraph.wrap);
+			let optical = optical_size(&span.style);
+			let base = parley_style(&span.style, language, paragraph.wrap, &optical);
 			let end = start + span.text.len();
 			let owner = innermost(paragraph, start..end);
 			let parent = owner.map(|owner| box_styles[owner]);
@@ -443,13 +445,34 @@ impl ParleyText {
 	}
 }
 
+/// 数字の幅だけを書体側で揃える。計測と描画のどちらにも同じ指定を渡す。
+const TABULAR_NUMS: [FontFeature; 1] = [FontFeature::new(Tag::new(b"tnum"), 1)];
+
+/// iOS の UI 書体は同じ太さでも本文と見出しで字形と字幅が異なる。
+/// 論理サイズを可変軸に渡す。書式ごとにヒープを確保せず、その場で Parley に読み取らせる。
+fn optical_size(style: &TextStyle) -> [FontVariation; 1] {
+	[FontVariation::new(Tag::new(b"opsz"), style.size)]
+}
+
 /// 書式を Parley の値にする。飾り線は、配置の後に別に描く。
-fn parley_style(
-	style: &TextStyle,
+fn parley_style<'a>(
+	style: &'a TextStyle,
 	language: Option<Language>,
 	wrap: bool,
-) -> ParleyStyle<'_, 'static, Color> {
+	optical: &'a [FontVariation; 1],
+) -> ParleyStyle<'a, 'a, Color> {
+	let system = cfg!(target_os = "ios")
+		&& style
+			.family
+			.split(',')
+			.next()
+			.is_some_and(|first| first.trim().eq_ignore_ascii_case("system-ui"));
 	ParleyStyle {
+		font_variations: if system {
+			FontVariations::from(optical)
+		} else {
+			FontVariations::empty()
+		},
 		font_family: FontFamily::Source(Cow::Borrowed(&style.family)),
 		font_size: style.size,
 		font_style: match style.italic {
@@ -457,6 +480,11 @@ fn parley_style(
 			false => FontStyle::Normal,
 		},
 		font_weight: FontWeight::new(style.weight.into()),
+		font_features: if style.tabular_nums {
+			FontFeatures::from(&TABULAR_NUMS)
+		} else {
+			FontFeatures::empty()
+		},
 		locale: language,
 		brush: style.color,
 		line_height: match style.line_height {
@@ -494,9 +522,10 @@ fn spaced(
 			Some(owner) => &paragraph.boxes[owner].style,
 			None => base_style(paragraph),
 		};
+		let optical = optical_size(style);
 		let style = ParleyStyle {
 			letter_spacing: 0.0,
-			..parley_style(style, language, paragraph.wrap)
+			..parley_style(style, language, paragraph.wrap, &optical)
 		};
 		let index = builder.push_style(style, owner.map(|owner| box_styles[owner]));
 

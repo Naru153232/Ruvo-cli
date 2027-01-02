@@ -1,5 +1,6 @@
 //! アプリの画像とフォントを受け取り、画像の読み込みをホストに頼む。
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::json;
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
@@ -14,9 +15,44 @@ use crate::fonts::WantedFace;
 use crate::svg;
 use crate::tree::{ImageOwner, ImageState};
 
+/// 写真選択の上限を含む 4 MiB。展開用の領域を確保する前に符号化後の長さも調べる。
+const DATA_BYTES: usize = 4 * 1024 * 1024;
+
+/// 未対応の種類や壊れたデータも含め、画像本体をファイル名やログに渡さない。
+fn is_data(source: &str) -> bool {
+	source
+		.trim_start()
+		.get(..5)
+		.is_some_and(|prefix| prefix.eq_ignore_ascii_case("data:"))
+}
+
+/// 写真のデータ URL は明示した種類とファイルの先頭が一致するときだけホストに渡す。
+fn data_image(source: &str) -> Option<Vec<u8>> {
+	if source.len() > DATA_BYTES.div_ceil(3) * 4 + 32 {
+		return None;
+	}
+
+	let (header, body) = source.split_once(',')?;
+	let signature: &[u8] = if header.eq_ignore_ascii_case("data:image/png;base64") {
+		b"\x89PNG\r\n\x1a\n"
+	} else if header.eq_ignore_ascii_case("data:image/jpeg;base64") {
+		b"\xff\xd8\xff"
+	} else {
+		return None;
+	};
+
+	if body.len() > DATA_BYTES.div_ceil(3) * 4 {
+		return None;
+	}
+
+	let bytes = STANDARD.decode(body).ok()?;
+
+	(bytes.len() <= DATA_BYTES && bytes.starts_with(signature)).then_some(bytes)
+}
+
 /// 取得時と展開時で同じ表示名を使う。問い合わせ、フラグメント、一時画像の名前は出さない。
 pub(crate) fn image_error(source: &str, reason: &str) -> String {
-	if source.starts_with("blob:") || source.starts_with("ruvo-photo:") {
+	if is_data(source) || source.starts_with("blob:") || source.starts_with("ruvo-photo:") {
 		return "Cannot load the temporary image".to_owned();
 	}
 
@@ -245,8 +281,43 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.tree.mark_layout(node);
 	}
 
+	/// 通信やファイル読み込みを行わず、メニュー用の SVG だけを解決する。
+	pub(crate) fn resolve_menu_icons(&self, items: &mut [ruvo_platform::DialogButton]) {
+		let mut left = 256 * 1024;
+
+		for item in items {
+			let source = std::mem::take(&mut item.icon);
+			let svg = match source.strip_prefix(ASSET_PREFIX) {
+				Some(id) if is_svg(id) => self.assets.get(id).map(|data| &data[..]),
+				Some(_) => None,
+				None => Some(source.as_bytes()),
+			};
+
+			if let Some(data) = svg
+				&& data.len() <= left.min(crate::dialog::MAX_TEXT)
+				&& let Ok(text) = std::str::from_utf8(data)
+				&& text.trim_start().starts_with('<')
+			{
+				left -= data.len();
+				item.icon = text.to_owned();
+			}
+		}
+	}
+
 	/// 画像の中身を探し、展開をホストに頼む。
 	fn fetch_image(&mut self, id: u64, source: &str) {
+		if is_data(source) {
+			if let Some(bytes) = data_image(source)
+				&& self.platform.load_image_asset(id, &bytes.into())
+			{
+				return;
+			}
+
+			self.image_result(id, None);
+			self.log(LogLevel::Error, &image_error(source, ""));
+			return;
+		}
+
 		// 期限切れや別の撮影の名前は外部の URL として読み込まない。
 		if source.starts_with("ruvo-photo:") {
 			if let Some(frame) = self.camera.frame(source) {
@@ -463,4 +534,24 @@ fn is_font(id: &str) -> bool {
 	["ttf", "otf", "ttc"]
 		.iter()
 		.any(|font| extension.eq_ignore_ascii_case(font))
+}
+
+#[cfg(test)]
+mod data_tests {
+	use super::*;
+
+	/// base64 の文字数が同じでも、復元後に 1 バイト超える画像は渡さない。
+	#[test]
+	fn checks_the_decoded_size() {
+		let mut bytes = vec![0xff; DATA_BYTES];
+
+		bytes[1] = 0xd8;
+
+		for fits in [true, false] {
+			let url = format!("data:image/jpeg;base64,{}", STANDARD.encode(&bytes));
+
+			assert_eq!(data_image(&url).is_some(), fits);
+			bytes.push(0);
+		}
+	}
 }

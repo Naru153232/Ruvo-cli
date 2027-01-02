@@ -26,6 +26,8 @@ use super::platform::OverlayLayer;
 enum Content {
 	Glass {
 		view: Retained<UIView>,
+		/// OS が押下時に変形する contentView に直接載せる、入力を受けない画像。
+		image: Option<Retained<UIView>>,
 		/// 最後に設定した種類、色、角の丸み、反応の有無。同じなら設定し直さない。
 		look: Option<(bool, Option<Color>, f32, bool)>,
 		/// つなげるまとまり。
@@ -258,6 +260,43 @@ impl RootController {
 		}
 	}
 
+	/// 個々のガラスの文字や絵を、そのガラスの変形と一緒に動かす。
+	pub(super) fn show_glass_children(&self, updates: super::host::GlassUpdates) {
+		if updates.is_empty() {
+			return;
+		}
+
+		let mut views = self.ivars().overlays.borrow_mut();
+
+		for (id, next) in updates {
+			let Some(Shown {
+				content: Content::Glass { view, image, .. },
+				..
+			}) = views.shown.get_mut(&id)
+			else {
+				continue;
+			};
+			let Some(next) = next else {
+				if let Some(old) = image.take() {
+					old.removeFromSuperview();
+				}
+
+				continue;
+			};
+			// SAFETY: view はメインスレッドで保持する UIVisualEffectView。子の UIView を
+			// 呼び出し中だけ保持し、追加した画像のビューは contentView と Shown が保持する。
+			let content: Retained<UIView> = unsafe { msg_send![&**view, contentView] };
+			let picture = image.get_or_insert_with(|| clip_view(self.mtm(), false));
+
+			if picture.superview().is_none_or(|parent| parent != content) {
+				content.addSubview(picture);
+			}
+
+			picture.setFrame(view.bounds());
+			surface::present(&picture.layer(), &next);
+		}
+	}
+
 	/// ガラスより手前の面を差し替える。`image` が None なら外す。
 	pub(super) fn show_glass_top(&self, image: Option<CFRetained<CGImage>>) {
 		let mtm = self.mtm();
@@ -459,6 +498,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 				clip,
 				content: Content::Glass {
 					view,
+					image: None,
 					look: None,
 					container: None,
 				},
@@ -537,7 +577,9 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 			};
 			let latest = Some((clear, tint, radius, interactive));
 
-			shown.clip.setUserInteractionEnabled(interactive);
+			shown
+				.clip
+				.setUserInteractionEnabled(interactive && !overlay.blocked);
 
 			if *look != latest {
 				style_glass(view, clear, tint, radius, interactive);
@@ -557,9 +599,19 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 		#[cfg(feature = "native")]
 		Content::Native { handle, data, view } => {
 			let _ = layer;
-			let OverlayContent::Native { data: latest, .. } = &overlay.content else {
+			let OverlayContent::Native {
+				module,
+				data: latest,
+				..
+			} = &overlay.content
+			else {
 				return;
 			};
+
+			// モーダルを閉じたときは、部品のデータが同じでも操作を戻す。
+			shown
+				.clip
+				.setUserInteractionEnabled(module != "symbol" && !overlay.blocked);
 
 			if data == latest {
 				return;
@@ -591,9 +643,9 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 
 			view.update(control);
 			// 使えない間と、値を見せるだけの部品は、触れても下の描画面に渡す。
-			shown
-				.clip
-				.setUserInteractionEnabled(view.is_interactive() && !control.disabled);
+			shown.clip.setUserInteractionEnabled(
+				view.is_interactive() && !control.disabled && !overlay.blocked,
+			);
 		}
 	}
 }
@@ -625,6 +677,8 @@ fn place(shown: &Shown, overlay: &Overlay) {
 	}
 
 	shown.clip.setHidden(!overlay.visible);
+	// SAFETY: メインスレッドで Shown が保持する UIView に真偽値だけを渡す。
+	let _: () = unsafe { msg_send![&*shown.clip, setAccessibilityElementsHidden: overlay.blocked] };
 	// 動いている画面の中の表示は手前の面の上に、ほかの表示はその下に置く。
 	shown.clip.layer().setZPosition(match overlay.lifted {
 		true => super::moving::FRONT_Z + 1.0,

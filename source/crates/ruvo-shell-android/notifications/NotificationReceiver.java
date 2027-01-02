@@ -19,6 +19,7 @@ import android.net.Uri;
 
 import java.util.Map;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -30,6 +31,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
 	}
 
 	static final String CHANNEL = "ruvo.local";
+	private static final String SOUND_CHANNEL = "ruvo.local.sound";
 	private static final String SCHEDULED = "ruvo.local.scheduled";
 	private static final String SHOW = "dev.ruvo.shell.SHOW";
 	/** Apple の予約の上限に合わせる。 */
@@ -55,20 +57,27 @@ public final class NotificationReceiver extends BroadcastReceiver {
 
 	/** 通知を投稿する。通知かチャンネルが無効なら何もせず false。 */
 	static boolean show(Context context, String id, String title, String body, String link,
-			int badge) {
+			int badge, boolean sound) {
 		NotificationManager manager = context.getSystemService(NotificationManager.class);
 
 		if (manager == null) {
 			return false;
 		}
 
-		NotificationChannel channel = new NotificationChannel(
-				CHANNEL, text("アプリからのお知らせ", "App notifications"), NotificationManager.IMPORTANCE_LOW);
+		// 音の有無は別のチャンネルで管理し、利用者が無効にした設定を上書きしない。
+		String channelId = sound ? SOUND_CHANNEL : CHANNEL;
+		NotificationChannel channel = new NotificationChannel(channelId,
+				sound ? text("音付きの予約", "Scheduled reminders with sound")
+						: text("アプリからのお知らせ", "App notifications"),
+				sound ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_LOW);
 
-		channel.setSound(null, null);
-		channel.enableVibration(false);
+		if (!sound) {
+			channel.setSound(null, null);
+			channel.enableVibration(false);
+		}
+
 		manager.createNotificationChannel(channel);
-		channel = manager.getNotificationChannel(CHANNEL);
+		channel = manager.getNotificationChannel(channelId);
 
 		if (!manager.areNotificationsEnabled()
 				|| channel == null
@@ -84,7 +93,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
 				.putExtra(MainActivity.NOTIFICATION_LINK, link)
 				.putExtra(MainActivity.NOTIFICATION_KEY, MainActivity.notificationKey(context))
 				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-		Notification.Builder item = new Notification.Builder(context, CHANNEL)
+		Notification.Builder item = new Notification.Builder(context, channelId)
 				.setSmallIcon(android.R.drawable.ic_dialog_info)
 				.setContentTitle(title)
 				.setContentText(body)
@@ -104,7 +113,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
 
 	/** 内容を保存してから予約する。上限を超える場合は false。 */
 	static boolean schedule(Context context, String id, String title, String body, String link,
-			int badge, long at) {
+			int badge, long at, boolean sound) {
 		SharedPreferences saved = scheduled(context);
 
 		if (!saved.contains(tag(id)) && saved.getAll().size() >= MAX_SCHEDULED) {
@@ -120,6 +129,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
 					.put("body", body)
 					.put("link", link)
 					.put("badge", badge)
+					.put("sound", sound)
 					.put("at", at)
 					.toString();
 		} catch (JSONException error) {
@@ -129,6 +139,31 @@ public final class NotificationReceiver extends BroadcastReceiver {
 		saved.edit().putString(tag(id), text).apply();
 		alarm(context, tag(id), at);
 		return true;
+	}
+
+	/** このアプリの予約だけを読み、本文とリンクは JS に返さない。 */
+	static String list(Context context) {
+		JSONArray items = new JSONArray();
+
+		for (Map.Entry<String, ?> entry : scheduled(context).getAll().entrySet()) {
+			if (!(entry.getValue() instanceof String)) {
+				continue;
+			}
+
+			try {
+				JSONObject item = new JSONObject((String) entry.getValue());
+				String id = item.getString("id");
+
+				if (!id.isEmpty() && entry.getKey().equals(tag(id))) {
+					items.put(new JSONArray().put(id).put(item.getLong("at"))
+							.put(item.optBoolean("sound", false)));
+				}
+			} catch (JSONException invalid) {
+				// 破損した一件を飛ばし、残りの予約を返す。
+			}
+		}
+
+		return items.toString();
 	}
 
 	/** 予約と表示済みの通知を消す。 */
@@ -210,7 +245,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
 
 			scheduled(context).edit().remove(tag).apply();
 			show(context, item.getString("id"), item.getString("title"), item.getString("body"),
-					item.getString("link"), item.getInt("badge"));
+					item.getString("link"), item.getInt("badge"), item.optBoolean("sound", false));
 		} catch (JSONException error) {
 			scheduled(context).edit().remove(tag).apply();
 		} catch (SecurityException error) {

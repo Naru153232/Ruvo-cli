@@ -15,9 +15,20 @@ use crate::platform::{Platform, host_platform};
 mod migration;
 pub(crate) use migration::{migrate, migrate_at_start};
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct IosPackage {
+	pub widget_bundle_id: Option<String>,
+	pub resources: Vec<String>,
+	pub shared_user_defaults: bool,
+	pub app_attest: bool,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Config {
+	#[serde(skip)]
+	pub ios: IosPackage,
 	pub name: String,
 	pub version: String,
 	pub app_id: Option<String>,
@@ -127,12 +138,21 @@ pub struct Build {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Widget {
+	/// WidgetKit でサイズをまとめる識別子。
+	pub kind: Option<String>,
 	/// アプリのコードで指定する名前。
 	pub name: String,
 	/// OS の追加画面で利用者に見せる名前。
 	pub title: String,
 	#[serde(default)]
 	pub size: WidgetSize,
+}
+
+impl Widget {
+	/// 指定のない場合は従来の登録名を保つ。
+	pub fn kind(&self) -> &str {
+		self.kind.as_deref().unwrap_or(&self.name)
+	}
 }
 
 /// 置いたときの最初の大きさ。
@@ -205,7 +225,7 @@ pub struct IosSigning {
 	/// キーチェーンにある証明書の名前。
 	pub identity: Option<String>,
 	pub provisioning_profile: Option<String>,
-	/// ウィジェットとライブアクティビティの拡張機能 (`<appId>.widgets`) 向け。
+	/// ウィジェットとライブアクティビティの拡張機能向け。
 	pub widget_provisioning_profile: Option<String>,
 	/// 自動署名で使う Apple Developer のアカウントのメールアドレス。
 	pub apple_id: Option<String>,
@@ -300,6 +320,7 @@ impl Default for Config {
 			allow_http: false,
 			remote_images: None,
 			widgets: Vec::new(),
+			ios: Default::default(),
 			info_plist: serde_json::Map::new(),
 			dependencies: Dependencies::default(),
 			development: Development::default(),
@@ -363,7 +384,47 @@ impl Config {
 
 	/// 使わない対象の欄の誤りも見逃さないよう、すべて調べてから指定の対象を返す。
 	fn parse_for(source: &str, platform: Option<Platform>) -> Result<Self> {
-		let value = parse_config(source)?;
+		Self::parse_mode(source, platform, false)
+	}
+
+	/// 実機への開発用インストールと配布ビルドを署名の解決前に区別する。
+	pub fn load_build(root: &Path, platform: Platform, release: bool) -> Result<Self> {
+		if !release || platform != Platform::Ios {
+			return Self::load_for(root, Some(platform));
+		}
+		let Some(source) = Self::read_source(root)? else {
+			return Ok(Self::default());
+		};
+		Self::parse_mode(&source, Some(platform), true)
+			.context("Check ios.release in ruvo.config.ts")
+	}
+
+	/// 配布設定を通常の iOS 設定に重ねてから共通設定と合わせる。
+	fn ios_release(mut value: Value, overrides: &Value) -> Result<Self> {
+		let ios = value
+			.get_mut("ios")
+			.and_then(Value::as_object_mut)
+			.context("ios must be an object")?;
+		for (key, item) in overrides
+			.as_object()
+			.context("ios.release must be an object")?
+		{
+			if matches!(key.as_str(), "infoPlist" | "signing" | "permissions") {
+				extend(object(ios, key)?, item.clone(), key)?;
+			} else {
+				ios.insert(key.clone(), item.clone());
+			}
+		}
+		Self::merged(value, Some(Platform::Ios))
+	}
+
+	/// 両方の設定を検査し、選択した設定だけをビルドに渡す。
+	fn parse_mode(source: &str, platform: Option<Platform>, release: bool) -> Result<Self> {
+		let mut value = parse_config(source)?;
+		let overrides = value
+			.get_mut("ios")
+			.and_then(Value::as_object_mut)
+			.and_then(|ios| ios.remove("release"));
 		let base = Self::merged(value.clone(), None)?;
 
 		// ID は対象の欄だけに書けるので、共通の値には求めない。
@@ -371,7 +432,7 @@ impl Config {
 		let mut selected = None;
 
 		for (target, section) in SECTIONS {
-			let config = Self::merged(value.clone(), Some(target))?;
+			let mut config = Self::merged(value.clone(), Some(target))?;
 
 			// リンクと位置情報の登録に ID が要るのは有効な Apple・Android の配布先。
 			let require_id = matches!(target, Platform::Ios | Platform::Macos | Platform::Android)
@@ -383,9 +444,19 @@ impl Config {
 				.validate(require_id)
 				.with_context(|| format!("Check the settings for {section}"))?;
 
+			if target == Platform::Ios
+				&& let Some(settings) = &overrides
+			{
+				let distribution =
+					Self::ios_release(value.clone(), settings).context("Check ios.release")?;
+				distribution
+					.validate(require_id)
+					.context("Check ios.release")?;
+				if release {
+					config = distribution;
+				}
+			}
 			if platform == Some(target) {
-				let mut config = config;
-
 				config.allow_apple_http(target);
 				selected = Some(config);
 			}
@@ -397,10 +468,10 @@ impl Config {
 	/// iOS と macOS は http を既定で止めるので、許すことを Info.plist に書く。
 	fn allow_apple_http(&mut self, platform: Platform) {
 		if self.allow_http && matches!(platform, Platform::Ios | Platform::Macos) {
-			self.info_plist.insert(
-				"NSAppTransportSecurity".to_owned(),
-				serde_json::json!({ "NSAllowsArbitraryLoads": true }),
-			);
+			self.info_plist
+				.entry("NSAppTransportSecurity")
+				.or_insert_with(|| serde_json::json!({}))["NSAllowsArbitraryLoads"] =
+				Value::Bool(true);
 		}
 	}
 
@@ -419,6 +490,7 @@ impl Config {
 		}
 
 		let mut uses_permissions = Vec::new();
+		let mut ios = Map::new();
 		let mut web = Map::new();
 		let mut orientation = None;
 		let mut meta_data = std::collections::BTreeMap::new();
@@ -446,6 +518,11 @@ impl Config {
 						extend(messages, item, "permissions")?;
 					}
 					"infoPlist" if apple => extend(object(root, "infoPlist")?, item, "infoPlist")?,
+					"widgetBundleId" | "resources" | "sharedUserDefaults" | "appAttest"
+						if name == "ios" =>
+					{
+						ios.insert(key, item);
+					}
 					"usesPermissions" if name == "android" => {
 						uses_permissions = serde_json::from_value(item)?;
 					}
@@ -486,6 +563,7 @@ impl Config {
 		config.uses_permissions = uses_permissions;
 		config.orientation = orientation;
 		config.meta_data = meta_data;
+		config.ios = serde_json::from_value(Value::Object(ios))?;
 		config.web = serde_json::from_value(Value::Object(web))?;
 		Ok(config)
 	}
@@ -618,6 +696,21 @@ impl Config {
 		}
 
 		check_dependencies(&config.dependencies)?;
+		if let Some(id) = &config.ios.widget_bundle_id {
+			let parent = config
+				.app_id
+				.as_deref()
+				.context("ios.widgetBundleId requires appId")?;
+			ensure!(
+				id.len() <= 255
+					&& id
+						.strip_prefix(parent)
+						.and_then(|s| s.strip_prefix('.'))
+						.is_some_and(|suffix| suffix.split('.').all(|part| !part.is_empty()
+							&& part.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'))),
+				"ios.widgetBundleId must be a full extension identifier starting with {parent}."
+			);
+		}
 		check_widgets(&config.widgets)?;
 		check_info_plist(&config.info_plist)?;
 
@@ -637,6 +730,7 @@ impl Config {
 
 		widgets.extend(defined.iter().map(|widget| Widget {
 			name: widget.name.clone(),
+			kind: widget.kind.clone(),
 			title: widget.title.clone(),
 			// 値は compiler が確かめている。
 			size: match widget.size.as_deref() {
@@ -759,6 +853,21 @@ fn check_widgets(widgets: &[Widget]) -> Result<()> {
 			!widgets[..index].iter().any(|other| other.name == *name),
 			"Duplicate widgets name: {name}"
 		);
+		let kind = widget.kind();
+		ensure!(
+			valid_text(kind, 255) && !kind.contains(['\u{fffe}', '\u{ffff}']),
+			"Widget kind must be 1 to 255 characters without surrounding spaces or control characters"
+		);
+		for other in widgets[..index].iter().filter(|other| other.kind() == kind) {
+			ensure!(
+				other.title == widget.title,
+				"Widgets of kind {kind} must use the same title"
+			);
+			ensure!(
+				other.size != widget.size,
+				"Duplicate size for widget kind {kind}"
+			);
+		}
 		ensure!(
 			valid_title(&widget.title),
 			"widgets title must be 1 to 60 characters, without surrounding spaces or control characters"
@@ -793,31 +902,73 @@ fn check_dependencies(list: &Dependencies) -> Result<()> {
 	Ok(())
 }
 
-/// Ruvo が決める項目と、書き方の分からない値は受け付けない。
-fn check_info_plist(values: &serde_json::Map<String, serde_json::Value>) -> Result<()> {
-	use serde_json::Value;
+/// plist に変換できる文字列、数値、真偽値、配列、辞書だけを許す。
+fn plist_value(value: &Value) -> bool {
+	let text = |s: &str| {
+		!s.trim().is_empty()
+			&& s.chars()
+				.all(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'))
+	};
+	match value {
+		Value::String(s) => text(s),
+		Value::Bool(_) | Value::Number(_) => true,
+		Value::Array(items) => !items.is_empty() && items.iter().all(plist_value),
+		Value::Object(items) => items
+			.iter()
+			.all(|(key, item)| text(key) && plist_value(item)),
+		Value::Null => false,
+	}
+}
 
+/// Ruvo が決める項目と、書き方の分からない値は受け付けない。
+fn check_info_plist(values: &Map<String, Value>) -> Result<()> {
 	for (key, value) in values {
 		ensure!(
 			!key.is_empty()
 				&& key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'~')
-				&& !key.starts_with("CFBundle"),
+				&& (!key.starts_with("CFBundle") || key == "CFBundleURLTypes"),
 			"{key} cannot be set in infoPlist. Use entries such as NSCameraUsageDescription"
 		);
-		let text = |value: &Value| value.as_str().is_some_and(|text| !text.trim().is_empty());
-		let valid = match value {
-			Value::Bool(_) => true,
-			Value::Array(items) => !items.is_empty() && items.iter().all(text),
-			other => text(other),
-		};
-
-		ensure!(
-			valid,
-			"infoPlist {key} must be a string, a boolean or an array of strings"
-		);
+		ensure!(plist_value(value), "Invalid infoPlist value for {key}");
+		match key.as_str() {
+			"CFBundleURLTypes" => ensure!(
+				value
+					.as_array()
+					.is_some_and(|types| types.iter().all(|item| item["CFBundleURLSchemes"]
+						.as_array()
+						.is_some_and(|list| list
+							.iter()
+							.all(|s| s.as_str().is_some_and(crate::links::url_scheme))))),
+				"Invalid CFBundleURLTypes or CFBundleURLSchemes"
+			),
+			"UIDeviceFamily" => ensure!(
+				matches!(value.as_array().map(Vec::as_slice), Some([a]) if matches!(a.as_u64(), Some(1 | 2)))
+					|| *value == serde_json::json!([1, 2])
+					|| *value == serde_json::json!([2, 1]),
+				"UIDeviceFamily needs 1 (iPhone), 2 (iPad), or both"
+			),
+			"MinimumOSVersion" => ensure!(
+				value
+					.as_str()
+					.and_then(ios_version)
+					.is_some_and(|v| v >= (15, 0)),
+				"MinimumOSVersion must be at least 15.0 (major.minor)"
+			),
+			"NSAppTransportSecurity" => ensure!(
+				value.is_object(),
+				"NSAppTransportSecurity must be a dictionary"
+			),
+			_ => {}
+		}
 	}
-
 	Ok(())
+}
+
+/// コンパイラの対象に使える iOS の主版と副版を数値で比べる。
+pub fn ios_version(text: &str) -> Option<(u16, u8)> {
+	let (major, minor) = text.split_once('.')?;
+	let version = (major.parse().ok()?, minor.parse().ok()?);
+	(text == format!("{}.{}", version.0, version.1)).then_some(version)
 }
 
 /// アプリ識別子は Apple と Android に共通の英数字と区切りに限定する。
@@ -902,6 +1053,7 @@ mod tests {
 	fn widgets_from_config_and_source() {
 		let define = |name: &str, size: Option<&str>| ruvo_compiler::WidgetDefinition {
 			name: name.into(),
+			kind: None,
 			title: "今日".into(),
 			size: size.map(str::to_string),
 		};

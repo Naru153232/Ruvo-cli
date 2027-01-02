@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · [Русский](ru.md) · [Italiano](it.md) · [हिन्दी](hi.md) · **Bahasa Indonesia** · [Tiếng Việt](vi.md) · [ไทย](th.md) · [Türkçe](tr.md) · [العربية](ar.md)
 
-Gunakan Ruvo CLI untuk membuat, memeriksa, menjalankan, dan membangun aplikasi dengan TypeScript, TSX, dan CSS. Repositori ini memuat kode sumber versi **0.1.28** yang diterbitkan di npm.
+Gunakan Ruvo CLI untuk membuat, memeriksa, menjalankan, dan membangun aplikasi dengan TypeScript, TSX, dan CSS. Repositori ini memuat kode sumber versi **0.1.29** yang diterbitkan di npm.
 
 ## Membuat aplikasi
 
@@ -11,7 +11,7 @@ Gunakan Ruvo CLI untuk membuat, memeriksa, menjalankan, dan membangun aplikasi d
 - Aplikasi iOS dan macOS memerlukan Mac dengan Xcode. Aplikasi Linux dan Windows memerlukan OS masing-masing.
 
 ```sh
-npm install -g @ruvodev/cli@0.1.28
+npm install -g @ruvodev/cli@0.1.29
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ Ubah dan simpan `src/App.tsx` untuk melihat hasilnya. Atur `RUVO_NO_UPDATE=1` un
 
 ## Kode sumber
 
-- [cli/](../../cli/) — Peluncur Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.28)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.28)
+- [cli/](../../cli/) — Peluncur Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.29)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.29)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — Perintah CLI dan templat aplikasi
 
 ## Membangun CLI

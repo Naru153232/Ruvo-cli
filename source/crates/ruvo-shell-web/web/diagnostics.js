@@ -1,5 +1,5 @@
 /**
- * 画面全体に、開発者向けの診断を「閉じる」「再読み込み」のボタンと一緒に表示する。
+ * 画面全体に、開発者向けの診断を「コピー」「閉じる」「再読み込み」のボタンと一緒に表示する。
  */
 
 const element = /** @type {HTMLElement} */ (document.getElementById("ruvo-diagnostics"));
@@ -22,6 +22,23 @@ function button(label, action) {
 }
 
 /**
+ * 診断の全文をクリップボードに写し、結果をボタンの文字で知らせる。
+ * 書けない環境では文を選択し、OS の操作で写せるようにする。
+ *
+ * @param {HTMLElement} text 診断の文
+ * @param {HTMLButtonElement} pressed 押したボタン
+ */
+async function copy(text, pressed) {
+	try {
+		await navigator.clipboard.writeText(text.textContent ?? "");
+		pressed.textContent = japanese ? "コピーしました" : "Copied";
+	} catch {
+		getSelection()?.selectAllChildren(text);
+		pressed.textContent = japanese ? "選択しました" : "Selected";
+	}
+}
+
+/**
  * 診断を表示する。null を渡すと消す。
  *
  * @param {string | null} message 表示する文。HTML としては解釈しない
@@ -38,7 +55,11 @@ export function showDiagnostic(message) {
 	const actions = document.createElement("div");
 
 	text.textContent = message;
+
+	const copier = button(japanese ? "コピー" : "Copy", () => copy(text, copier));
+
 	actions.append(
+		copier,
 		button(japanese ? "閉じる" : "Dismiss", () => showDiagnostic(null)),
 		button(japanese ? "再読み込み" : "Reload", () => location.reload()),
 	);

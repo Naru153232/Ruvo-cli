@@ -6,7 +6,7 @@ use crate::script::{Import, Script};
 use crate::ui::Analysis;
 use crate::{UiCounts, WidgetDefinition};
 
-const MAGIC: &str = "ruvo-compiler-cache 5";
+const MAGIC: &str = "ruvo-compiler-cache 6";
 
 /// 変換結果を決める入力。保存した値と完全に一致したときだけ再利用する。
 pub(super) struct Input<'a> {
@@ -104,6 +104,10 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 		field(&mut body, &widget.name);
 		field(&mut body, &widget.title);
 		field(&mut body, widget.size.as_deref().unwrap_or_default());
+		field(&mut body, if widget.kind.is_some() { "1" } else { "0" });
+		if let Some(kind) = &widget.kind {
+			field(&mut body, kind);
+		}
 	}
 
 	let head = format!("{MAGIC}\n{}\n{:016x}\n", input.version, checksum(&body));
@@ -263,8 +267,8 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 	let unsplit = reader.unsplit()?;
 	let count: usize = reader.field()?.parse().ok()?;
 
-	// 1 件は 3 項目で 9 バイト以上になる。
-	if count > reader.rest.len() / 9 {
+	// 1 件は 4 項目で 13 バイト以上になる。
+	if count > reader.rest.len() / 13 {
 		return None;
 	}
 
@@ -279,6 +283,11 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 			name,
 			title,
 			size: (!size.is_empty()).then(|| size.to_string()),
+			kind: if reader.flag()? {
+				Some(reader.field()?.to_string())
+			} else {
+				None
+			},
 		});
 	}
 
@@ -334,6 +343,7 @@ mod tests {
 			}],
 			widgets: vec![WidgetDefinition {
 				name: "today".to_string(),
+				kind: None,
 				title: "今日".to_string(),
 				size: None,
 			}],

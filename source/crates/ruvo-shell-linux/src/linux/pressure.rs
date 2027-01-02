@@ -117,7 +117,9 @@ mod tests {
 	#[test]
 	fn detects_low_available_memory() {
 		assert!(is_low_available("MemTotal: 1000 kB\nMemAvailable: 99 kB\n"));
-		assert!(!is_low_available("MemTotal: 1000 kB\nMemAvailable: 100 kB\n"));
+		assert!(!is_low_available(
+			"MemTotal: 1000 kB\nMemAvailable: 100 kB\n"
+		));
 		assert!(!is_low_available("MemTotal: 1000 kB\n"));
 	}
 }

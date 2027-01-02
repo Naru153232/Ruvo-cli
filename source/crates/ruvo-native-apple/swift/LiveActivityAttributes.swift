@@ -19,6 +19,20 @@ public struct RuvoActivityAttributes: ActivityAttributes {
 		public var symbol: String?
 		/// #rrggbb の色。
 		public var tint: String?
+		/// ロック画面と Dynamic Island のボタン。4 個まで。押せるのは iOS 17 以降。
+		public var actions: [Action]?
+		/// staleDate を過ぎたら、見出しと説明の代わりに出す文字。
+		public var staleTitle: String?
+		public var staleSubtitle: String?
+	}
+
+	/// ボタン 1 つ。
+	public struct Action: Codable, Hashable {
+		public var id: String
+		public var label: String
+		public var symbol: String?
+		public var tint: String?
+		public var selected: Bool?
 	}
 
 	/// アプリが付ける種類の名前。開始後は変えられない。

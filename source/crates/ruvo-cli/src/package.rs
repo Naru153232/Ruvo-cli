@@ -65,6 +65,14 @@ impl Request {
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
 		// 素材の指定の誤りは、時間のかかる処理の前に知らせる。
 		let branding = Branding::resolve(&root, &self.config, platform)?;
+		let widget_identifier = self
+			.config
+			.ios
+			.widget_bundle_id
+			.clone()
+			.unwrap_or_else(|| format!("{}.widgets", self.config.identifier(platform)));
+		let ios_resources =
+			crate::platform::ios_resources::Resources::resolve(&root, &self.config.ios.resources)?;
 		let desktop = DesktopSigning::resolve(platform, &self.config)?;
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;
@@ -94,8 +102,8 @@ impl Request {
 		{
 			ensure!(
 				widget_profile.is_some(),
-				"Widgets and Live Activities need a profile for {}.widgets in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile",
-				self.config.identifier(platform)
+				"Widgets and Live Activities need a profile for {} in RUVO_IOS_WIDGET_PROVISIONING_PROFILE or signing.ios.widgetProvisioningProfile",
+				widget_identifier
 			);
 		}
 		let driver = match (&self.release, self.device_abi) {
@@ -108,7 +116,14 @@ impl Request {
 			source,
 			toolchain,
 			driver.as_ref(),
-			Some((build.optimize, features)),
+			Some((
+				build.optimize,
+				features,
+				self.config
+					.info_plist
+					.get("MinimumOSVersion")
+					.and_then(|v| v.as_str()),
+			)),
 		)? {
 			Setup::Cached(path) | Setup::Built(path) => path,
 		};
@@ -163,6 +178,9 @@ impl Request {
 			orientation: self.config.orientation,
 			meta_data: &self.config.meta_data,
 			messages: &self.config.permissions.messages,
+			widget_identifier,
+			ios_resources,
+			ios: &self.config.ios,
 			widgets: if features.widgets { &widgets } else { &[] },
 			resources,
 			name: &self.config.name,
@@ -247,6 +265,9 @@ pub struct CompiledApp<'a> {
 	pub name: &'a str,
 	pub version: &'a str,
 	pub identifier: &'a str,
+	pub widget_identifier: String,
+	pub ios_resources: crate::platform::ios_resources::Resources,
+	pub ios: &'a crate::config::IosPackage,
 	/// 検査済みのリンクの接頭辞。
 	pub links: &'a [String],
 	pub js: String,
@@ -367,6 +388,9 @@ pub(crate) fn with_test_app<T>(name: &str, inspect: impl FnOnce(CompiledApp<'_>)
 		info_plist: &Default::default(),
 		allow_http: false,
 		messages: &Default::default(),
+		widget_identifier: "com.example.app.widgets".to_owned(),
+		ios_resources: Default::default(),
+		ios: &Default::default(),
 		widgets: &[],
 		uses_permissions: &[],
 		web: &Default::default(),

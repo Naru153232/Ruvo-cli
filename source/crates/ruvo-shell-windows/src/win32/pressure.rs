@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
 use ruvo_platform::MEMORY_WARNING_INTERVAL;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
+use windows::Win32::Foundation::{
+	CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM,
+};
 use windows::Win32::System::Memory::{
 	CreateMemoryResourceNotification, LowMemoryResourceNotification,
 };
@@ -76,7 +78,9 @@ pub fn watch(window: HWND) -> Option<Monitor> {
 	});
 	let worker = Arc::clone(&events);
 	let window = window.0 as isize;
-	let thread = thread::Builder::new().spawn(move || wait(&worker, window)).ok()?;
+	let thread = thread::Builder::new()
+		.spawn(move || wait(&worker, window))
+		.ok()?;
 
 	Some(Monitor {
 		events,

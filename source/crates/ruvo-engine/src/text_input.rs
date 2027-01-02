@@ -121,6 +121,16 @@ fn input_kind(element: &ElementData) -> TextInputKind {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// フォーカスを移し、アプリに伝える。
 	pub(crate) fn focus(&mut self, id: Option<NodeId>, by_keyboard: bool) {
+		self.change_focus(id, by_keyboard, false);
+	}
+
+	/// 子の面を閉じた後は親の編集状態を再開し、入力開始時の消去や全選択を繰り返さない。
+	pub(crate) fn resume_focus(&mut self, id: NodeId) {
+		self.change_focus(Some(id), false, true);
+	}
+
+	/// 入力先が変わったことを双方の要素に伝える。復帰時は元のスクロール位置を保つ。
+	fn change_focus(&mut self, id: Option<NodeId>, by_keyboard: bool, resume: bool) {
 		let old = self.tree.interaction.focus;
 
 		let was_visible = std::mem::replace(&mut self.tree.interaction.focus_visible, by_keyboard);
@@ -168,12 +178,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			id,
 			&[State::Focus, State::FocusVisible, State::FocusWithin],
 		);
-		self.input.reveal_focus = id.is_some();
-		self.input.reveal_caret = id.is_some();
+		self.input.reveal_focus = id.is_some() && !resume;
+		self.input.reveal_caret = id.is_some() && !resume;
 
 		self.input.caret.select_on_focus = None;
 
-		if let Some(id) = id {
+		if let Some(id) = id
+			&& !resume
+		{
 			self.prepare_input(id);
 		}
 

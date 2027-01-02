@@ -24,8 +24,10 @@ const MACOS_VERSION: &str = "13.0";
 const LIVE_ACTIVITY_VERSION: &str = "16.2";
 /// ウィジェットの表示側のソース。
 const SOURCES: [&str; 3] = ["Element.swift", "FlexLayout.swift", "WidgetViews.swift"];
-/// ライブアクティビティの表示。ruvo-native-apple の swift フォルダーにあり、型をアプリと共有する。
-const LIVE_SOURCES: [&str; 2] = ["LiveActivityAttributes.swift", "LiveActivityViews.swift"];
+/// ボタンの型と App Intent。ruvo-native-apple の swift フォルダーにあり、アプリと共有する。
+const ACTION_SOURCES: [&str; 2] = ["LiveActivityAttributes.swift", "Actions.swift"];
+/// ライブアクティビティの表示。
+const LIVE_SOURCES: [&str; 1] = ["LiveActivityViews.swift"];
 
 /// 変換先の SDK と対象。
 struct Target {
@@ -36,6 +38,9 @@ struct Target {
 /// 拡張機能を入れる相手の名前と、一覧に出すウィジェット。
 pub(super) struct Extension<'a> {
 	pub identifier: &'a str,
+	pub bundle_id: &'a str,
+	pub minimum: &'a str,
+	pub family: Option<&'a serde_json::Value>,
 	pub name: &'a str,
 	pub version: &'a str,
 	pub widgets: &'a [Widget],
@@ -55,6 +60,13 @@ pub(super) fn add(
 
 	let extension = Extension {
 		identifier: data.identifier,
+		bundle_id: &data.widget_identifier,
+		minimum: data
+			.info_plist
+			.get("MinimumOSVersion")
+			.and_then(|v| v.as_str())
+			.unwrap_or(IOS_VERSION),
+		family: data.info_plist.get("UIDeviceFamily"),
 		name: data.name,
 		version: data.version,
 		widgets: data.widgets,
@@ -66,10 +78,15 @@ pub(super) fn add(
 
 	let framework = device.then_some(data);
 
-	install(source, &extension, app, plist, macos, live, framework)
+	let actions = !macos && (live || data.native.widget_actions);
+
+	install(
+		source, &extension, app, plist, macos, live, actions, framework,
+	)
 }
 
 /// ライブラリと拡張機能を作る。実機向けなら `device` にアプリを渡す。
+#[allow(clippy::too_many_arguments)]
 pub(super) fn install(
 	source: &Path,
 	data: &Extension,
@@ -77,6 +94,7 @@ pub(super) fn install(
 	plist: &Path,
 	macos: bool,
 	live: bool,
+	actions: bool,
 	device: Option<&CompiledApp>,
 ) -> Result<()> {
 	let swift = source.join("crates/ruvo-widgets-apple/swift");
@@ -86,7 +104,8 @@ pub(super) fn install(
 	} else {
 		app.to_path_buf()
 	};
-	let target = target(macos, live, device.is_some());
+	let minimum = ios_version(live, data.minimum);
+	let target = target(macos, minimum, device.is_some());
 	// App Store は Frameworks の直下の dylib を受け付けないので、実機向けは framework にする。
 	let framework = contents.join("Frameworks/RuvoWidgets.framework");
 	let library = if device.is_some() {
@@ -101,7 +120,7 @@ pub(super) fn install(
 	if let Some(app) = device {
 		fs::write(
 			framework.join("Info.plist"),
-			super::apple_native::framework_info(app, "RuvoWidgets"),
+			super::apple_native::framework_info(app, "RuvoWidgets", minimum),
 		)?;
 		sign(&framework, None)?;
 	} else {
@@ -119,6 +138,7 @@ pub(super) fn install(
 		work.path(),
 		macos,
 		live,
+		actions,
 	)?;
 	let entitlements = macos.then(|| work.path().join("widgets.entitlements"));
 
@@ -127,6 +147,22 @@ pub(super) fn install(
 	}
 
 	sign(&appex, entitlements.as_deref())?;
+	// 本体の更新 API はデータ名を受け取る。WidgetKit への更新依頼だけ登録名に直す。
+	let kinds: std::collections::BTreeMap<_, _> = data
+		.widgets
+		.iter()
+		.filter_map(|w| w.kind.as_ref().map(|kind| (&w.name, kind)))
+		.collect();
+	if !kinds.is_empty() {
+		run(Command::new("plutil")
+			.args([
+				"-replace",
+				"RuvoWidgetKinds",
+				"-json",
+				&serde_json::to_string(&kinds)?,
+			])
+			.arg(plist))?;
+	}
 	let names: Vec<_> = data.widgets.iter().map(|widget| &widget.name).collect();
 	let names = serde_json::to_string(&names)?;
 
@@ -136,7 +172,7 @@ pub(super) fn install(
 }
 
 /// 確認用はこの Mac の CPU に合わせ、配布用の iOS は実機向けにする。
-fn target(macos: bool, live: bool, device: bool) -> Target {
+fn target(macos: bool, minimum: &str, device: bool) -> Target {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -151,22 +187,27 @@ fn target(macos: bool, live: bool, device: bool) -> Target {
 	} else if device {
 		Target {
 			sdk: "iphoneos",
-			triple: format!("arm64-apple-ios{}", ios_version(live)),
+			triple: format!("arm64-apple-ios{minimum}"),
 		}
 	} else {
 		Target {
 			sdk: "iphonesimulator",
-			triple: format!("{arch}-apple-ios{}-simulator", ios_version(live)),
+			triple: format!("{arch}-apple-ios{minimum}-simulator"),
 		}
 	}
 }
 
 /// 拡張機能の最低の iOS。ライブアクティビティを入れるときは上げる。
-fn ios_version(live: bool) -> &'static str {
-	if live {
+fn ios_version(live: bool, host: &str) -> &str {
+	let minimum = if live {
 		LIVE_ACTIVITY_VERSION
 	} else {
 		IOS_VERSION
+	};
+	if crate::config::ios_version(host) > crate::config::ios_version(minimum) {
+		host
+	} else {
+		minimum
 	}
 }
 
@@ -228,12 +269,38 @@ fn cached_swiftc(
 		key.file(file)?;
 	}
 
+	// ボタンを持つ拡張機能は、App Intent の一覧も一緒に作る。
+	let intents = options.contains(&"RUVO_ACTIONS");
+
 	reuse::reuse("swift-widgets", key, folder, |stage| {
-		run(swiftc(target)
+		let work = tempfile::tempdir()?;
+		let mut command = swiftc(target);
+
+		command
 			.args(options)
 			.arg("-o")
 			.arg(stage.join(name))
-			.args(files))
+			.args(files);
+
+		if intents {
+			command.args(super::apple_intents::options(work.path())?);
+		}
+
+		run(&mut command)?;
+
+		if intents {
+			super::apple_intents::extract(&super::apple_intents::Build {
+				work: work.path(),
+				sdk: target.sdk,
+				triple: &target.triple,
+				module: EXTENSION,
+				sources: files,
+				binary: &stage.join(name),
+				output: stage,
+			});
+		}
+
+		Ok(())
 	})
 }
 
@@ -248,6 +315,7 @@ fn build_extension(
 	work: &Path,
 	macos: bool,
 	live: bool,
+	actions: bool,
 ) -> Result<()> {
 	let (contents, bin) = if macos {
 		(appex.join("Contents"), appex.join("Contents/MacOS"))
@@ -268,6 +336,11 @@ fn build_extension(
 
 	files.extend(SOURCES.iter().map(|name| swift.join(name)));
 
+	if actions {
+		options.extend(["-D", "RUVO_ACTIONS"]);
+		files.extend(ACTION_SOURCES.iter().map(|name| native.join(name)));
+	}
+
 	if live {
 		files.extend(LIVE_SOURCES.iter().map(|name| native.join(name)));
 	}
@@ -283,20 +356,32 @@ fn entry_source(widgets: &[Widget], application: &str, live: bool) -> String {
 	let mut items = Vec::new();
 	let mut types = String::new();
 
-	for (index, widget) in widgets.iter().enumerate() {
+	// 最初に現れた順で種類を並べ、各種類にサイズとデータ名の組を渡す。
+	let mut groups: Vec<(&str, &str, Vec<String>)> = Vec::new();
+	let mut indices = std::collections::BTreeMap::new();
+	for widget in widgets {
 		let family = match widget.size {
 			WidgetSize::Small => "systemSmall",
 			WidgetSize::Medium => "systemMedium",
 			WidgetSize::Large => "systemLarge",
 		};
-		let (name, title) = (literal(&widget.name), literal(&widget.title));
+		let index = *indices.entry(widget.kind()).or_insert_with(|| {
+			groups.push((widget.kind(), &widget.title, Vec::new()));
+			groups.len() - 1
+		});
+		groups[index]
+			.2
+			.push(format!("(.{family}, {})", literal(&widget.name)));
+	}
 
+	for (index, (kind, title, variants)) in groups.into_iter().enumerate() {
+		let (kind, title, variants) = (literal(kind), literal(title), variants.join(", "));
 		items.push(format!("Widget{index}()"));
 		types.push_str(&format!(
 			"\nstruct Widget{index}: Widget {{\n\
 			 \tvar body: some WidgetConfiguration {{\n\
 			 \t\tmakeWidget(\n\
-			 \t\t\t{name}, title: {title}, family: .{family}, application: {application})\n\
+			 \t\t\t{kind}, title: {title}, variants: [{variants}], application: {application})\n\
 			 \t}}\n}}\n"
 		));
 	}
@@ -354,11 +439,11 @@ fn plist_document(body: &str) -> String {
 	)
 }
 
-/// 拡張機能の Info.plist。識別子は、本体の識別子に `.widgets` を付ける。
+/// 拡張機能と共有データの所有元をそれぞれ明示する。
 fn info(data: &Extension, macos: bool, live: bool) -> String {
-	let identifier = format!("{}.widgets", data.identifier);
 	let values = [
-		("CFBundleIdentifier", identifier.as_str()),
+		("CFBundleIdentifier", data.bundle_id),
+		("RuvoHostBundleIdentifier", data.identifier),
 		("CFBundleExecutable", EXTENSION),
 		("CFBundleName", data.name),
 		("CFBundleDisplayName", data.name),
@@ -378,12 +463,23 @@ fn info(data: &Extension, macos: bool, live: bool) -> String {
 			 \t<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>\n"
 		));
 	} else {
+		let family = data
+			.family
+			.and_then(|v| v.as_array())
+			.map(|values| {
+				values
+					.iter()
+					.filter_map(|v| v.as_u64())
+					.map(|v| format!("<integer>{v}</integer>"))
+					.collect::<String>()
+			})
+			.unwrap_or_else(|| "<integer>1</integer><integer>2</integer>".to_owned());
 		body.push_str(&format!(
 			"\t<key>MinimumOSVersion</key><string>{}</string>\n\
 			 \t<key>CFBundleSupportedPlatforms</key>\
 			 <array><string>iPhoneSimulator</string></array>\n\
-			 \t<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>\n",
-			ios_version(live)
+			 \t<key>UIDeviceFamily</key><array>{family}</array>\n",
+			ios_version(live, data.minimum)
 		));
 	}
 
@@ -445,6 +541,7 @@ mod tests {
 			let widgets: Vec<_> = (0..count)
 				.map(|index| Widget {
 					name: format!("w-{index}"),
+					kind: None,
 					title: "今日".into(),
 					size: WidgetSize::Small,
 				})

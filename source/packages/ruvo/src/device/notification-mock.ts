@@ -2,10 +2,10 @@
 import { DeviceError, task } from "ruvo/operation";
 import type { DeviceTask } from "ruvo/operation";
 import {
-	permissionState, validateBadge, validateId, validateMessage, validateName,
+	permissionState, validateChanges, validateBadge, validateId, validateMessage, validateName,
 } from "ruvo/notification-data";
 import type {
-	NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
+	NotificationChanges, ScheduledNotification, NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
 	PermissionState,
 } from "ruvo/notification-data";
 
@@ -24,7 +24,7 @@ export type NotificationMock = {
 export function createNotificationMock(answer: PermissionState): NotificationMock {
 	let current: PermissionState = "prompt";
 	let badge = 0;
-	const posted: NotificationMessage[] = [];
+	const posted: (NotificationMessage & { sound?: boolean })[] = [];
 	const listeners = new Set<(press: NotificationPress) => void>();
 	const permissions: PermissionManager = {
 		/** 通知以外の権限は扱わない。 */
@@ -67,6 +67,32 @@ export function createNotificationMock(answer: PermissionState): NotificationMoc
 
 				posted.push(item);
 				badge = item.badge ?? badge;
+				finish();
+			});
+		},
+		/** 未来に予約した記録だけを読み出す。 */
+		getScheduled(): DeviceTask<readonly ScheduledNotification[]> {
+			return task((finish) => finish(posted.flatMap(({ id, at, sound }) =>
+				id && typeof at === "number" && at > Date.now() ? [{ id, at, sound: !!sound }] : [])));
+		},
+		/** 予約だけを削除し、同じ識別子の内容を更新する。 */
+		updateScheduled(changes: NotificationChanges): DeviceTask<void> {
+			return task<void>((finish) => {
+				const { remove, put } = validateChanges(changes);
+
+				if (put.length > 0 && current !== "granted") {
+					throw new DeviceError("denied");
+				}
+
+				const changed = new Set([...remove, ...put.map(({ item }) => item.id)]);
+				const remaining = posted.filter(({ id, at }) =>
+					!id || !changed.has(id) || typeof at !== "number" || at <= Date.now());
+
+				if (remaining.filter(({ at }) => Number(at) > Date.now()).length + put.length > 64) {
+					throw new DeviceError("too_large");
+				}
+
+				posted.splice(0, posted.length, ...remaining, ...put.map(({ item, sound }) => ({ ...item, sound })));
 				finish();
 			});
 		},

@@ -2,7 +2,7 @@
 //!
 //! 指定の証明書があれば、権限 (entitlements) はプロファイルに書かれたものをそのまま使う。
 //! なければアプリが使う機能から権限を作り、Xcode の自動署名で書き出す。
-//! 拡張機能は `<appId>.widgets` 向けの別のプロファイルで署名し、ウィジェットの表示データは、
+//! 拡張機能は 指定した ID 向けの別のプロファイルで署名し、ウィジェットの表示データは、
 //! 両方のプロファイルにある App Group で共有する。
 
 use std::fs;
@@ -17,8 +17,15 @@ use crate::package::{CompiledApp, escape};
 use crate::signing::{IosKeys, IosRelease};
 use crate::store::apple::{Account, export_options};
 
-/// 審査で申告を求められる API のうち、ホストが使うもの。ファイルの日時と起動からの時間。
-const PRIVACY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+/// 本体の利用理由に、明示された場合だけ App Group の UserDefaults を加える。
+fn privacy(shared: bool) -> String {
+	let reason = if shared {
+		"<string>1C8F.1</string>"
+	} else {
+		""
+	};
+	format!(
+		r#"<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyAccessedAPITypes</key>
@@ -33,12 +40,14 @@ const PRIVACY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 		</dict>
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
-			<key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array>
+			<key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string>{reason}</array>
 		</dict>
 	</array>
 </dict>
 </plist>
-"#;
+"#
+	)
+}
 
 /// 署名の前の、アプリと拡張機能の権限。
 struct Prepared {
@@ -61,11 +70,9 @@ pub(super) fn package(
 	let extension = !data.widgets.is_empty() || data.native.live_activities;
 	// 実機に直接入れる場合は、証明書とプロファイルを Xcode に用意してもらう。
 	let provisioned = match &release.signing {
-		IosKeys::Development(development) => Some(ios_provision::provision(
-			development,
-			data,
-			work.path(),
-		)?),
+		IosKeys::Development(development) => {
+			Some(ios_provision::provision(development, data, work.path())?)
+		}
 		_ => None,
 	};
 	// 識別子や権限の足りない指定は、組み立てる前に知らせる。
@@ -104,7 +111,10 @@ pub(super) fn package(
 	let plist = app.join("Info.plist");
 
 	device_settings(&plist, release.build_number)?;
-	fs::write(app.join("PrivacyInfo.xcprivacy"), PRIVACY)?;
+	fs::write(
+		app.join("PrivacyInfo.xcprivacy"),
+		privacy(data.ios.shared_user_defaults),
+	)?;
 	let appex = app.join("PlugIns/RuvoWidgets.appex");
 
 	if extension {
@@ -143,7 +153,10 @@ pub(super) fn package(
 				.as_ref()
 				.context("Xcode did not create a provisioning profile")?;
 
-			fs::copy(&provisioned.app.profile, app.join("embedded.mobileprovision"))?;
+			fs::copy(
+				&provisioned.app.profile,
+				app.join("embedded.mobileprovision"),
+			)?;
 
 			if let Some(widgets) = &provisioned.widgets {
 				fs::copy(&widgets.profile, appex.join("embedded.mobileprovision"))?;
@@ -234,13 +247,28 @@ fn from_profiles(
 		);
 	}
 
+	if data.ios.app_attest {
+		let environment = run(Command::new("/usr/libexec/PlistBuddy")
+			.args([
+				"-c",
+				"Print :com.apple.developer.devicecheck.appattest-environment",
+			])
+			.arg(&entitlements));
+		ensure!(
+			environment
+				.as_deref()
+				.is_ok_and(|value| value == "production"),
+			"The distribution profile for {} must allow App Attest in production",
+			data.identifier
+		);
+	}
 	let widget_entitlements = work.join("widgets.entitlements");
 	let mut group = None;
 
 	if !data.widgets.is_empty() || data.native.live_activities {
 		let profile = widget_profile.context("The extension profile is missing")?;
-		let identifier = format!("{}.widgets", data.identifier);
-		let shared = entitlements_from(profile, &identifier, work, &widget_entitlements)?;
+		let shared =
+			entitlements_from(profile, &data.widget_identifier, work, &widget_entitlements)?;
 
 		if !data.widgets.is_empty() {
 			group = Some(
@@ -306,11 +334,15 @@ fn from_features(data: &CompiledApp, account: &Account, work: &Path) -> Result<P
 		extra += "<key>aps-environment</key><string>production</string>";
 	}
 
+	if data.ios.app_attest {
+		extra += "<key>com.apple.developer.devicecheck.appattest-environment</key><string>production</string>";
+	}
+
 	let app = work.join("app.entitlements");
 	let widgets = work.join("widgets.entitlements");
 
 	write(&app, data.identifier, &extra)?;
-	write(&widgets, &format!("{}.widgets", data.identifier), "")?;
+	write(&widgets, &data.widget_identifier, "")?;
 
 	Ok(Prepared {
 		app,

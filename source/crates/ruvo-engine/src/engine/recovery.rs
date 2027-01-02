@@ -114,10 +114,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	///
 	/// JS が上限を超えて止まると、Engine は次の [`Event::Wake`](ruvo_platform::Event::Wake) で
 	/// これを呼び、アプリを最初から起動し直す。開発版では呼ばず、次の更新で復旧する。
-	pub fn set_restart_source(
-		&mut self,
-		load: impl Fn() -> Result<String, ScriptError> + 'static,
-	) {
+	pub fn set_restart_source(&mut self, load: impl Fn() -> Result<String, ScriptError> + 'static) {
 		self.recovery.source = Some(Box::new(load));
 	}
 

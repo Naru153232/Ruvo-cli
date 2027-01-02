@@ -3,6 +3,8 @@
 //! 画素はアルファを乗算済みの RGBA8 で、行の間に隙間はない。
 //! 範囲の外は、端の画素が続いているものとして扱う。
 
+mod shrink;
+
 use ruvo_platform::{Color, Filter};
 use vello_cpu::kurbo::Affine;
 
@@ -83,10 +85,9 @@ pub fn apply(pixels: &mut [u8], width: u16, height: u16, filter: &Filter, transf
 	}
 }
 
-/// ガウスぼかしの重みを返す。中央から両側へ `3σ` まで並べ、合計を1にする。
-fn kernel(sigma: f32) -> Vec<f32> {
-	// 極端な倍率でも、作業領域の余白より長い重みの列は作らない。
-	let radius = (3.0 * sigma).ceil().min(MAX_REACH as f32) as isize;
+/// ガウスぼかしの重みを返す。中央から両側へ `3σ` か `limit` まで並べ、合計を1にする。
+fn kernel(sigma: f32, limit: usize) -> Vec<f32> {
+	let radius = (3.0 * sigma).ceil().min(limit as f32) as isize;
 	let mut weights: Vec<f32> = (-radius..=radius)
 		.map(|step| {
 			let distance = step as f32;
@@ -109,14 +110,14 @@ fn kernel(sigma: f32) -> Vec<f32> {
 fn smear(
 	pixels: Vec<f32>,
 	(width, height): (usize, usize),
-	sigma: f32,
+	(sigma, limit): (f32, usize),
 	lean: Option<f32>,
 ) -> Vec<f32> {
 	if !sigma.is_finite() || sigma < 0.01 {
 		return pixels;
 	}
 
-	let weights = kernel(sigma);
+	let weights = kernel(sigma, limit);
 	let radius = (weights.len() / 2) as isize;
 	// 混ぜる画素までの距離と重み。画素の間を読むときは、両隣に分ける。
 	let steps: Vec<(isize, isize, f32)> = (weights.iter().zip(-radius..=radius))
@@ -165,22 +166,29 @@ fn smear(
 /// 要素の座標での標準偏差が σ の、ガウスぼかしをかける。
 ///
 /// 傾いただ円のぼかしも、傾いた線に沿ったぼかしと、残りの横のぼかしの2回で正確に求まる。
+/// 大きなぼかしは、向きごとに面を縮めてからかける。
 fn blur(pixels: &mut [u8], size: (usize, usize), sigma: f32, spread: Spread) {
 	let lean = match spread.down > 0.0 {
 		true => spread.both / spread.down,
 		false => 0.0,
 	};
-	let across = (spread.across - spread.both * lean).max(0.0).sqrt() as f32;
-	let down = spread.down.sqrt() as f32;
-	// 丸めの誤差だけの傾きでは、画素の間を読まない。
-	let lean = if lean.abs() < 1e-6 { 0.0 } else { lean as f32 };
-	let source = pixels.iter().map(|&value| f32::from(value)).collect();
-	let mixed = smear(source, size, sigma * across, None);
-	let mixed = smear(mixed, size, sigma * down, Some(lean));
+	let across = f64::from(sigma) * (spread.across - spread.both * lean).max(0.0).sqrt();
+	let down = f64::from(sigma) * spread.down.sqrt();
+	let factors = (shrink::factor(across), shrink::factor(down));
+	// 丸めの誤差だけの傾きでは、画素の間を読まない。傾きは縮めた面の画素で表し直す。
+	let lean = match lean.abs() < 1e-6 {
+		true => 0.0,
+		false => (lean * factors.1 as f64 / factors.0 as f64) as f32,
+	};
+	// 極端な倍率でも、作業領域の余白より遠くは混ぜない。
+	let limit = |factor: usize| (MAX_REACH as usize).div_ceil(factor);
+	let (source, small) = shrink::reduce(pixels, size, factors);
+	let sigma = shrink::remaining(across, factors.0);
+	let mixed = smear(source, small, (sigma, limit(factors.0)), None);
+	let sigma = shrink::remaining(down, factors.1);
+	let mixed = smear(mixed, small, (sigma, limit(factors.1)), Some(lean));
 
-	for (pixel, value) in pixels.iter_mut().zip(mixed) {
-		*pixel = value.round().clamp(0.0, 255.0) as u8;
-	}
+	shrink::enlarge(&mixed, small, pixels, size, factors);
 }
 
 /// 内容の形をぼかしてずらした影を、内容の下に重ねる。

@@ -1,5 +1,6 @@
 // ライブアクティビティの表示。widgets の拡張機能に入れる。
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -31,10 +32,63 @@ private struct Trailing: View {
 	}
 }
 
+/// ボタンの列。押せるのは iOS 17 以降で、それより前は出さない。
+@available(iOS 16.2, *)
+private struct ActionButtons: View {
+	let state: RuvoActivityAttributes.ContentState
+	let activityId: String
+	let name: String
+
+	var body: some View {
+		if #available(iOS 17.0, *), let actions = state.actions, !actions.isEmpty {
+			HStack(spacing: 8) {
+				ForEach(actions, id: \.id) { action in
+					let button = Button(intent: RuvoActivityActionIntent(
+						activityId: activityId, actionId: action.id, name: name,
+						select: !(action.selected ?? false))) {
+						VStack(spacing: 2) {
+							if let symbol = action.symbol {
+								Image(systemName: symbol)
+							}
+
+							Text(action.label).font(.caption).lineLimit(1)
+						}
+						.frame(maxWidth: .infinity)
+					}
+					.tint(ruvoTint(action.tint ?? state.tint))
+
+					if action.selected == true {
+						button.buttonStyle(.borderedProminent)
+					} else {
+						button.buttonStyle(.bordered)
+					}
+				}
+			}
+		}
+	}
+}
+
+/// staleDate を過ぎていれば、差し替えの文字を使う。
+@available(iOS 16.2, *)
+private func shown(
+	_ context: ActivityViewContext<RuvoActivityAttributes>
+) -> RuvoActivityAttributes.ContentState {
+	var state = context.state
+
+	if context.isStale {
+		state.title = state.staleTitle ?? state.title
+		state.subtitle = state.staleSubtitle ?? state.subtitle
+	}
+
+	return state
+}
+
 /// ロック画面と通知の一覧に出す表示。
 @available(iOS 16.2, *)
 private struct LockView: View {
 	let state: RuvoActivityAttributes.ContentState
+	let activityId: String
+	let name: String
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
@@ -58,6 +112,8 @@ private struct LockView: View {
 			if let progress = state.progress {
 				ProgressView(value: progress).tint(ruvoTint(state.tint))
 			}
+
+			ActionButtons(state: state, activityId: activityId, name: name)
 		}
 		.padding(16)
 	}
@@ -67,9 +123,9 @@ private struct LockView: View {
 struct RuvoLiveActivity: Widget {
 	var body: some WidgetConfiguration {
 		ActivityConfiguration(for: RuvoActivityAttributes.self) { context in
-			LockView(state: context.state)
+			LockView(state: shown(context), activityId: context.activityID, name: context.attributes.name)
 		} dynamicIsland: { context in
-			let state = context.state
+			let state = shown(context)
 
 			return DynamicIsland {
 				DynamicIslandExpandedRegion(.leading) {
@@ -92,6 +148,8 @@ struct RuvoLiveActivity: Widget {
 						if let progress = state.progress {
 							ProgressView(value: progress).tint(ruvoTint(state.tint))
 						}
+
+						ActionButtons(state: state, activityId: context.activityID, name: context.attributes.name)
 					}
 				}
 			} compactLeading: {

@@ -594,7 +594,9 @@ impl HostView {
 		if let Some(screen) = screen {
 			let camera = screen.camera;
 
-			screen.queue.exec_async(move || callback(move || camera.stop()));
+			screen
+				.queue
+				.exec_async(move || callback(move || camera.stop()));
 
 			if let Some(window) = self.window() {
 				window.endSheet(&screen.sheet);

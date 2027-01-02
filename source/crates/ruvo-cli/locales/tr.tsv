@@ -80,6 +80,8 @@ Cannot restart {}: {}\nIt will start again the next time native code is saved	{}
 Connected: {}	Bağlandı: {}
 Disconnected: {}	Bağlantı kesildi: {}
 The app exited	Uygulama kapandı
+Open the app again to reconnect (Ctrl+C to quit)	Yeniden bağlanmak için uygulamayı tekrar açın (çıkmak için Ctrl+C)
+The app was opened again. Recompiling	Uygulama tekrar açıldı. Yeniden derleniyor
 Transform error {}:\n{}	Dönüştürme hatası {}:\n{}
 Warning: {}	Uyarı: {}
 Error ({}) {} {}{}	Hata ({}) {} {}{}

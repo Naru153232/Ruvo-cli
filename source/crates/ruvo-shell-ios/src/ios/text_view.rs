@@ -45,6 +45,9 @@ pub struct Ivars {
 	/// UIKit 側の受け取り手。UIKit が所有するので弱参照で持つ。
 	pub delegate: RefCell<Weak<ProtocolObject<dyn UITextInputDelegate>>>,
 	pub status: RefCell<Option<Retained<UILabel>>>,
+	/// 開発版の、画面がない間の案内。
+	#[cfg(feature = "development")]
+	pub welcome: RefCell<Option<super::welcome::Welcome>>,
 	/// 長押しメニューの受け手。UIKit は弱参照で持つので、ここで残す。
 	menu: OnceCell<Retained<super::context_menu::MenuDelegate>>,
 	tokenizer: OnceCell<Retained<UITextInputStringTokenizer>>,
@@ -448,6 +451,8 @@ impl TextView {
 			enter_used: Cell::new(false),
 			delegate: RefCell::default(),
 			status: RefCell::new(None),
+			#[cfg(feature = "development")]
+			welcome: RefCell::new(None),
 			accessibility: RefCell::default(),
 			menu: OnceCell::new(),
 			tokenizer: OnceCell::new(),

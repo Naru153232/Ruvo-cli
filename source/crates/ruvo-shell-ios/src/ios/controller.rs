@@ -41,6 +41,12 @@ use super::text_view::TextView;
 pub struct Ivars {
 	/// 画面の大きさが決まるまでは空。
 	pub events: ruvo_host_apple::Events<RootController, Host>,
+	/// OS の起動画面から最初の描画まで表示する、入力を受けない子画面。
+	#[cfg(not(feature = "development"))]
+	pub(super) launch: RefCell<Option<Retained<UIViewController>>>,
+	/// 起動画面を Core Animation に渡したことを一度だけ受け取る。
+	#[cfg(not(feature = "development"))]
+	pub(super) launch_update: RefCell<Option<Retained<objc2_ui_kit::UIUpdateLink>>>,
 	/// 描画面の上で動かすレイヤー。Engine を借りていないときだけ取り付ける。
 	pub(super) moving: RefCell<Option<super::moving::Moving>>,
 	#[cfg(feature = "development")]
@@ -60,8 +66,8 @@ pub struct Ivars {
 	pub(super) back: OnceCell<super::back::Back>,
 	/// OS のアニメーションで進めている画面の移り変わり。
 	pub(super) transition: RefCell<Option<super::transition::Transition>>,
-	/// OS のシートで見せている `BottomSheet`。
-	pub(super) sheet: RefCell<Option<super::sheet::Sheet>>,
+	/// 下から順に保持する標準シート。最後の一枚だけが描画面を所有する。
+	pub(super) sheets: RefCell<Vec<super::sheet::Sheet>>,
 	/// 受け付けた撮影。許可待ちの間か、OS の画面が開いている間だけ持つ。
 	#[cfg(feature = "camera")]
 	pub capture: RefCell<Option<super::camera::Capture>>,
@@ -82,6 +88,8 @@ pub struct Ivars {
 	pub typing: Cell<bool>,
 	/// 開いている警告、操作の一覧、メニュー。
 	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
+	/// 選択を伝え終え、閉じる動きの間だけ残している一時ボタン。
+	pub(super) retiring: RefCell<Vec<Retained<super::menu::MenuButton>>>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -114,6 +122,8 @@ ruvo_host_apple::guarded_class!(
 			);
 			container.addSubview(canvas);
 			self.setView(Some(&container));
+			#[cfg(not(feature = "development"))]
+			self.show_launch(&container);
 			self.watch_indirect_input();
 			self.watch_control_drags();
 			self.observe_notifications();
@@ -229,7 +239,15 @@ ruvo_host_apple::guarded_class!(
 
 		/// 画面更新に合わせて1回描く。続きが必要なら、Engine の依頼で再び動き出す。
 		#[unsafe(method(tick:))]
-		fn tick(&self, _link: &CADisplayLink) {
+		fn tick(&self, link: &CADisplayLink) {
+			if super::trace::enabled() {
+				super::trace::log(format_args!(
+					"tick at={:.6} target={:.6}",
+					link.timestamp(),
+					link.targetTimestamp()
+				));
+			}
+
 			self.ivars().events.draw(self, Self::draw);
 		}
 
@@ -404,6 +422,10 @@ impl RootController {
 	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
 		let this = Self::alloc(mtm).set_ivars(Ivars {
 			events: Default::default(),
+			#[cfg(not(feature = "development"))]
+			launch: RefCell::default(),
+			#[cfg(not(feature = "development"))]
+			launch_update: RefCell::default(),
 			moving: RefCell::default(),
 			#[cfg(feature = "development")]
 			link: RefCell::new(None),
@@ -417,7 +439,7 @@ impl RootController {
 			pointers: RefCell::default(),
 			back: OnceCell::new(),
 			transition: RefCell::default(),
-			sheet: RefCell::default(),
+			sheets: RefCell::default(),
 			#[cfg(feature = "camera")]
 			capture: RefCell::new(None),
 			#[cfg(feature = "share")]
@@ -430,6 +452,7 @@ impl RootController {
 			control_drag: Default::default(),
 			typing: Cell::new(false),
 			dialog: RefCell::new(None),
+			retiring: RefCell::default(),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),
@@ -557,6 +580,9 @@ impl RootController {
 		let link = self.ivars().link.borrow().clone();
 
 		if state == Lifecycle::Background {
+			// 背面に移ると画面更新が止まる。起動途中ならその通知を待たずに続ける。
+			#[cfg(not(feature = "development"))]
+			self.start_after_launch();
 			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.pause();
@@ -591,6 +617,10 @@ impl RootController {
 	/// 先に届いた入力と表示の反映を終えてから、タイマーと画面を解放する。
 	fn stop(&self) {
 		self.ivars().closed.set(true);
+		#[cfg(not(feature = "development"))]
+		if let Some(update) = self.ivars().launch_update.take() {
+			update.setEnabled(false);
+		}
 
 		#[cfg(feature = "camera")]
 		self.abandon_camera();

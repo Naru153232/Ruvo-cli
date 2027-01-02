@@ -328,6 +328,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		hit(&self.tree, point).is_some_and(|target| self.holds_scroll(target, travel))
 	}
 
+	/// 画面の位置を含むスクロールする要素のどれかが、先頭から離れているか。OS のシートを持つホストが使う。
+	///
+	/// 内側の一覧も調べる。指の下にない要素のスクロールは数えない。
+	pub fn scrolled_at(&self, point: Point) -> bool {
+		hit(&self.tree, point).is_some_and(|target| {
+			scrollers(&self.tree, target).any(|id| self.tree.nodes[&id].layout.scroll.y > 0.5)
+		})
+	}
+
 	/// ドラッグで動かす要素と向きを返す。動かせるものがなければ `None`。
 	///
 	/// 押した要素ではなく、スクロールする要素を返す。長い一覧では、動かしている間に押した行が消える。

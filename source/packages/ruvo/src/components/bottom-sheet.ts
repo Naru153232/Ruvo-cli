@@ -14,6 +14,7 @@ import type {
 import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderGestureState } from "ruvo/pan-responder";
 import { styleText } from "ruvo/props";
+import { runtime, trace } from "ruvo/runtime";
 import { useEffect, useRef, useState } from "ruvo/state";
 import { EXIT_LIMIT, SYSTEM_CLOSING, useExit, useExitContent } from "ruvo/timer";
 
@@ -101,6 +102,9 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 	events.current = { onShow, onDismiss };
 
+	/** このシートを閉じたメニューの選択の番号。後の選択と混ぜない。 */
+	const closedBy = useRef<number | undefined>(undefined);
+
 	useEffect(() => {
 		if (!shown) {
 			return;
@@ -108,7 +112,11 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 		events.current.onShow?.();
 
-		return () => events.current.onDismiss?.();
+		return () => {
+			trace(closedBy.current, "sheet onDismiss");
+			closedBy.current = undefined;
+			events.current.onDismiss?.();
+		};
 	}, [shown]);
 
 	const [index, setIndex] = useState(initialDetent);
@@ -132,6 +140,10 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	const lowest = Math.min(...heights);
 
 	useEffect(() => {
+		// 副作用は commit の後に動くので、閉じる指定を Engine に渡し終えた時点になる。
+		closedBy.current = !visible && shown ? runtime.traced : undefined;
+		trace(closedBy.current, "sheet visible=false committed");
+
 		if (visible) {
 			setIndex(initialDetent);
 			setHeld(null);
@@ -240,8 +252,12 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 		return jsx("view", {
 			class: "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-system",
+			// 自動の高さが未確定の間は配置だけを行い、開く前の写しに中身を混ぜない。
+			"data-sheet-measuring": lowest === 0 ? "true" : undefined,
 			ruvoBack: closing ? undefined : true,
-			"data-ruvo-modal": closing ? undefined : true,
+			// UIKit の退場中に親へ入力が移らないよう、取り外すまで最前面の範囲を保つ。
+			"data-ruvo-modal": true,
+			"data-native-sheet": "true",
 			onPress: (event: ClickEvent) => event.stopPropagation(),
 			onKeyDown: (event: KeyEvent) => {
 				if (event.key === "Escape" || event.key === "GoBack") {
@@ -256,10 +272,11 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 			children: jsx("view", {
 				role: "dialog",
 				...rest,
+				// OS には面そのものの枠を渡す。小さな測定用の要素は置かない。
+				...marker.props,
 				class: ["ruvo-bottom-sheet", className ?? given].filter(Boolean).join(" "),
 				style: [styleText(size), styleText(style)].filter(Boolean).join("; "),
 				children: [
-					jsx("view", { class: "ruvo-bottom-sheet-marker", ...marker.props }),
 					jsx("view", {
 						class: "ruvo-bottom-sheet-body",
 						onScroll: (event: ScrollEvent) => setScrolled(event.top > 0),

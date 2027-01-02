@@ -10,6 +10,7 @@ import type {
 import { withoutTabScroll } from "ruvo/layout";
 import { anchorBounds, GAP, useAnchor } from "ruvo/menu-layout";
 import type { AnchorViewport } from "ruvo/menu-layout";
+import { hasDialog, openDialog } from "ruvo/native-dialog";
 import { modalEvents } from "ruvo/modal-events";
 import { useLayoutEffect, useRef, useState } from "ruvo/state";
 import { clock, useDismiss, useExitContent, useExitValue } from "ruvo/timer";
@@ -17,7 +18,28 @@ import { clock, useDismiss, useExitContent, useExitValue } from "ruvo/timer";
 type ViewProps = ElementProps["view"];
 type Box = { x: number; y: number; width: number; height: number };
 
+/** 連続した整数の範囲と、数値の前後の文字。 */
+export type PopoverWheelColumn = {
+	min: number;
+	max: number;
+	value: number;
+	prefix?: string;
+	suffix?: string;
+};
+
+/** OS の吹き出しに載せる 1〜8 列の輪。 */
+export type PopoverWheels = {
+	columns: readonly PopoverWheelColumn[];
+	width?: number;
+	rowHeight?: number;
+	padding?: number;
+	/** 外側を押して閉じたとき、値が変わっていれば列の順でまとめて受け取る。 */
+	onCommit?: (values: number[]) => void;
+};
+
 export type PopoverProps = ViewProps & {
+	/** 対応端末では OS の輪を使い、ほかの端末だけで content を表示する。 */
+	nativeWheels?: PopoverWheels;
 	visible: boolean;
 	/** 外側を押すか、Escape か戻る操作をすると呼ぶ。閉じるのはアプリが行う。 */
 	onClose?: () => void;
@@ -160,26 +182,70 @@ function pointer(
 /** 要素のそばに、好きな中身の面を出す。 */
 export const Popover: Component<PopoverProps> = (props) => {
 	const {
-		visible, onClose, onDismiss, content, placement, arrow = true,
+		visible, onClose, onDismiss, content, nativeWheels, placement, arrow = true,
 		glass = Platform.os === "ios", panelClass, children, ...rest
 	} = props;
 	const variant = glass === true ? "regular" : glass || undefined;
 	const { attach, measure, cancel } = useAnchor(rest.ref);
 	const [box, setBox] = useState<Box | null>(null);
 	const viewport = useViewport();
+	const system = !!nativeWheels && hasDialog("popover");
+	const latest = useRef(props);
+
+	latest.current = props;
 
 	useLayoutEffect(() => {
-		if (visible) {
-			measure((x, y, width, height) => setBox({ x, y, width, height }));
-		} else {
-			setBox(null);
+		if (!visible || !system || !nativeWheels) {
+			return;
 		}
-		return cancel;
-	}, [visible, viewport, measure, cancel]);
 
-	const [at, exit] = useExitValue(visible ? box : null, CLOSING);
-	const closing = !visible;
-	const body = useExitContent(visible, at !== null, content);
+		// 開いた瞬間の範囲と値だけを固定する。測定待ちの更新でも、表示中の再描画でも開き直さない。
+		const { width = 280, rowHeight = 40, padding = 12 } = nativeWheels;
+		const columns = nativeWheels.columns.map(({ min, max, value, prefix, suffix }) =>
+			({ min, max, value, prefix, suffix }));
+		let close: (() => void) | undefined;
+
+		measure((x, y, w, h) => {
+			close = openDialog({
+				kind: "popover", buttons: [], cancelable: true, anchor: [x, y, w, h],
+				popover: { placement, arrow, width, rowHeight, padding, columns },
+			}, ({ text }) => {
+				close = undefined;
+				const callbacks = latest.current;
+				const values = text.split(",").map(Number);
+
+				if (/^-?\d+(,-?\d+)*$/.test(text) && values.length === columns.length
+					&& columns.every(({ min, max }, i) => values[i] >= min && values[i] <= max)
+					&& columns.some(({ value }, i) => values[i] !== value)) {
+					callbacks.nativeWheels?.onCommit?.(values);
+				}
+				callbacks.onClose?.();
+				callbacks.onDismiss?.();
+			});
+		});
+		return () => {
+			cancel();
+			if (close) {
+				close();
+				latest.current.onDismiss?.();
+			}
+		};
+	}, [visible, system, measure, cancel]);
+
+	const drawn = visible && !system;
+
+	useLayoutEffect(() => {
+		if (!drawn) {
+			setBox(null);
+			return;
+		}
+		measure((x, y, width, height) => setBox({ x, y, width, height }));
+		return cancel;
+	}, [drawn, viewport, measure, cancel]);
+
+	const [at, exit] = useExitValue(drawn ? box : null, CLOSING);
+	const closing = !drawn;
+	const body = useExitContent(drawn, at !== null, system ? null : content);
 	const position = at && callout(at, viewport, placement, arrow);
 
 	useDismiss(at !== null, onDismiss);
@@ -192,6 +258,8 @@ export const Popover: Component<PopoverProps> = (props) => {
 		class: closing
 			? "ruvo-overlay ruvo-menu-overlay ruvo-popover-overlay ruvo-leaving"
 			: "ruvo-overlay ruvo-menu-overlay ruvo-popover-overlay",
+		// iOS では面と矢印の外側で OS の部品を表示したまま、背景の操作だけを止める。
+		"data-popover-overlay": Platform.os === "ios" ? "true" : undefined,
 		...modalEvents(closing, () => onClose?.()),
 		...exit,
 		children: [

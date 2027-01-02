@@ -252,6 +252,8 @@ pub struct TextStyle {
 	/// 100から900。
 	pub weight: u16,
 	pub italic: bool,
+	/// 書体と太さを変えずに OpenType の等幅数字を使う。
+	pub tabular_nums: bool,
 	/// 行の高さ。`None` はフォントに任せる(CSSの `normal`)。
 	pub line_height: Option<f32>,
 	pub letter_spacing: f32,
@@ -270,6 +272,7 @@ impl Default for TextStyle {
 			size: 16.0,
 			weight: 400,
 			italic: false,
+			tabular_nums: false,
 			line_height: None,
 			letter_spacing: 0.0,
 			color: Color::BLACK,

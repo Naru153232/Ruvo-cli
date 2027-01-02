@@ -31,6 +31,8 @@ export type TabItemOptions = {
 	icon?: TabIcon;
 	/** 選んでいる間のアイコン。省略すると `icon` を使う。 */
 	selectedIcon?: TabIcon;
+	/** `selectedIcon` の別名。下タブではガラスが重なる間にも使う。 */
+	activeIcon?: TabIcon;
 	/** 0 と空文字は表示しない。`true` は数字のない点。 */
 	badge?: number | string | boolean;
 	/** `search` は検索のタブ。iOS 18 以降は OS の検索タブになる。 */
@@ -134,7 +136,11 @@ export function collectTabs(children: Child, item: Component<TabItemProps>): { e
 			throw new Error(message("tabs.name"));
 		}
 
-		entries.push({ ...merged, name: id, component, content });
+		// 別名を使った場合も、直接指定より options を優先する。
+		const selectedIcon = options?.selectedIcon ?? options?.activeIcon
+			?? merged.selectedIcon ?? merged.activeIcon;
+
+		entries.push({ ...merged, selectedIcon, name: id, component, content });
 	};
 
 	visit(children);

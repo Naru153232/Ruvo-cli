@@ -44,6 +44,18 @@ fn split(link: &str) -> Option<(&str, &str, &str)> {
 	Some((scheme, host, path))
 }
 
+/// URL Types の独自スキームにもリンクと同じ予約語の制限を適用する。
+pub(crate) fn url_scheme(name: &str) -> bool {
+	name.len() <= MAX_LENGTH
+		&& name.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+		&& name
+			.bytes()
+			.all(|c| c.is_ascii_alphanumeric() || b"+-.".contains(&c))
+		&& !RESERVED
+			.iter()
+			.any(|reserved| name.eq_ignore_ascii_case(reserved))
+}
+
 /// Router の `linkPrefixes` と両方の OS が同じ意味に読む形だけを許す。
 fn valid(link: &str) -> bool {
 	let Some((scheme, host, path)) = split(link) else {

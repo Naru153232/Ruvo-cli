@@ -66,7 +66,7 @@ export function signInWithApple(options: AppleSignInOptions = {}): DeviceTask<Ap
 	return promptNative("appleSignIn", "signIn", request(options));
 }
 
-/** 保存しておいた `user` の今の状態を調べる。起動のたびに調べ、取り消されていたら終える。 */
+/** 保存した利用者の状態を調べる。OS が照会に失敗したら DeviceError("io") で拒否し、再試行できる。 */
 export function appleCredentialState(user: string): DeviceTask<AppleCredentialState> {
 	return callNative("appleSignIn", "state", { user });
 }

@@ -172,6 +172,8 @@ fn font(style: &mut Style, name: &str, value: &[Tok], cx: &Context<'_>) -> Optio
 		"font-weight" => single(value)
 			.and_then(|token| font_weight(token, parent.weight))
 			.map(|weight| style.text.font.weight = weight),
+		"font-variant-numeric" => keyword(value, &[("normal", false), ("tabular-nums", true)])
+			.map(|enabled| style.text.font.tabular_nums = enabled),
 		"font-style" => keyword(
 			value,
 			&[("normal", false), ("italic", true), ("oblique", true)],

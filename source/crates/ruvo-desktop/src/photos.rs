@@ -197,7 +197,14 @@ fn save(args: &Value) -> Result<Value, DeviceError> {
 
 		match file {
 			Ok(mut file) => {
-				file.write_all(&data).map_err(|_| DeviceError::Io)?;
+				if file.write_all(&data).is_err() {
+					// 書きかけの壊れたファイルを「ピクチャ」に残さない。Windows は閉じてから消す。
+					drop(file);
+					let _ = std::fs::remove_file(folder.join(&name));
+
+					return Err(DeviceError::Io);
+				}
+
 				return Ok(json!({ "id": name }));
 			}
 			Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}

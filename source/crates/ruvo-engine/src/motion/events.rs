@@ -139,9 +139,8 @@ impl Changes {
 		}
 
 		let duration = f64::from(running.timing.duration);
-		let elapsed = cancel_at.map_or(duration, |now| {
-			(now - running.begin()).clamp(0.0, duration)
-		});
+		let elapsed =
+			cancel_at.map_or(duration, |now| (now - running.begin()).clamp(0.0, duration));
 
 		self.notices.push(Notice {
 			subject: Subject::Transition(name),
@@ -227,10 +226,14 @@ impl Tree {
 	/// 退場を待つときだけ、動いているか始まりを待つ要素から親をたどる。
 	/// 大きな一覧の全行は調べない。
 	fn waits_for_motion(&self, id: NodeId) -> bool {
-		self.moving.iter().chain(self.delayed.keys()).any(|&moving| {
-			self.get(moving).is_some_and(|node| node.motion.has_finite_motion())
-				&& self.path(moving).any(|parent| parent == id)
-		})
+		self.moving
+			.iter()
+			.chain(self.delayed.keys())
+			.any(|&moving| {
+				self.get(moving)
+					.is_some_and(|node| node.motion.has_finite_motion())
+					&& self.path(moving).any(|parent| parent == id)
+			})
 	}
 }
 

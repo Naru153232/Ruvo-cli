@@ -41,13 +41,13 @@ impl Painter<'_> {
 		let (Some(module), Some(data)) = (element.text("view"), element.text("data")) else {
 			return;
 		};
-		let icons = match module {
-			"tabBar" => node
-				.children
+		let icons = if element.uses_icon_slots() {
+			node.children
 				.iter()
 				.map(|id| self.icon_scene(*id))
-				.collect(),
-			_ => Vec::new(),
+				.collect()
+		} else {
+			Vec::new()
 		};
 		let content = ruvo_platform::OverlayContent::Native {
 			module: module.to_owned(),

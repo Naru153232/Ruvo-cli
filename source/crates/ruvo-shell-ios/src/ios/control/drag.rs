@@ -106,6 +106,11 @@ impl RootController {
 		let _ = self.ivars().control_drag.pan.set(pan);
 	}
 
+	/// 受け持った指を [`ruvo_shell_ios::pointers::Pointers`] に登録するときの鍵。
+	pub(in super::super) fn control_drag_key(&self) -> Option<usize> {
+		(self.ivars().control_drag.pan.get()).map(|pan| std::ptr::from_ref::<Pan>(pan).addr())
+	}
+
 	/// 部品の上の指を見る認識器か。
 	fn is_control_drag(&self, recognizer: &UIGestureRecognizer) -> bool {
 		(self.ivars().control_drag.pan.get())
@@ -246,14 +251,22 @@ impl RootController {
 			State::Cancelled | State::Failed => PointerPhase::Cancel,
 			_ => return,
 		};
-		let id = {
+		let (id, stale) = {
 			let mut pointers = self.ivars().pointers.borrow_mut();
-
-			match phase {
+			// 前の指の終わりが届いていなければ、先に取り消す。
+			let stale = match phase {
+				PointerPhase::Down => pointers.take(key),
+				_ => None,
+			};
+			let id = match phase {
 				PointerPhase::Down => Some(pointers.begin(key)),
 				PointerPhase::Move | PointerPhase::Leave => pointers.get(key),
 				PointerPhase::Up | PointerPhase::Cancel => pointers.end(key),
-			}
+			};
+			let at = pan.locationInView(Some(self.text_view()));
+
+			pointers.track(key, PointerKind::Touch, at.x as f32, at.y as f32);
+			(id, stale)
 		};
 		let Some(id) = id else {
 			return;
@@ -279,6 +292,11 @@ impl RootController {
 
 		self.in_order(move |screen| {
 			screen.drive_now(|host| {
+				if let Some(lost) = stale {
+					host.engine
+						.handle(Event::Pointer(super::super::touch::cancel_event(lost)));
+				}
+
 				if phase == PointerPhase::Down {
 					host.engine.take_control_press(event(phase, start));
 					host.engine

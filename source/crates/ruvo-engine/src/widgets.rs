@@ -25,6 +25,9 @@ use crate::tree::{Content, Node, Tree};
 const MAX_INPUT: usize = 64 * 1024;
 /// 表示データの上限。OS のプロセス間通信と、起動の短い拡張機能で扱える大きさにする。
 const MAX_OUTPUT: usize = 64 * 1024;
+/// 日時ごとの中身の数と、その全体の大きさの上限。
+const MAX_STEPS: usize = 64;
+const MAX_TIMELINE: usize = 256 * 1024;
 /// 要素の数。文字だけのまとまりも1つと数える。
 const MAX_NODES: usize = 64;
 /// 入れ子の深さ。Android の RemoteViews は 10 段を超える入れ子を拒否する。
@@ -37,6 +40,20 @@ const SIDE: f32 = 160.0;
 struct Input {
 	root: NodeId,
 	ops: Vec<Vec<Value>>,
+}
+
+/// 日時ごとの中身の依頼。日時の順に並ぶ。`current` は、送る時点で出すものの番号。
+#[derive(Deserialize)]
+struct TimelineInput {
+	current: usize,
+	entries: Vec<Step>,
+}
+
+#[derive(Deserialize)]
+struct Step {
+	date: f64,
+	#[serde(flatten)]
+	input: Input,
 }
 
 /// 親が子を並べる向きと、交差する向きの揃え方。
@@ -97,15 +114,15 @@ fn update(
 		return Err(DeviceError::Invalid);
 	};
 
-	if method != "update" || !valid_name(name) {
+	if !valid_name(name) {
 		return Err(DeviceError::Invalid);
 	}
 
-	if input.len() > MAX_INPUT {
-		return Err(DeviceError::TooLarge);
-	}
-
-	let (content, ignored) = encode(styles, input)?;
+	let (content, ignored) = match method.as_str() {
+		"update" => single(styles, input)?,
+		"timeline" => timeline(styles, input)?,
+		_ => return Err(DeviceError::Invalid),
+	};
 
 	if !ignored.is_empty() {
 		let names = ignored.into_iter().collect::<Vec<_>>().join("、");
@@ -128,9 +145,63 @@ fn valid_name(name: &str) -> bool {
 			.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
-/// 画面とは別の木に要素を作り、明るい配色と暗い配色の両方でスタイルを決める。
-fn encode(styles: &StyleSet, input: &str) -> Result<(String, BTreeSet<&'static str>), DeviceError> {
+/// 今の中身 1 つだけの表示データを作る。
+fn single(styles: &StyleSet, input: &str) -> Result<(String, BTreeSet<&'static str>), DeviceError> {
+	if input.len() > MAX_INPUT {
+		return Err(DeviceError::TooLarge);
+	}
+
 	let input: Input = serde_json::from_str(input).map_err(|_| DeviceError::Invalid)?;
+	let (root, ignored) = encode(styles, &input)?;
+	let content = json!({ "version": 1, "root": root }).to_string();
+
+	if content.len() > MAX_OUTPUT {
+		return Err(DeviceError::TooLarge);
+	}
+
+	Ok((content, ignored))
+}
+
+/// 日時ごとの中身の表示データを作る。`root` は、予定を読まないホストが出す今の中身。
+fn timeline(
+	styles: &StyleSet,
+	input: &str,
+) -> Result<(String, BTreeSet<&'static str>), DeviceError> {
+	if input.len() > MAX_TIMELINE {
+		return Err(DeviceError::TooLarge);
+	}
+
+	let input: TimelineInput = serde_json::from_str(input).map_err(|_| DeviceError::Invalid)?;
+
+	if input.entries.len() > MAX_STEPS {
+		return Err(DeviceError::TooLarge);
+	}
+
+	let mut steps = Vec::new();
+	let mut ignored = BTreeSet::new();
+
+	for step in &input.entries {
+		let (root, names) = encode(styles, &step.input)?;
+
+		ignored.extend(names);
+		steps.push(json!({ "date": step.date, "root": root }));
+	}
+
+	let current = steps.get(input.current).ok_or(DeviceError::Invalid)?["root"].clone();
+	let content = json!({ "version": 1, "root": current, "timeline": steps }).to_string();
+
+	if content.len() > MAX_TIMELINE {
+		return Err(DeviceError::TooLarge);
+	}
+
+	Ok((content, ignored))
+}
+
+/// 画面とは別の木に要素を作り、明るい配色と暗い配色の両方でスタイルを決める。
+fn encode(
+	styles: &StyleSet,
+	input: &Input,
+) -> Result<(Value, BTreeSet<&'static str>), DeviceError> {
 	let mut tree = Tree::default();
 
 	for op in &input.ops {
@@ -168,13 +239,8 @@ fn encode(styles: &StyleSet, input: &str) -> Result<(String, BTreeSet<&'static s
 	let root = builder
 		.element(input.root, 1, flow)?
 		.unwrap_or_else(|| json!({ "type": "column", "children": [] }));
-	let content = json!({ "version": 1, "root": root }).to_string();
 
-	if content.len() > MAX_OUTPUT {
-		return Err(DeviceError::TooLarge);
-	}
-
-	Ok((content, builder.ignored))
+	Ok((root, builder.ignored))
 }
 
 /// 要素を作る命令だけを受け付ける。置けない要素は、消さずに誤りとして返す。
@@ -405,6 +471,15 @@ impl Builder<'_> {
 
 		if let Some(label) = label {
 			data.insert("label".into(), label.into());
+		}
+
+		// WidgetLink と WidgetButton が付ける、押したときの指定。
+		for (prop, name) in [("ruvoHref", "href"), ("ruvoAction", "action")] {
+			let value = node.element().and_then(|element| element.text(prop));
+
+			if let Some(value) = value {
+				data.insert(name.into(), value.into());
+			}
 		}
 	}
 

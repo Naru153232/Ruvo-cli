@@ -38,7 +38,10 @@ fn project_scope(root: &Path) -> Result<String> {
 	Ok(format!("{digest:x}"))
 }
 
-/// アプリを起動し、全部終了するか Ctrl+C まで、保存のたびに差分を送る。
+/// アプリを起動し、Ctrl+C まで、保存のたびに差分を送る。
+///
+/// 端末で操作できる場合は、アプリが終了しても、もう一度開かれるまで待つ。
+/// 端末でない場合は、全部終了したら dev も終わる。
 pub fn run(
 	root: &Path,
 	source: &Path,
@@ -159,8 +162,24 @@ pub fn run(
 			}
 		}
 
-		handle_events(&mut state, &mut server);
-		reap(&mut apps, &mut failure, &stop)?;
+		let closed: Vec<&str> = apps
+			.iter()
+			.filter(|running| running.closed)
+			.map(|running| running.target.platform.name())
+			.collect();
+
+		// 終了したアプリがもう一度開かれたら、保存済みの内容から作り直して送る。
+		if handle_events(&mut state, &mut server, &closed) {
+			eprintln!("The app was opened again. Recompiling");
+
+			if rebuild(&mut state, source, entry, &mut server, false) {
+				restart(&mut state, source, &server, &options, &mut apps)?;
+			}
+
+			updated = Instant::now();
+		}
+
+		reap(&mut apps, &mut failure, &stop, keys.is_some())?;
 	}
 
 	match failure {
@@ -263,6 +282,17 @@ fn recompile_and_relaunch(
 ///
 /// 成功すれば true。失敗した場合は前の画面を保つ。ホストの作り直しは呼び出し側で行う。
 fn recompile(state: &mut State, source: &Path, entry: &str, server: &mut Server) -> bool {
+	rebuild(state, source, entry, server, true)
+}
+
+/// [`recompile`] の本体。`reset` が false なら、画面の状態を保ったまま送る。
+fn rebuild(
+	state: &mut State,
+	source: &Path,
+	entry: &str,
+	server: &mut Server,
+	reset: bool,
+) -> bool {
 	let started = Instant::now();
 	let settings = match app_settings(&state.root) {
 		Ok(settings) => settings,
@@ -291,7 +321,7 @@ fn recompile(state: &mut State, source: &Path, entry: &str, server: &mut Server)
 	// ネイティブコードや最後のウィジェットを外したときも、ホストを作り直す。
 	next.native_changed |= !state.native.is_empty() || state.widgets != next.widgets;
 	*state = next;
-	update.reset_state = true;
+	update.reset_state = reset;
 	update.full_assets = true;
 	eprintln!(
 		"Recompiled in {:.0} ms",
@@ -331,6 +361,8 @@ struct Running<'a> {
 	artifact: PathBuf,
 	/// 起動し直しに失敗した相手は None。次にネイティブコードが変わったら起動する。
 	app: Option<Box<dyn App>>,
+	/// アプリが終了し、もう一度開かれるのを待っている。
+	closed: bool,
 }
 
 /// 用意したホストを起動し、使わなくなった古いホストを消す。
@@ -350,6 +382,7 @@ fn launch<'a>(
 		target,
 		artifact: artifact.to_path_buf(),
 		app: Some(app),
+		closed: false,
 	})
 }
 
@@ -444,11 +477,20 @@ fn send_changes(state: &mut State, server: &mut Server, paths: &[PathBuf]) {
 }
 
 /// 新しい接続には全件を送り、返事は表示する。
-fn handle_events(state: &mut State, server: &mut Server) {
+///
+/// `closed` のどれかがもう一度つながった場合は true を返す。
+fn handle_events(state: &mut State, server: &mut Server, closed: &[&str]) -> bool {
+	let mut reopened = false;
+
 	for event in server.poll() {
 		match event {
 			Event::Joined(id, platform) => {
 				eprintln!("Connected: {platform}");
+				// 2 台目からは `ios 2` のように番号が付く。
+				reopened |= platform
+					.split(' ')
+					.next()
+					.is_some_and(|name| closed.contains(&name));
 
 				if let Some(snapshot) = state.compiler.snapshot() {
 					let mut update = snapshot.into_update(state.rev);
@@ -468,20 +510,37 @@ fn handle_events(state: &mut State, server: &mut Server) {
 			Event::Message(platform, message) => report(&platform, message),
 		}
 	}
+
+	reopened
 }
 
-/// 終了したアプリを外す。異常終了は覚えておく。
+/// 終了したアプリを調べる。
+///
+/// `wait` が true なら、相手を残してもう一度開かれるのを待つ。false なら外し、異常終了は覚えておく。
+/// 残した相手の後始末（Android の転送など）は、dev を終えるときに行う。
 fn reap(
 	apps: &mut Vec<Running<'_>>,
 	failure: &mut Option<ExitStatus>,
 	stop: &AtomicBool,
+	wait: bool,
 ) -> Result<()> {
 	let mut index = 0;
 
 	while index < apps.len() {
-		let exited = match &mut apps[index].app {
-			Some(app) => app.exited()?,
-			None => None,
+		let running = &mut apps[index];
+		let exited = match &mut running.app {
+			Some(app) if !running.closed => match app.exited() {
+				Ok(status) => status,
+				// Android はプロセスがなくなると理由を返す。待つ場合は終了として扱う。
+				Err(error) if wait => {
+					eprintln!("{error:#}");
+					running.closed = true;
+					eprintln!("Open the app again to reconnect (Ctrl+C to quit)");
+					None
+				}
+				Err(error) => return Err(error),
+			},
+			_ => None,
 		};
 		let Some(status) = exited else {
 			index += 1;
@@ -491,11 +550,23 @@ fn reap(
 		// Ctrl+C はアプリにも届くので、先に終わっていても正常終了にする。
 		std::thread::sleep(TICK);
 
+		eprintln!("The app exited");
+
+		if wait {
+			if !status.success() && !stop.load(Ordering::SeqCst) {
+				eprintln!("The app crashed ({status})");
+			}
+
+			apps[index].closed = true;
+			eprintln!("Open the app again to reconnect (Ctrl+C to quit)");
+			index += 1;
+			continue;
+		}
+
 		if !status.success() && !stop.load(Ordering::SeqCst) {
 			*failure = Some(status);
 		}
 
-		eprintln!("The app exited");
 		apps.remove(index);
 	}
 

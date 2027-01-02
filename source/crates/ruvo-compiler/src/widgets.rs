@@ -29,6 +29,9 @@ const NESTED: &str = "Write <WidgetElement> at the top level, outside View and o
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WidgetDefinition {
 	pub name: String,
+	/// Apple の登録名。保存するデータの名前は変えない。
+	#[serde(default)]
+	pub kind: Option<String>,
 	pub title: String,
 	/// `small`、`medium`、`large` のどれか。省略時は None。
 	pub size: Option<String>,
@@ -112,7 +115,7 @@ impl Elements<'_> {
 
 	/// 属性を読む。固定の文字列でなければ、値の位置に誤りを残す。
 	fn define(&mut self, opening: &JSXOpeningElement<'_>) {
-		let mut values = [None, None, None];
+		let mut values = [None, None, None, None];
 
 		for item in &opening.attributes {
 			let JSXAttributeItem::Attribute(attribute) = item else {
@@ -127,11 +130,19 @@ impl Elements<'_> {
 				"name" => 0,
 				"title" => 1,
 				"size" => 2,
+				"kind" => 3,
 				_ => continue,
 			};
 
 			let Some(text) = attribute.value.as_ref().and_then(fixed) else {
-				self.fail(attribute.span.start, FIXED);
+				self.fail(
+					attribute.span.start,
+					if index == 3 {
+						"Write kind of <WidgetElement> as a plain string"
+					} else {
+						FIXED
+					},
+				);
 				return;
 			};
 
@@ -143,14 +154,17 @@ impl Elements<'_> {
 			values[index] = Some(text);
 		}
 
-		let [Some(name), Some(title), size] = values else {
+		let [Some(name), Some(title), size, kind] = values else {
 			self.fail(opening.span.start, REQUIRED);
 			return;
 		};
 
-		self.found
-			.widgets
-			.push(WidgetDefinition { name, title, size });
+		self.found.widgets.push(WidgetDefinition {
+			name,
+			title,
+			size,
+			kind,
+		});
 	}
 
 	/// 誤りを1つ残す。

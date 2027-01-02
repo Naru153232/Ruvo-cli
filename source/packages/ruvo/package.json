@@ -1,6 +1,6 @@
 {
 	"name": "ruvo",
-	"version": "0.1.28",
+	"version": "0.1.29",
 	"description": "TypeScript SDK and JSX runtime for Ruvo apps",
 	"keywords": ["ruvo", "cross-platform", "jsx", "tsx", "ui"],
 	"type": "module",
@@ -188,6 +188,7 @@
 		"./window": "./src/device/window.ts",
 		"./state": "./src/core/state.ts",
 		"./widgets": "./src/device/widgets.ts",
+		"./widget-actions": "./src/device/widget-actions.ts",
 		"./bottom-tabs": "./src/components/bottom-tabs.ts",
 		"./tab-items": "./src/components/tab-items.ts",
 		"./symbol-view": "./src/components/symbol-view.ts",

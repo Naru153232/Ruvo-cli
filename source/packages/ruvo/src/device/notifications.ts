@@ -6,15 +6,15 @@ import { DeviceError, deviceError, host, submit, takeGesture, task } from "ruvo/
 import type { DeviceTask, Fail, Finish } from "ruvo/operation";
 import { runtime } from "ruvo/runtime";
 import {
-	permissionState, validateBadge, validateId, validateMessage, validateName,
+	permissionState, validateChanges, validateBadge, validateId, validateMessage, validateName,
 } from "ruvo/notification-data";
 import type {
-	NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
+	NotificationChanges, ScheduledNotification, NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
 	PermissionState, ValidNotification,
 } from "ruvo/notification-data";
 
 export type {
-	NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
+	NotificationChanges, ScheduledNotification, NotificationMessage, NotificationPress, NotificationService, PermissionManager, PermissionName,
 	PermissionState,
 } from "ruvo/notification-data";
 
@@ -88,7 +88,7 @@ function receive(finish: Finish<PermissionState>, fail: Fail): Finish<string | n
 }
 
 /** 状態の照会はいつでも、許可を求める処理はボタン操作から一度だけ行う。 */
-function permission(name: PermissionName, request: boolean): DeviceTask<PermissionState> {
+function permission(name: PermissionName, request: boolean, sound = false): DeviceTask<PermissionState> {
 	const gesture = runtime.gesture;
 
 	return task<PermissionState>((finish, fail) => {
@@ -104,7 +104,7 @@ function permission(name: PermissionName, request: boolean): DeviceTask<Permissi
 		}
 
 		if (engine.hostInfo?.name !== "web") {
-			return submit(engine, "notification", [request ? "request" : "query"], {
+			return submit(engine, "notification", [request ? (sound ? "requestSound" : "request") : "query"], {
 				finish: receive(finish, fail), fail,
 			});
 		}
@@ -137,8 +137,8 @@ export const Permissions: PermissionManager = {
 		return permission(name, false);
 	},
 	/** 利用者が拒否した場合も、その状態を呼び出し元へ返す。 */
-	request(name: PermissionName): DeviceTask<PermissionState> {
-		return permission(name, true);
+	request(name: PermissionName, options?: { sound?: boolean }): DeviceTask<PermissionState> {
+		return permission(name, true, options?.sound === true);
 	},
 };
 
@@ -275,6 +275,90 @@ function remove(all: boolean, id?: unknown): DeviceTask<void> {
 
 export const Notifications: NotificationService = {
 	isAvailable: available,
+	/** 許可の申請は行わず、OS に残っている識別子付きの予約だけを取得する。 */
+	getScheduled(): DeviceTask<readonly ScheduledNotification[]> {
+		return task((finish, fail) => {
+			const engine = host();
+
+			if (!engine || !available() || engine.hostInfo?.name === "web") {
+				throw new DeviceError("unavailable");
+			}
+
+			return submit(engine, "notification", ["scheduled"], {
+				fail,
+				/** ホストが返した日時と識別子を検査する。 */
+				finish(value) {
+					try {
+						const rows: unknown = JSON.parse(value ?? "null");
+
+						if (!Array.isArray(rows) || rows.length > 64) {
+							throw new DeviceError("io");
+						}
+
+						finish(rows.map(([id, at, sound]) => {
+							if (!Number.isSafeInteger(at) || at < 0 || typeof sound !== "boolean") {
+								throw new DeviceError("io");
+							}
+
+							return { id: validateId(id), at, sound };
+						}));
+					} catch {
+						fail(new DeviceError("io"));
+					}
+				},
+			});
+		});
+	},
+	/** 先に全件を検査する。中止時は未着手の操作を止め、OS が受け付けた変更は残す。 */
+	updateScheduled(changes: NotificationChanges): DeviceTask<void> {
+		return task<void>((finish, fail) => {
+			const { remove, put } = validateChanges(changes);
+
+			if (!available() || host()?.hostInfo?.name === "web") {
+				throw new DeviceError("unavailable");
+			}
+
+			const queue = [
+				...remove.map((id) => ["unschedule", id]),
+				...put.map(({ item, sound }) => ["schedule", item, sound]),
+			];
+			let stop: (() => void) | undefined;
+			let cancelled = false;
+
+			/** 一つ前の依頼が完了してから次の一件を渡す。 */
+			function next(): void {
+				if (cancelled) {
+					return;
+				}
+
+				const args = queue.shift();
+
+				if (!args) {
+					return finish();
+				}
+
+				try {
+					stop = send(next, fail, args);
+				} catch (error) {
+					fail(deviceError(error));
+				}
+			}
+
+			if (put.length > 0) {
+				const permission = Permissions.query("notifications");
+
+				stop = () => permission.cancel();
+				void permission.then((state) => state === "granted" ? next() : fail(new DeviceError("denied")), fail);
+			} else {
+				next();
+			}
+
+			return () => {
+				cancelled = true;
+				stop?.();
+			};
+		});
+	},
 	/** 許可をまだ尋ねていなければ、ここで尋ねる。拒否されていれば失敗する。 */
 	show(message: NotificationMessage): DeviceTask<void> {
 		const gesture = runtime.gesture;

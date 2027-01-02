@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- iOS の起動時と、最初の描画を待つ間に共用する画面。座標と寸法はポイント単位。 -->
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="24093.7"
+          targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES"
+          launchScreen="YES" useTraitCollections="YES" colorMatched="YES" initialViewController="rv0-01-vc0">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="24053.1"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="rv0-01-scn">
+            <objects>
+                <viewController id="rv0-01-vc0" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" userInteractionEnabled="NO" id="rv0-01-bg0">
+                        <rect key="frame" x="0" y="0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView image="{image}" contentMode="scaleAspectFit" userInteractionEnabled="NO"
+                                       translatesAutoresizingMaskIntoConstraints="NO" id="rv0-01-img">
+                                <rect key="frame" x="{left}" y="{top}" width="{width}" height="{height}"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="{width}" priority="999" id="rv0-01-wth"/>
+                                    <constraint firstAttribute="height" constant="{height}" priority="999" id="rv0-01-hgt"/>
+                                </constraints>
+                            </imageView>
+                        </subviews>
+                        <color key="backgroundColor" name="{color}"/>
+                        <constraints>
+                            <constraint firstItem="rv0-01-img" firstAttribute="centerX" secondItem="rv0-01-bg0" secondAttribute="centerX" id="rv0-01-ctx"/>
+                            <constraint firstItem="rv0-01-img" firstAttribute="centerY" secondItem="rv0-01-bg0" secondAttribute="centerY" id="rv0-01-cty"/>
+                            <constraint firstItem="rv0-01-img" firstAttribute="width" relation="lessThanOrEqual" secondItem="rv0-01-bg0" secondAttribute="width" id="rv0-01-mxw"/>
+                            <constraint firstItem="rv0-01-img" firstAttribute="height" relation="lessThanOrEqual" secondItem="rv0-01-bg0" secondAttribute="height" id="rv0-01-mxh"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="rv0-01-rsp" sceneMemberID="firstResponder"/>
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="{image}" width="{width}" height="{height}"/>
+        <namedColor name="{color}">
+            <color red="{red}" green="{green}" blue="{blue}" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+    </resources>
+</document>

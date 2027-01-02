@@ -7,6 +7,7 @@
 mod android;
 mod apple;
 mod apple_assets;
+mod apple_intents;
 mod apple_native;
 mod apple_widgets;
 pub mod deploy;
@@ -15,8 +16,10 @@ mod desktop_icon;
 mod desktop_sign;
 mod http;
 mod ios;
+mod ios_frameworks;
 mod ios_provision;
 mod ios_release;
+pub(crate) mod ios_resources;
 mod permissions;
 mod web;
 

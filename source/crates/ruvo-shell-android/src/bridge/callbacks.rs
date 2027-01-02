@@ -24,8 +24,13 @@ impl Services for JavaServices {
 	/// ホストを作るときだけ端末のヒープの目安を取得する。
 	fn memory_class(&self) -> i32 {
 		self.call(|env, callbacks| {
-			env.call_method(callbacks, jni_str!("memoryClass"), jni_sig!(() -> jint), &[])?
-				.i()
+			env.call_method(
+				callbacks,
+				jni_str!("memoryClass"),
+				jni_sig!(() -> jint),
+				&[],
+			)?
+			.i()
 		})
 		.unwrap_or_default()
 	}
@@ -429,10 +434,16 @@ impl Services for JavaServices {
 		let empty = ("", "", "", "", -1, 0);
 		let (action, (title, body, id, link, badge, at)) = match &request.action {
 			Query => (0, empty),
-			Request => (1, empty),
+			Request | RequestSound => (1, empty),
+			ListScheduled => (7, empty),
+			Unschedule(id) => (8, ("", "", id.as_str(), "", -1, 0)),
 			Show { title, body } => (2, (title.as_str(), body.as_str(), "", "", -1, 0)),
-			Post(notice) => (
-				3,
+			Post(notice) | Schedule(notice, _) => (
+				match request.action {
+					Schedule(_, false) => 9,
+					Schedule(_, true) => 10,
+					_ => 3,
+				},
 				(
 					notice.title.as_str(),
 					notice.body.as_str(),

@@ -252,7 +252,7 @@ fn run(cli: Cli) -> Result<()> {
 			device,
 			json,
 		} => {
-			let mut config = config::Config::load_for(&root, Some(platform))?;
+			let mut config = config::Config::load_build(&root, platform, release)?;
 
 			config.check_platform(platform)?;
 			platform.check_host()?;

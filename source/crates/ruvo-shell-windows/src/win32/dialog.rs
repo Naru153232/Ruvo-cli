@@ -67,6 +67,7 @@ pub fn support() -> DialogSupport {
 		time: ready,
 		month: false,
 		color: ready,
+		popover: false,
 		steps: false,
 	}
 }
@@ -455,6 +456,8 @@ mod tests {
 			role,
 			disabled: false,
 			checked: false,
+			icon: String::new(),
+			separator_before: false,
 		}
 	}
 

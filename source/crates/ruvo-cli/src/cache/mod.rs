@@ -210,12 +210,24 @@ pub fn prepare(
 	source: &Path,
 	toolchain: &Toolchain,
 	driver: &dyn Driver,
-	package: Option<(Optimization, ruvo_compiler::NativeFeatures)>,
+	package: Option<(Optimization, ruvo_compiler::NativeFeatures, Option<&str>)>,
 ) -> Result<Setup> {
 	let mut build = driver.build(toolchain)?;
 
 	match package {
-		Some((mode, features)) => build.configure(mode, features),
+		Some((mode, features, minimum)) => {
+			build.configure(mode, features);
+			// ホストの最低 OS もキャッシュキーに含め、設定変更時に作り直す。
+			if build.platform == "ios"
+				&& let Some(version) = minimum
+				&& let Some((_, target)) = build
+					.env
+					.iter_mut()
+					.find(|(name, _)| name == "IPHONEOS_DEPLOYMENT_TARGET")
+			{
+				*target = version.into();
+			}
+		}
 		None => build.configure_development(),
 	}
 

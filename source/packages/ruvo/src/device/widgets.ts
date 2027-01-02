@@ -1,6 +1,6 @@
 // ホーム画面などのウィジェットを登録し、文字と色だけの要素を送る。
-import { Fragment, Suspended } from "ruvo/jsx-runtime";
-import type { Child, Component, VNode } from "ruvo/jsx-runtime";
+import { Fragment, Suspended, jsx } from "ruvo/jsx-runtime";
+import type { Child, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { DeviceError, byteLength, host, submit, task } from "ruvo/operation";
 import type { DeviceTask } from "ruvo/operation";
 import { diffProps } from "ruvo/props";
@@ -167,13 +167,7 @@ function appendWidget(
 function encode(
 	snapshot: Snapshot, content: Child, scope: Scope | null = null, place = "",
 ): string {
-	const roots = append(snapshot, content, scope, place);
-
-	if (roots.length !== 1) {
-		throw new DeviceError("invalid");
-	}
-
-	const input = JSON.stringify({ root: roots[0], ops: snapshot.ops });
+	const input = JSON.stringify(build(snapshot, content, scope, place));
 
 	if (byteLength(input, MAX_BYTES) > MAX_BYTES) {
 		throw new DeviceError("too_large");
@@ -182,8 +176,57 @@ function encode(
 	return input;
 }
 
+/** 中身を、一番外側の番号と命令の列にする。 */
+function build(
+	snapshot: Snapshot, content: Child, scope: Scope | null = null, place = "",
+): { root: number; ops: unknown[][] } {
+	const roots = append(snapshot, content, scope, place);
+
+	if (roots.length !== 1) {
+		throw new DeviceError("invalid");
+	}
+
+	return { root: roots[0]!, ops: snapshot.ops };
+}
+
+/** 日時ごとの中身の上限。Engine と合わせる。 */
+const MAX_STEPS = 64;
+const MAX_TIMELINE_BYTES = 256 * 1024;
+
+/** 日時ごとの中身を、日時の順の一つの依頼にする。 */
+function encodeTimeline(entries: WidgetTimelineEntry[]): string {
+	if (entries.length === 0) {
+		throw new DeviceError("invalid");
+	}
+
+	if (entries.length > MAX_STEPS) {
+		throw new DeviceError("too_large");
+	}
+
+	const sorted = entries.map(({ date, content }) => {
+		const time = date instanceof Date ? date.getTime() : date;
+
+		if (!Number.isFinite(time)) {
+			throw new DeviceError("invalid");
+		}
+
+		return { date: time, ...build(createSnapshot(), content) };
+	}).sort((a, b) => a.date - b.date);
+	const now = Date.now();
+	const current = Math.max(0, sorted.filter((entry) => entry.date <= now).length - 1);
+	const input = JSON.stringify({ current, entries: sorted });
+
+	if (byteLength(input, MAX_TIMELINE_BYTES) > MAX_TIMELINE_BYTES) {
+		throw new DeviceError("too_large");
+	}
+
+	return input;
+}
+
 /** 組み立てた中身を保存し、置かれているものを描き直す。 */
-function send(name: string, encoded: () => string): DeviceTask<void> {
+function send(
+	name: string, encoded: () => string, method: "update" | "timeline" = "update",
+): DeviceTask<void> {
 	return task<void>((finish, fail) => {
 		const engine = host();
 
@@ -195,9 +238,21 @@ function send(name: string, encoded: () => string): DeviceTask<void> {
 			throw new DeviceError("invalid");
 		}
 
-		return submit(engine, "widget", ["update", name, encoded()], { finish: () => finish(), fail });
+		return submit(engine, "widget", [method, name, encoded()], { finish: () => finish(), fail });
 	});
 }
+
+/** その日時から出す中身。 */
+export type WidgetTimelineEntry = { date: Date | number; content: Child };
+
+export type WidgetLinkProps = ElementProps["view"] & { href: string; children?: Child };
+
+/**
+ * 押すと `href` でアプリを開く枠 (iOS と macOS)。小さいウィジェットでは、
+ * 一番外側に置いたものだけが効く。
+ */
+export const WidgetLink: Component<WidgetLinkProps> = ({ href, ...props }) =>
+	jsx("view", { ...props, ruvoHref: href } as ElementProps["view"]);
 
 export const Widgets = {
 	/** このアプリがウィジェットを持ち、端末も対応しているか。開発版は iOS だけ対応する。 */
@@ -211,12 +266,21 @@ export const Widgets = {
 	update(name: string, content: Child): DeviceTask<void> {
 		return send(name, () => encode(createSnapshot(), content));
 	},
+	/**
+	 * 日時ごとの中身をまとめて送る。iOS と macOS では、アプリを閉じていても
+	 * その日時に OS が切り替える。Android は、送った時点の中身を出し続ける。
+	 */
+	updateTimeline(name: string, entries: WidgetTimelineEntry[]): DeviceTask<void> {
+		return send(name, () => encodeTimeline(entries), "timeline");
+	},
 };
 
-/** ビルドのときに OS へ登録するので、`name`、`title`、`size` は固定の文字列で書く。 */
+/** ビルドのときに OS へ登録するので、`name`、`kind`、`title`、`size` は固定の文字列で書く。 */
 export type WidgetElementProps = {
 	/** 英小文字で始まる 40 文字以内の英小文字、数字、ハイフン。公開後は変えない。 */
 	name: string;
+	/** WidgetKit の種類。同じ種類を複数の大きさで登録できる。省略時は name。 */
+	kind?: string;
 	/** ウィジェットを選ぶ画面に出る名前。60 文字まで。 */
 	title: string;
 	/** 最初の大きさ。既定は `small`。 */

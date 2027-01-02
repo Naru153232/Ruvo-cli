@@ -56,6 +56,10 @@ impl HostView {
 			}
 		};
 
+		// 最初の処理の間に届く値を捨てないよう、送り先を先に決める。
+		#[cfg(feature = "native")]
+		self.watch_native();
+
 		match Host::new(
 			viewport,
 			#[cfg(feature = "media")]
@@ -70,8 +74,6 @@ impl HostView {
 				#[cfg(feature = "development")]
 				ivars.link.replace(link);
 				ivars.pressure.replace(Some(super::pressure::watch(self)));
-				#[cfg(feature = "native")]
-				self.watch_native();
 				let state = ivars.lifecycle.get();
 				let focused = self.window().is_some_and(|window| window.isKeyWindow());
 

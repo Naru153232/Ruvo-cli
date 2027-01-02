@@ -70,6 +70,8 @@ pub struct Painter<'a> {
 	pub native_glass: bool,
 	/// OS のガラスにしている要素。この中のガラスは入れ子にせず、Ruvo が描く。
 	pub glass: Option<NodeId>,
+	/// 反応するガラスの中身をホストに渡す場合の描画命令。
+	pub glass_children: Option<Vec<(NodeId, Scene)>>,
 	/// 今の要素を含む、ガラスのまとまりと、つなげる距離。
 	pub glass_container: Option<(NodeId, f32)>,
 	/// OS のガラスより下と手前への、命令の振り分け。
@@ -84,7 +86,12 @@ pub struct Painter<'a> {
 	pub separates: bool,
 	/// 手前の面に分ける候補。最初に見つけた1つだけ。
 	pub moving: Option<front::Candidate>,
+	/// 手前の面の採否の理由と、対象の幅と高さ。計測に使う。
+	pub front_note: Option<FrontNote>,
 }
+
+/// 手前の面の採否の理由と、対象の要素の幅と高さ。
+pub type FrontNote = (&'static str, f32, f32);
 
 /// 描いた結果。
 pub struct Painted {
@@ -93,10 +100,14 @@ pub struct Painted {
 	pub overlays: Vec<ruvo_platform::Overlay>,
 	/// OS のガラスの手前に描く命令。ガラスがなければ空。
 	pub top: Vec<Command>,
+	/// それぞれのガラスに直接載せる命令。下の面にも手前の面にも含めない。
+	pub glass_children: Option<Vec<(NodeId, Scene)>>,
 	/// ほかのものに隠れて、OS の部品では見せられない要素。
 	pub covered: BTreeSet<NodeId>,
 	/// 動いている画面。`scene` と `top` には含めない。
 	pub front: Option<Front>,
+	/// 手前の面の採否の理由。
+	pub front_note: Option<FrontNote>,
 }
 
 /// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
@@ -154,7 +165,10 @@ pub fn paint(mut painter: Painter<'_>) -> Painted {
 
 	let mut overlays = painter.overlays.finish();
 	let covered = control::hide_covered(&painter.controls, &painter.commands, &mut overlays);
-	let (commands, top) = painter.layers.finish(painter.commands);
+	let (commands, top) = painter.layers.finish(
+		painter.commands,
+		painter.glass_children.as_deref_mut().unwrap_or_default(),
+	);
 	let scene = Scene {
 		size: Size {
 			width: painter.viewport.width,
@@ -169,8 +183,10 @@ pub fn paint(mut painter: Painter<'_>) -> Painted {
 		scene,
 		overlays,
 		top,
+		glass_children: painter.glass_children,
 		covered,
 		front,
+		front_note: painter.front_note,
 	}
 }
 

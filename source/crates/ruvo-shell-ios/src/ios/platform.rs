@@ -109,8 +109,12 @@ impl IosPlatform {
 		#[cfg(not(feature = "haptics"))]
 		let haptics = false;
 
+		let started = Instant::now();
+
+		super::timing::origin(started);
+
 		Self {
-			started: Instant::now(),
+			started,
 			decoding: Decoding::default(),
 			haptics,
 			#[cfg(any(feature = "storage", feature = "files"))]

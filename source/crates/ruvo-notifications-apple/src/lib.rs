@@ -7,6 +7,7 @@
 #![cfg(target_vendor = "apple")]
 
 use std::cell::{OnceCell, RefCell};
+use std::ptr::NonNull;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -24,8 +25,9 @@ use objc2_foundation::{
 use objc2_user_notifications::{
 	UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
 	UNNotificationDefaultActionIdentifier, UNNotificationPresentationOptions as Presentation,
-	UNNotificationRequest, UNNotificationResponse, UNTimeIntervalNotificationTrigger,
-	UNUserNotificationCenter as Center, UNUserNotificationCenterDelegate,
+	UNNotificationRequest, UNNotificationResponse, UNNotificationSound,
+	UNTimeIntervalNotificationTrigger, UNUserNotificationCenter as Center,
+	UNUserNotificationCenterDelegate,
 };
 use ruvo_host_apple::{callback, callback_or, guarded_class};
 use ruvo_platform::{
@@ -40,6 +42,8 @@ const ID_PREFIX: &str = "ruvo.app.";
 
 /// 通知に持たせるリンクのキー。
 const LINK_KEY: &str = "ruvo.link";
+/// 予約日時を秒に丸めずに一覧へ戻すためのキー。
+const AT_KEY: &str = "ruvo.at";
 
 /// 押された通知。アプリの識別子と、押したときに開くリンク。
 pub type Pressed = (Option<String>, Option<String>);
@@ -66,10 +70,16 @@ guarded_class!(
 		fn present(
 			&self,
 			_center: &Center,
-			_notice: &UNNotification,
+			notice: &UNNotification,
 			finish: &DynBlock<dyn Fn(Presentation)>,
 		) {
-			finish.call((Presentation::List | Presentation::Banner | Presentation::Badge,));
+			let mut options = Presentation::List | Presentation::Banner | Presentation::Badge;
+
+			if notice.request().content().sound().is_some() {
+				options |= Presentation::Sound;
+			}
+
+			finish.call((options,));
 		}
 
 		/// 通知が押された。停止中のアプリを通知から開いたときも、起動の後に届く。
@@ -248,7 +258,7 @@ impl Job {
 		callback(|| self.on_main(move |job, mtm| (job.reply)(mtm, result)));
 	}
 
-	/// 許可を明示的に求めた場合だけ、音を除いた表示とバッジの権限を申請する。
+	/// 明示的な操作に応じて表示とバッジ、指定がある場合だけ通知音の権限を申請する。
 	fn ask(self: &Arc<Self>, mtm: MainThreadMarker) {
 		let job = self.clone();
 		let block = RcBlock::new(move |answer: Bool, error: *mut NSError| {
@@ -263,10 +273,13 @@ impl Job {
 			});
 		});
 
-		center(mtm).requestAuthorizationWithOptions_completionHandler(
-			UNAuthorizationOptions::Alert | UNAuthorizationOptions::Badge,
-			&block,
-		);
+		let mut options = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Badge;
+
+		if matches!(self.request.action, NotificationAction::RequestSound) {
+			options |= UNAuthorizationOptions::Sound;
+		}
+
+		center(mtm).requestAuthorizationWithOptions_completionHandler(options, &block);
 	}
 
 	/// 許可済みのときだけ同じ識別子で即時投稿する。音、リンク、ユーザー情報は付けない。
@@ -284,7 +297,7 @@ impl Job {
 		self.add(mtm, &request);
 	}
 
-	/// 識別子、リンク、バッジ、日時を付けて投稿か予約をする。音は付けない。
+	/// 識別子、リンク、バッジ、日時を付けて投稿か予約をする。通知音は明示されたときだけ付ける。
 	fn post_notice(self: &Arc<Self>, mtm: MainThreadMarker, notice: &Notice) {
 		let content = UNMutableNotificationContent::new();
 
@@ -295,10 +308,26 @@ impl Job {
 			content.setBadge(Some(&NSNumber::new_u32(count)));
 		}
 
-		if let Some(link) = &notice.link {
-			let key = NSString::from_str(LINK_KEY);
-			let value = NSString::from_str(link);
-			let info = NSDictionary::<NSString, AnyObject>::from_slices(&[&*key], &[&**value]);
+		if matches!(self.request.action, NotificationAction::Schedule(_, true)) {
+			content.setSound(Some(&UNNotificationSound::defaultSound()));
+		}
+
+		if notice.link.is_some() || notice.at.is_some() {
+			let link = notice.link.as_deref().map(NSString::from_str);
+			let at = notice.at.map(|at| NSString::from_str(&at.to_string()));
+			let link_key = NSString::from_str(LINK_KEY);
+			let at_key = NSString::from_str(AT_KEY);
+			let mut keys = Vec::new();
+			let mut values = Vec::new();
+
+			for (key, value) in [(&link_key, link), (&at_key, at)] {
+				if let Some(value) = value {
+					keys.push(&**key);
+					values.push(value);
+				}
+			}
+
+			let info = NSDictionary::<NSString, NSString>::from_retained_objects(&keys, &values);
 
 			// SAFETY: 型引数だけを外す。キーと値はどちらも NSString で、通知に保存できる型だけを入れる。
 			unsafe { content.setUserInfo(info.cast_unchecked::<AnyObject, AnyObject>()) };
@@ -320,6 +349,52 @@ impl Job {
 		);
 
 		self.add(mtm, &request);
+	}
+
+	/// このアプリが識別子を付けた予約だけを取り出す。本文やリンクは読み出さない。
+	fn scheduled(self: &Arc<Self>, mtm: MainThreadMarker) {
+		let job = self.clone();
+		let block = RcBlock::new(move |list: NonNull<NSArray<UNNotificationRequest>>| {
+			job.answer(|| {
+				// SAFETY: OS が応答中に保持する配列をその場で読み、Rust の値だけを持ち帰る。
+				let list = unsafe { list.as_ref() };
+				let mut items = Vec::new();
+				let key = NSString::from_str(AT_KEY);
+
+				for index in 0..list.count() {
+					let request = list.objectAtIndex(index);
+					let name = request.identifier().to_string();
+					let Some(id) = name.strip_prefix(ID_PREFIX) else {
+						continue;
+					};
+					let content = request.content();
+					let at = content
+						.userInfo()
+						.objectForKey(&*key)
+						.and_then(|v| v.downcast::<NSString>().ok())
+						.and_then(|s| s.to_string().parse::<u64>().ok())
+						.or_else(|| {
+							let trigger = request
+								.trigger()?
+								.downcast::<UNTimeIntervalNotificationTrigger>()
+								.ok()?;
+
+							Some(
+								(trigger.nextTriggerDate()?.timeIntervalSince1970() * 1000.0)
+									as u64,
+							)
+						});
+
+					if let Some(at) = at {
+						items.push((id.to_owned(), at, content.sound().is_some()));
+					}
+				}
+
+				Ok(NotificationOutcome::Scheduled(items))
+			});
+		});
+
+		center(mtm).getPendingNotificationRequestsWithCompletionHandler(&block);
 	}
 
 	/// 予約中と表示済みの両方から消す。OS は完了を返さないので、すぐに受け付けたと返す。
@@ -387,17 +462,33 @@ impl Job {
 		use NotificationOutcome::*;
 
 		// OS からの照会に時間が掛かった間に、画面が非アクティブになっている場合がある。
-		if !matches!(self.request.action, Query | Cancel(_) | Badge(_)) && !(self.active)(mtm) {
+		if !matches!(
+			self.request.action,
+			Query | Cancel(_) | Badge(_) | Unschedule(_) | ListScheduled
+		) && !(self.active)(mtm)
+		{
 			return (self.reply)(mtm, Err(DeviceError::Denied));
 		}
 
 		match (&self.request.action, status) {
-			(Request, Ok(Prompt)) => self.ask(mtm),
+			(Request, Ok(Prompt)) | (RequestSound, Ok(Prompt | Granted)) => self.ask(mtm),
+			(ListScheduled, Ok(_)) => self.scheduled(mtm),
+			(Unschedule(id), Ok(_)) => {
+				let ids =
+					NSArray::from_retained_slice(&[NSString::from_str(&identifier(Some(id)))]);
+
+				center(mtm).removePendingNotificationRequestsWithIdentifiers(&ids);
+				(self.reply)(mtm, Ok(Posted));
+			}
+			(Schedule(notice, _), Ok(Granted)) if notice.at.is_some_and(|at| at > now_ms()) => {
+				self.post_notice(mtm, notice);
+			}
+			(Schedule(..), Ok(Granted)) => (self.reply)(mtm, Err(DeviceError::Invalid)),
 			(Show { title, body }, Ok(Granted)) => self.post(mtm, title, body),
 			(Post(notice), Ok(Granted)) => self.post_notice(mtm, notice),
 			(Badge(count), Ok(Granted)) => self.badge(mtm, *count),
 			(Cancel(id), Ok(_)) => self.remove(mtm, id.as_deref()),
-			(Show { .. } | Post(_) | Badge(_), Ok(_)) => {
+			(Show { .. } | Post(_) | Badge(_) | Schedule(..), Ok(_)) => {
 				(self.reply)(mtm, Err(DeviceError::Denied))
 			}
 			(_, other) => (self.reply)(mtm, other),

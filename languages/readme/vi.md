@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [日本語](ja.md) · [简体中文](zh-Hans.md) · [繁體中文](zh-Hant.md) · [한국어](ko.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português](pt.md) · [Русский](ru.md) · [Italiano](it.md) · [हिन्दी](hi.md) · [Bahasa Indonesia](id.md) · **Tiếng Việt** · [ไทย](th.md) · [Türkçe](tr.md) · [العربية](ar.md)
 
-Dùng Ruvo CLI để tạo, kiểm tra, chạy và biên dịch ứng dụng bằng TypeScript, TSX và CSS. Kho này chứa mã nguồn phiên bản **0.1.28** đã phát hành trên npm.
+Dùng Ruvo CLI để tạo, kiểm tra, chạy và biên dịch ứng dụng bằng TypeScript, TSX và CSS. Kho này chứa mã nguồn phiên bản **0.1.29** đã phát hành trên npm.
 
 ## Tạo ứng dụng
 
@@ -11,7 +11,7 @@ Dùng Ruvo CLI để tạo, kiểm tra, chạy và biên dịch ứng dụng b�
 - Ứng dụng iOS và macOS cần máy Mac có Xcode. Ứng dụng Linux và Windows cần hệ điều hành tương ứng.
 
 ```sh
-npm install -g @ruvodev/cli@0.1.28
+npm install -g @ruvodev/cli@0.1.29
 ruvo init my-app
 cd my-app
 ruvo check
@@ -22,8 +22,8 @@ Chỉnh sửa và lưu `src/App.tsx` để xem thay đổi. Đặt `RUVO_NO_UPDA
 
 ## Mã nguồn
 
-- [cli/](../../cli/) — Trình khởi chạy Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.28)
-- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.28)
+- [cli/](../../cli/) — Trình khởi chạy Node.js · [@ruvodev/cli](https://www.npmjs.com/package/@ruvodev/cli/v/0.1.29)
+- [source/](../../source/) — Rust · TypeScript SDK · [@ruvodev/source](https://www.npmjs.com/package/@ruvodev/source/v/0.1.29)
 - [source/crates/ruvo-cli/](../../source/crates/ruvo-cli/) — Lệnh CLI và mẫu ứng dụng
 
 ## Biên dịch CLI

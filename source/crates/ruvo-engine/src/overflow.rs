@@ -33,13 +33,19 @@ struct Search<'a> {
 	extents: Vec<(NodeId, Bounds)>,
 }
 
+/// 仮想一覧の行を一時的に元の位置へ戻す変形で、スクロール範囲を広げない。
+/// 行の中身や、行自体にアプリが指定した変形は従来どおり数える。
+fn counts_transform(node: &Node, style: &Style) -> bool {
+	style.paint.has_transform() && (!node.is_layout_row() || node.base.paint.has_transform())
+}
+
 /// 再配置を伴わなくても、範囲の起点、変形、子の投影や固定の基準が変わりうるかを返す。
-pub fn changes(old: &Style, new: &Style) -> bool {
+pub fn changes(node: &Node, old: &Style, new: &Style) -> bool {
 	let (before, after) = (&old.paint, &new.paint);
 
 	old.text.rtl != new.text.rtl
-		|| before.has_transform()
-		|| after.has_transform()
+		|| counts_transform(node, old)
+		|| counts_transform(node, new)
 		|| before.perspective != after.perspective
 		|| before.perspective_origin != after.perspective_origin
 		|| before.top_layer != after.top_layer
@@ -266,7 +272,8 @@ impl Search<'_> {
 
 	/// 要素の変形で、外側に届く範囲を求める。
 	fn transformed(&self, id: NodeId, whole: Bounds) -> Bounds {
-		match self.tree.nodes[&id].style.paint.has_transform() {
+		let node = &self.tree.nodes[&id];
+		match counts_transform(node, &node.style) {
 			true => whole.transform(&projection(self.tree, id)),
 			false => whole,
 		}

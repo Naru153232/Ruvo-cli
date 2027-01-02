@@ -8,6 +8,13 @@
 	overflow: auto;
 }
 
+/* iOS では本文にもシステムの UI 書体を使う。明示した font-family はそのまま優先する。 */
+@media (platform: ios) {
+	:root {
+		font-family: system-ui, sans-serif;
+	}
+}
+
 view {
 	display: flex;
 	flex-direction: column;
@@ -1924,6 +1931,22 @@ textarea:focus {
 	align-items: center;
 }
 
+/* 押下を親の条件にするセレクターは、ほかのボタンの再計算範囲も広げる。
+   押したタブの子にだけ、表示する絵柄を変数で伝える。 */
+.ruvo-bottom-previewable:active {
+	--ruvo-bottom-resting-display: none;
+	--ruvo-bottom-preview-display: flex;
+}
+
+.ruvo-bottom-resting {
+	display: var(--ruvo-bottom-resting-display, flex);
+}
+
+.ruvo-bottom-preview {
+	display: var(--ruvo-bottom-preview-display, none);
+	color: var(--ruvo-bottom-preview-tint, #007aff);
+}
+
 /* バッジは絵柄の右上に重ね、絵柄を見出しの中央からずらさない。 */
 .ruvo-bottom-badge {
 	position: absolute;
@@ -2584,6 +2607,8 @@ textarea:focus {
  * アプリが Ruvo の描く面の動きを変えても、OS の動きと重ならないよう、停止は !important にする。
  */
 .ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-system {
+	/* 下端への配置は UIKit が行う。描画面の原点にそろえ、上の安全領域を二度足さない。 */
+	justify-content: flex-start;
 	animation: none !important;
 	background-color: transparent;
 	transition: none !important;
@@ -2594,14 +2619,6 @@ textarea:focus {
 	box-shadow: none;
 	animation: none !important;
 	transition: none !important;
-}
-
-.ruvo-bottom-sheet-marker {
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 1px;
-	height: 1px;
 }
 
 .ruvo-bottom-sheet-system .ruvo-bottom-sheet-content {

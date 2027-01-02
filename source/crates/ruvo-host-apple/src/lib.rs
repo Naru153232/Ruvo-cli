@@ -15,6 +15,7 @@ pub use events::Events;
 use objc2_foundation::NSBundle;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;
+pub use ruvo_js_jsc::set_trace;
 use ruvo_platform::{Platform, ScriptError, TextSystem, Viewport, msg};
 #[cfg(any(feature = "storage", feature = "files"))]
 pub use storage::FileStorage;

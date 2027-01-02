@@ -39,6 +39,7 @@ mod tests {
 			frame,
 			clip: frame,
 			visible: true,
+			blocked: false,
 			lifted: false,
 		}
 	}
